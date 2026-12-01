@@ -1,0 +1,16 @@
+# Web framework + server
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+python-multipart==0.0.20
+
+# Resume parsing (text extraction)
+pymupdf==1.25.2
+python-docx==1.1.2
+
+# LLM layer (Gemini/Groq via REST) + reading the .env file
+requests==2.32.3
+python-dotenv==1.0.1
+
+# RAG: local text embeddings (no PyTorch, runs on CPU) + vector math
+fastembed==0.9.1
+numpy==2.5.5
