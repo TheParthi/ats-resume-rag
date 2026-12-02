@@ -1,0 +1,176 @@
+/* =========================================================================
+   Keyword Gap page — compact controls on top, then (after a run) a balanced
+   two-column result: coverage summary (left) + highlighted resume (right).
+   Every selector is prefixed `.kwp-` so nothing leaks into other pages.
+   Uses the global design tokens (index.css): --card, --border, --accent,
+   --muted, --green, --red, --green-bg, --red-bg, --radius, --shadow, --track.
+   ========================================================================= */
+
+/* ---- Result grid: summary (left) + resume preview (right) --------------- */
+.kwp-result {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  gap: 20px;
+  align-items: start;
+  margin-top: 18px;
+}
+.kwp-result > .card {
+  min-width: 0;
+  margin-bottom: 0;
+}
+
+/* Sticky preview on wide screens (top clears the sticky app header). Its own
+   scroll box is height-capped, so the page never becomes one giant scroll. */
+.kwp-doc-card {
+  position: sticky;
+  top: 84px;
+}
+
+/* ---- Coverage counts + missing banner (left summary) -------------------- */
+.kwp-counts {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 180px;
+}
+.kwp-miss-banner {
+  background: var(--red-bg);
+  color: var(--red);
+  border: 1px solid var(--red);
+  border-radius: 10px;
+  padding: 9px 13px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.kwp-miss-banner strong {
+  font-size: 16px;
+  font-weight: 800;
+}
+.kwp-ok-banner {
+  background: var(--green-bg);
+  color: var(--green);
+  border: 1px solid var(--green);
+  border-radius: 10px;
+  padding: 9px 13px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+/* ---- Keyword tags (present = green, missing = red) ---------------------- */
+.kwp-present,
+.kwp-missing {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 6px 11px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+}
+.kwp-present {
+  background: var(--green-bg);
+  color: var(--green);
+  border-color: color-mix(in srgb, var(--green) 28%, transparent);
+}
+.kwp-missing {
+  background: var(--red-bg);
+  color: var(--red);
+  border-color: color-mix(in srgb, var(--red) 32%, transparent);
+}
+/* The ✓ / ✗ glyph so colour is never the only signal. */
+.kwp-ico {
+  font-weight: 800;
+  line-height: 1;
+}
+
+/* Screen-reader-only text, e.g. "(missing)" affordance on red tags. */
+.kwp-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---- Right-side resume "document" --------------------------------------- */
+.kwp-filename {
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  background: var(--track);
+  padding: 3px 10px;
+  border-radius: 999px;
+  max-width: 55%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kwp-legend {
+  font-size: 13px;
+  color: var(--muted);
+  margin: 0 0 12px;
+}
+.kwp-legend-hint {
+  margin: 0 0 12px;
+}
+
+/* The scrollable document surface — preserves the resume's line breaks. */
+.kwp-doc {
+  white-space: pre-wrap;
+  word-break: break-word;
+  background: #fbfbfd;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 20px 22px;
+  font-size: 13.5px;
+  line-height: 1.7;
+  color: var(--text);
+  max-height: min(70vh, 640px);
+  overflow: auto;
+  font-family: "SFMono-Regular", ui-monospace, "Cascadia Code", Consolas,
+    "Liberation Mono", Menlo, monospace;
+  tab-size: 2;
+}
+.kwp-doc:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.kwp-empty {
+  color: var(--muted);
+  font-style: italic;
+}
+
+/* ---- The highlight itself (green mark on matched keywords) -------------- */
+/* Colour is not the only signal: matched text is also bold and underlined. */
+.kwp-hit {
+  background: var(--green-bg);
+  color: var(--green);
+  font-weight: 700;
+  padding: 0 2px;
+  border-radius: 4px;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--green) 55%, transparent);
+  text-underline-offset: 2px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+/* ---- Responsive: one column, summary first then the preview ------------- */
+@media (max-width: 900px) {
+  .kwp-result {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .kwp-doc-card {
+    position: static;
+    top: auto;
+  }
+  .kwp-doc {
+    max-height: 60vh;
+  }
+}

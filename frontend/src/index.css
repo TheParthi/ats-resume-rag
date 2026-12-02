@@ -1,0 +1,65 @@
+:root {
+  --bg: #f2f0e8;
+  --card: #ffffff;
+  --text: #16150f;
+  --muted: #706e62;
+  --faint: #a6a497;
+  --border: #e7e3d6;
+  --accent: #16150f;
+  --accent-soft: #edeadf;
+  --accent-text: #ffffff;
+  /* signature pop — electric "volt" lime (used sparingly, like the reference) */
+  --volt: #c6ef3c;
+  --volt-ink: #16170a;
+  --sidebar: #0f1222;
+  --sidebar-text: #c7cad8;
+  --sidebar-active: #4f46e5;
+
+  --green: #1f9d57;
+  --amber: #c77f0a;
+  --red: #d64545;
+  --green-bg: #e7f6ec;
+  --amber-bg: #fbf2df;
+  --red-bg: #fbeae8;
+  --track: #eceade;
+
+  --radius: 14px;
+  --shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 8px 24px -16px rgba(16, 24, 40, 0.18);
+
+  /* Typography */
+  --font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --font-serif: "Fraunces", Georgia, "Times New Roman", serif;
+
+  /* Dark editorial surface + energy accent (used on the dark feature band) */
+  --ink: #121310;
+  --ink-2: #1b1d18;
+  --ink-line: rgba(255, 255, 255, 0.1);
+  --ink-text: #ecebe3;
+  --ink-muted: #a3a295;
+  --lime: #c6ef3c;
+  --lime-ink: #16170a;
+
+  color-scheme: light;
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  line-height: 1.5;
+}
+
+* {
+  box-sizing: border-box;
+}
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  min-height: 100vh;
+}
+body {
+  background: var(--bg);
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+}
+a {
+  color: inherit;
+  text-decoration: none;
+}

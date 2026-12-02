@@ -23,3 +23,6 @@ Thumbs.db
 uploads/
 generated/
 *.local
+
+# Runtime state (daily community-feed history)
+backend/data/

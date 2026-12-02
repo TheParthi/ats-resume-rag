@@ -1,0 +1,425 @@
+/* Job Tracker — every selector is .trk-* scoped. */
+
+/* Stage colours (muted) */
+.trk-saved {
+  --trk-c: #6f6d62;
+  --trk-bg: #edeae0;
+}
+.trk-applied {
+  --trk-c: #2a587f;
+  --trk-bg: #e3ebf3;
+}
+.trk-interview {
+  --trk-c: #a06a10;
+  --trk-bg: #f8eedb;
+}
+.trk-offer {
+  --trk-c: #1f7a48;
+  --trk-bg: #e2f2e8;
+}
+.trk-rejected {
+  --trk-c: #a33a3a;
+  --trk-bg: #f8e6e4;
+}
+.trk-meta {
+  --trk-c: var(--text);
+  --trk-bg: var(--volt);
+}
+
+/* ---- Pipeline summary --------------------------------------------------- */
+.trk-stats {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 12px;
+}
+.trk-stat {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border-top: 4px solid var(--trk-c);
+}
+.trk-meta {
+  border-top-color: var(--volt);
+}
+.trk-stat-num {
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.8px;
+  color: var(--text);
+}
+.trk-stat-label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+/* ---- Compact add form --------------------------------------------------- */
+.trk-form {
+  margin-top: 16px;
+}
+.trk-form-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px 14px;
+}
+.trk-span2 {
+  grid-column: span 2;
+}
+.trk-form .field {
+  margin-bottom: 10px;
+}
+.trk-add {
+  width: auto !important;
+  padding: 12px 26px !important;
+  margin-top: 4px;
+}
+
+/* ---- Board / list toolbar ---------------------------------------------- */
+.trk-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 26px 0 12px;
+}
+.trk-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.trk-count {
+  font-size: 13px;
+  font-weight: 700;
+  background: var(--track);
+  border-radius: 999px;
+  padding: 2px 10px;
+}
+.trk-active {
+  font-family: Inter, sans-serif;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--green);
+  background: var(--green-bg);
+  border-radius: 999px;
+  padding: 3px 10px;
+}
+.trk-bar .seg button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* ---- Board -------------------------------------------------------------- */
+.trk-board {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+.trk-col {
+  background: rgba(255, 255, 255, 0.55);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px;
+  min-height: 160px;
+}
+.trk-col-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text);
+  margin-bottom: 10px;
+}
+.trk-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--trk-c);
+}
+.trk-col-count {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--trk-c);
+  background: var(--trk-bg);
+  border-radius: 999px;
+  padding: 1px 9px;
+}
+.trk-col-empty {
+  margin: 0;
+  padding: 18px 0;
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--faint);
+}
+
+.trk-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px 12px 10px;
+  margin-bottom: 10px;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
+}
+.trk-card:last-child {
+  margin-bottom: 0;
+}
+.trk-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.trk-company {
+  font-size: 14.5px;
+  word-break: break-word;
+}
+.trk-x {
+  border: none;
+  background: none;
+  color: var(--faint);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 2px;
+}
+.trk-x:hover {
+  color: var(--red);
+}
+.trk-role {
+  font-size: 13px;
+  color: var(--text);
+  margin-top: 2px;
+}
+.trk-when {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.trk-notes {
+  font-size: 12.5px;
+  color: var(--muted);
+  margin: 6px 0 0;
+  line-height: 1.45;
+}
+.trk-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+/* status changer — doubles as the coloured status pill */
+.trk-status {
+  width: auto;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--trk-c);
+  background-color: var(--trk-bg);
+  border: 1px solid transparent;
+  border-radius: 999px;
+  padding: 4px 10px;
+  cursor: pointer;
+}
+.trk-status:focus {
+  outline: 2px solid var(--text);
+  outline-offset: 1px;
+}
+.trk-follow {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--volt-ink);
+  background: var(--volt);
+  border-radius: 999px;
+  padding: 2px 8px;
+  margin-left: 6px;
+}
+.trk-when .trk-follow {
+  margin-left: 0;
+}
+.trk-link {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.trk-ago {
+  color: var(--faint);
+  font-size: 12px;
+  margin-left: 4px;
+}
+.trk-table-wrap {
+  overflow-x: auto;
+  padding: 8px 12px;
+}
+.trk-note {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  color: var(--muted);
+  margin: 18px 0 0;
+}
+
+/* ---- Responsive --------------------------------------------------------- */
+@media (max-width: 1100px) {
+  .trk-board {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .trk-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 760px) {
+  .trk-form-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .trk-board {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 480px) {
+  .trk-form-grid,
+  .trk-stats {
+    grid-template-columns: 1fr 1fr;
+  }
+  .trk-span2 {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ---- "Is it still open?" ------------------------------------------------- */
+.trk-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+}
+.trk-hide {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  cursor: pointer;
+}
+.trk-hide input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--text);
+}
+.trk-hidden-note {
+  margin: -4px 0 12px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.trk-showclosed {
+  border: none;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-weight: 600;
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.trk-open-row {
+  margin-top: 8px;
+}
+.trk-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+}
+td .trk-open {
+  margin-left: 10px;
+}
+.trk-open-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: help;
+}
+.trk-open-label.open {
+  color: var(--green);
+  background: var(--green-bg);
+}
+.trk-open-label.closed {
+  color: var(--red);
+  background: var(--red-bg);
+}
+.trk-open-label.unknown,
+.trk-open-label.checking {
+  color: var(--muted);
+  background: var(--track);
+}
+.trk-recheck {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background: none;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
+.trk-recheck:hover:not(:disabled) {
+  color: var(--text);
+  border-color: var(--border);
+}
+.trk-recheck:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.trk-recheck:focus-visible,
+.trk-showclosed:focus-visible,
+.trk-hide input:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+.trk-card-closed,
+.trk-row-closed {
+  opacity: 0.7;
+}
+.trk-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}

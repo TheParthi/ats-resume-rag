@@ -1,0 +1,388 @@
+/*
+ * Career Stories (community job-market feed) styles. Every selector is prefixed
+ * `.st-` so nothing leaks into the rest of the app. Colours/spacing come ONLY
+ * from existing global CSS variables (--card, --border, --text, --muted,
+ * --accent, --accent-soft, --radius, --shadow, --track, --volt, --volt-ink, and
+ * the existing soft status tints --red / --red-bg / --amber / --amber-bg for
+ * the muted source badges); none are redefined here.
+ */
+
+.st-wrap {
+  display: block;
+  color: var(--text);
+}
+
+/* ---- Tip of the day ------------------------------------------------------- */
+.st-tip {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+  margin-bottom: 18px;
+  background: var(--accent-soft);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.st-tip-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.st-tip-text {
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.45;
+  color: var(--text);
+}
+
+/* ---- Feed label + source filter tabs ------------------------------------- */
+.st-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-bottom: 14px;
+}
+
+.st-kicker {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.st-kicker-date {
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.st-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.st-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--muted);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.st-tab:hover {
+  color: var(--text);
+  border-color: var(--accent);
+}
+
+.st-tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.st-tab.is-active {
+  color: var(--volt-ink);
+  background: var(--volt);
+  border-color: var(--volt);
+}
+
+.st-tab-count {
+  min-width: 1.4em;
+  padding: 0 5px;
+  font-size: 0.72rem;
+  line-height: 1.5;
+  text-align: center;
+  border-radius: 999px;
+  background: var(--track);
+  color: var(--muted);
+}
+
+.st-tab.is-active .st-tab-count {
+  background: var(--card);
+  color: var(--volt-ink);
+}
+
+/* ---- Responsive grid: 3 desktop / 2 tablet / 1 mobile -------------------- */
+.st-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+@media (max-width: 900px) {
+  .st-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .st-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---- Cards: clean text cards; the cover only appears when present -------- */
+.st-card {
+  position: relative; /* anchor for the stretched title link */
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+
+.st-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent);
+}
+
+.st-card:focus-within {
+  border-color: var(--accent);
+}
+
+.st-cover {
+  display: block;
+  width: 100%;
+  aspect-ratio: 2 / 1;
+  object-fit: cover;
+  background: var(--track);
+  border-bottom: 1px solid var(--border);
+}
+
+.st-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  flex: 1 1 auto;
+}
+
+.st-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+}
+
+/* Source badge — a small, muted credit link (above the stretched card link). */
+.st-badge {
+  position: relative;
+  z-index: 1;
+  display: inline-block;
+  max-width: 100%;
+  padding: 3px 9px;
+  font-size: 0.72rem;
+  font-weight: 650;
+  line-height: 1.4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-decoration: none;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+}
+
+.st-badge:hover {
+  text-decoration: underline;
+}
+
+.st-badge-reddit {
+  background: var(--red-bg);
+  color: color-mix(in srgb, var(--red) 70%, var(--text));
+}
+
+.st-badge-hn {
+  background: var(--amber-bg);
+  color: color-mix(in srgb, var(--amber) 70%, var(--text));
+}
+
+.st-badge-devto {
+  background: var(--track);
+  color: var(--text);
+}
+
+.st-date {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.st-card-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 620;
+  line-height: 1.35;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.st-card-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* Stretch the title link across the whole card so the card is clickable,
+   while other real links (badge, author) stay individually clickable above it. */
+.st-card-link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+
+.st-card-link:hover {
+  color: var(--accent);
+}
+
+.st-card-link:focus-visible {
+  outline: none;
+}
+
+.st-card:has(.st-card-link:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.st-desc {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: var(--muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+/* Cards with a cover image have less room for text. */
+.st-card.has-cover .st-desc {
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.st-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin-top: auto; /* pin the credit row to the bottom for equal height */
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  font-size: 0.8rem;
+}
+
+.st-author {
+  position: relative; /* lift above the stretched card link */
+  z-index: 1;
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.st-author:hover {
+  text-decoration: underline;
+}
+
+.st-read {
+  color: var(--muted);
+}
+
+/* ---- Footer credit -------------------------------------------------------- */
+.st-footer {
+  margin: 14px 0 0;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.st-footer a {
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--border);
+  text-underline-offset: 2px;
+}
+
+.st-footer a:hover {
+  text-decoration-color: var(--accent);
+}
+
+/* ---- Empty / error state -------------------------------------------------- */
+.st-empty {
+  margin: 0;
+  padding: 18px 16px;
+  text-align: center;
+  color: var(--muted);
+  background: var(--card);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+  font-size: 0.9rem;
+}
+
+/* ---- Loading skeletons ---------------------------------------------------- */
+.st-skeleton {
+  pointer-events: none;
+  min-height: 150px;
+}
+
+.st-sk-line {
+  height: 12px;
+  border-radius: 6px;
+  background: var(--track);
+  animation: st-pulse 1.3s ease-in-out infinite;
+}
+
+.st-sk-badge {
+  width: 34%;
+  height: 18px;
+  border-radius: 999px;
+  margin-bottom: 4px;
+}
+
+.st-sk-short {
+  width: 60%;
+}
+
+@keyframes st-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .st-card,
+  .st-tab {
+    transition: none;
+  }
+  .st-sk-line {
+    animation: none;
+  }
+}

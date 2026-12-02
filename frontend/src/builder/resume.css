@@ -1,0 +1,907 @@
+/* =========================================================================
+   Resume document + builder/gallery styles.
+
+   DESIGN RULES FOR THE RESUME ITSELF (what recruiters actually see):
+   - Black ink on white. Colour is a quiet accent (a rule, the title, the
+     company name) — never a rainbow. Variety comes from layout + typography.
+   - Laid out on a real A4 sheet (794 px wide) with print-style margins.
+   - Clear hierarchy: name → title → section → role → company/dates → bullets.
+   - Every template emits real text/headings/lists, so all are ATS-readable.
+
+   FIT-TO-PAGES: every font size and vertical spacing is multiplied by --k
+   (1 = as designed). The builder lowers --k (never below 0.8) to keep the
+   resume within the chosen 1 or 2 pages — see builder/Paper.tsx.
+
+   Each template sets --r-accent / --r-accent-soft on the .resume root and
+   adds classes: lay-<layout>, font-<font>, dens-<density>, has-rule, upper,
+   aside-soft | aside-dark. Adding a template never needs new CSS.
+   ========================================================================= */
+
+/* ---- Document base ------------------------------------------------------ */
+.resume {
+  --k: 1;
+  --r-accent: #1f3a5a;
+  --r-accent-soft: #e5eaf0;
+  --r-ink: #15171c;
+  --r-text: #2a2d34;
+  --r-muted: #5d6270;
+  --r-line: #d8dade;
+  --r-pad-x: 56px;
+  --r-pad-y: 50px;
+  --r-fs: 12.5px;
+  --r-gap: 18px;
+  background: #ffffff;
+  color: var(--r-text);
+  font-size: calc(var(--k) * var(--r-fs));
+  line-height: 1.5;
+  padding: calc(var(--k) * var(--r-pad-y)) var(--r-pad-x);
+  width: 100%;
+  text-align: left;
+  -webkit-font-smoothing: antialiased;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.resume * {
+  box-sizing: border-box;
+}
+
+/* Typefaces */
+.font-sans {
+  font-family: Inter, "Helvetica Neue", Arial, sans-serif;
+}
+.font-serif {
+  font-family: "Source Serif 4", Georgia, "Times New Roman", serif;
+}
+.font-slab {
+  /* "technical" family: a precise grotesque engineers like */
+  font-family: "IBM Plex Sans", Inter, Arial, sans-serif;
+}
+
+/* ---- Header ------------------------------------------------------------- */
+.resume .r-head {
+  margin-bottom: calc(var(--k) * 4px);
+}
+.resume .r-name {
+  margin: 0;
+  font-size: calc(var(--k) * 30px);
+  font-weight: 700;
+  letter-spacing: -0.5px;
+  line-height: 1.1;
+  color: var(--r-ink);
+}
+.font-serif .r-name {
+  font-weight: 600;
+  letter-spacing: -0.2px;
+}
+.resume .r-title {
+  margin: calc(var(--k) * 6px) 0 0;
+  font-size: calc(var(--k) * 14px);
+  font-weight: 500;
+  color: var(--r-accent);
+}
+.resume .r-contact {
+  display: flex;
+  flex-wrap: wrap;
+  margin: calc(var(--k) * 10px) 0 0;
+  font-size: calc(var(--k) * 11.5px);
+  color: var(--r-muted);
+}
+.resume .r-sep {
+  color: #c4c7cd;
+  margin: 0 9px;
+}
+
+/* ---- Sections ----------------------------------------------------------- */
+.resume .r-section {
+  margin-top: calc(var(--k) * var(--r-gap));
+}
+/* Default heading: Title case, accent colour, hairline rule */
+.resume .r-sec-title {
+  margin: 0 0 calc(var(--k) * 9px);
+  padding-bottom: calc(var(--k) * 5px);
+  border-bottom: 1px solid var(--r-line);
+  font-size: calc(var(--k) * 14px);
+  font-weight: 650;
+  letter-spacing: 0.01em;
+  color: var(--r-accent);
+}
+/* Classic heading: small uppercase, letter-spaced, black */
+.resume.upper .r-sec-title {
+  font-size: calc(var(--k) * 11.5px);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--r-ink);
+}
+/* Accent rule variant */
+.resume.has-rule .r-sec-title {
+  border-bottom: 1.5px solid var(--r-accent);
+}
+
+.resume .r-summary {
+  margin: 0;
+}
+
+/* ---- Experience --------------------------------------------------------- */
+.resume .r-exp {
+  margin-bottom: calc(var(--k) * 12px);
+  break-inside: avoid;
+}
+.resume .r-exp:last-child {
+  margin-bottom: 0;
+}
+.resume .r-exp-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 14px;
+}
+.resume .r-exp-role {
+  font-size: calc(var(--k) * 13.5px);
+  font-weight: 700;
+  color: var(--r-ink);
+}
+.resume .r-exp-dates {
+  flex: none;
+  font-size: calc(var(--k) * 11.5px);
+  color: var(--r-muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.resume .r-exp-company {
+  margin-top: calc(var(--k) * 1px);
+  font-size: calc(var(--k) * 12.5px);
+  font-weight: 600;
+  color: var(--r-accent);
+}
+.resume .r-bullets {
+  margin: calc(var(--k) * 5px) 0 0;
+  padding-left: 16px;
+}
+.resume .r-section > .r-bullets:first-of-type {
+  margin-top: 0;
+}
+.resume .r-bullets li {
+  margin: calc(var(--k) * 2.5px) 0;
+  padding-left: 2px;
+}
+.resume .r-bullets li::marker {
+  color: var(--r-muted);
+}
+
+/* ---- Education ---------------------------------------------------------- */
+.resume .r-edu {
+  margin-bottom: calc(var(--k) * 8px);
+}
+.resume .r-edu:last-child {
+  margin-bottom: 0;
+}
+.resume .r-edu-degree {
+  font-size: calc(var(--k) * 13px);
+  font-weight: 700;
+  color: var(--r-ink);
+}
+.resume .r-edu-school {
+  margin-top: calc(var(--k) * 1px);
+  color: var(--r-text);
+}
+
+/* ---- Skills (categorised) ----------------------------------------------- */
+.resume .r-skills {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--k) * 5px);
+}
+.resume .r-skgroup {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+.resume .r-sklabel {
+  flex: none;
+  width: 132px;
+  font-size: calc(var(--k) * 12px);
+  font-weight: 700;
+  color: var(--r-ink);
+}
+.resume .r-skitems {
+  color: var(--r-text);
+}
+/* chips / grid: label sits above its items */
+.resume .sk-chips .r-skgroup,
+.resume .sk-bars .r-skgroup {
+  flex-direction: column;
+  align-items: stretch;
+  gap: calc(var(--k) * 5px);
+}
+.resume .sk-chips .r-sklabel,
+.resume .sk-bars .r-sklabel {
+  width: auto;
+}
+.resume .sk-chips,
+.resume .sk-bars {
+  gap: calc(var(--k) * 9px);
+}
+.resume .r-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--k) * 5px);
+}
+.resume .r-chip {
+  border: 1px solid var(--r-line);
+  background: #f6f7f8;
+  color: var(--r-text);
+  border-radius: 4px;
+  padding: calc(var(--k) * 2px) 8px;
+  font-size: calc(var(--k) * 11.5px);
+  font-weight: 500;
+}
+.resume .r-skillgrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: calc(var(--k) * 3px) 14px;
+}
+.resume .r-skillgrid-item {
+  position: relative;
+  padding-left: 11px;
+  font-size: calc(var(--k) * 12px);
+}
+.resume .r-skillgrid-item::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.55em;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--r-accent);
+}
+
+/* Contact list (sidebars) */
+.resume .r-contact-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: calc(var(--k) * 11.5px);
+}
+.resume .r-contact-list li {
+  margin: calc(var(--k) * 4px) 0;
+  word-break: break-word;
+}
+
+/* ---- Density ------------------------------------------------------------ */
+.dens-airy {
+  --r-pad-x: 62px;
+  --r-pad-y: 58px;
+  --r-gap: 24px;
+  line-height: 1.6;
+}
+.dens-compact {
+  --r-pad-x: 46px;
+  --r-pad-y: 40px;
+  --r-fs: 12px;
+  --r-gap: 13px;
+  line-height: 1.42;
+}
+.dens-compact .r-name {
+  font-size: calc(var(--k) * 26px);
+}
+.dens-compact .r-exp {
+  margin-bottom: calc(var(--k) * 9px);
+}
+.dens-compact .r-bullets li {
+  margin: calc(var(--k) * 1.5px) 0;
+}
+
+/* ---- Layout: single (base) ---------------------------------------------- */
+.lay-single .r-head {
+  padding-bottom: calc(var(--k) * 4px);
+}
+
+/* ---- Layout: centered --------------------------------------------------- */
+.lay-centered .r-head {
+  text-align: center;
+  padding-bottom: calc(var(--k) * 6px);
+}
+.lay-centered .r-contact {
+  justify-content: center;
+}
+
+/* ---- Layout: banner (deep header band) ---------------------------------- */
+.lay-banner .r-head {
+  background: var(--r-accent);
+  margin: calc(-1 * var(--k) * var(--r-pad-y)) calc(-1 * var(--r-pad-x)) calc(var(--k) * 6px);
+  padding: calc(var(--k) * 34px) var(--r-pad-x) calc(var(--k) * 28px);
+}
+.lay-banner .r-name {
+  color: #fff;
+}
+.lay-banner .r-title {
+  color: rgba(255, 255, 255, 0.86);
+}
+.lay-banner .r-contact {
+  color: rgba(255, 255, 255, 0.82);
+}
+.lay-banner .r-sep {
+  color: rgba(255, 255, 255, 0.35);
+}
+
+/* ---- Layout: compact ---------------------------------------------------- */
+.lay-compact .r-head {
+  border-bottom: 2px solid var(--r-ink);
+  padding-bottom: calc(var(--k) * 10px);
+}
+
+/* ---- Layout: timeline (experience on a rail) ---------------------------- */
+.lay-timeline .r-exp {
+  position: relative;
+  padding-left: 20px;
+}
+.lay-timeline .r-exp::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 0.4em;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 2px solid var(--r-accent);
+  background: #fff;
+  z-index: 1;
+}
+.lay-timeline .r-exp::after {
+  content: "";
+  position: absolute;
+  left: 6px;
+  top: calc(0.4em + 10px);
+  bottom: calc(-1 * var(--k) * 14px);
+  width: 1.5px;
+  background: var(--r-line);
+}
+.lay-timeline .r-exp:last-child::after {
+  display: none;
+}
+
+/* ---- Layout: sidebar (two columns) -------------------------------------- */
+.lay-sidebar-left,
+.lay-sidebar-right {
+  padding: 0;
+  /* stretch the columns to the bottom of the sheet */
+  display: flex;
+  flex-direction: column;
+}
+.lay-sidebar-left .r-head,
+.lay-sidebar-right .r-head {
+  padding: calc(var(--k) * var(--r-pad-y)) var(--r-pad-x) calc(var(--k) * 18px);
+  border-bottom: 1px solid var(--r-line);
+}
+.r-cols {
+  display: grid;
+  align-items: stretch;
+  flex: 1;
+}
+.lay-sidebar-left .r-cols {
+  grid-template-columns: 31% 1fr;
+}
+.lay-sidebar-right .r-cols {
+  grid-template-columns: 1fr 31%;
+}
+.lay-sidebar-right .r-aside {
+  order: 2;
+}
+.lay-sidebar-right .r-main {
+  order: 1;
+}
+.r-aside {
+  padding: calc(var(--k) * 22px) 24px calc(var(--k) * 32px);
+}
+.lay-sidebar-left .r-main {
+  padding: calc(var(--k) * 22px) var(--r-pad-x) calc(var(--k) * 32px) 30px;
+}
+.lay-sidebar-right .r-main {
+  padding: calc(var(--k) * 22px) 30px calc(var(--k) * 32px) var(--r-pad-x);
+}
+.r-aside .r-section:first-child,
+.r-main .r-section:first-child {
+  margin-top: 0;
+}
+/* skills inside the narrow column: label above items, single column */
+.r-aside .r-skgroup {
+  flex-direction: column;
+  align-items: stretch;
+  gap: calc(var(--k) * 4px);
+}
+.r-aside .r-sklabel {
+  width: auto;
+}
+.r-aside .r-skillgrid {
+  grid-template-columns: 1fr;
+}
+.r-aside .r-exp-head {
+  flex-direction: column;
+  gap: 0;
+}
+
+/* Soft (light tint) sidebar */
+.aside-soft .r-aside {
+  background: var(--r-accent-soft);
+}
+
+/* Dark (deep accent) sidebar, white text */
+.aside-dark .r-aside {
+  background: var(--r-accent);
+  color: rgba(255, 255, 255, 0.9);
+}
+.aside-dark .r-aside .r-sec-title {
+  color: #fff;
+  border-bottom-color: rgba(255, 255, 255, 0.28);
+}
+.aside-dark .r-aside .r-sklabel,
+.aside-dark .r-aside .r-edu-degree {
+  color: #fff;
+}
+.aside-dark .r-aside .r-skitems,
+.aside-dark .r-aside .r-edu-school,
+.aside-dark .r-aside .r-exp-dates,
+.aside-dark .r-aside .r-contact-list {
+  color: rgba(255, 255, 255, 0.86);
+}
+.aside-dark .r-aside .r-chip {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.24);
+  color: #fff;
+}
+.aside-dark .r-aside .r-skillgrid-item::before {
+  background: #fff;
+}
+
+/* ========================================================================= */
+/* ---- Builder chrome ----------------------------------------------------- */
+/* ========================================================================= */
+.builder-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  gap: 22px;
+  align-items: start;
+}
+.builder-preview {
+  position: sticky;
+  top: 84px;
+}
+
+/* Preview toolbar: label + fit status + Fit page / Fit width */
+.preview-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.preview-label {
+  font-size: 13px;
+  color: var(--muted);
+}
+.preview-label strong {
+  color: var(--text);
+}
+.fit-status {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--green);
+  background: var(--green-bg);
+  border-radius: 999px;
+  padding: 4px 10px;
+}
+.fit-status.shrunk {
+  color: var(--amber);
+  background: var(--amber-bg);
+}
+.fit-status.warn {
+  color: var(--red);
+  background: var(--red-bg);
+}
+.seg {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--track);
+}
+.seg button {
+  border: none;
+  background: transparent;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--muted);
+  padding: 6px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.seg button.on {
+  background: var(--card);
+  color: var(--text);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+/* A real A4 sheet, scaled to fit (see builder/Paper.tsx) */
+.paper-fit {
+  position: relative;
+  width: 100%;
+}
+.paper {
+  position: absolute;
+  top: 0;
+  transform-origin: top left;
+  background: #fff;
+  border-radius: 2px;
+  overflow: hidden;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06), 0 26px 50px -24px rgba(0, 0, 0, 0.45);
+}
+.paper > .resume {
+  /* Paper sets --page-min to 0 for a moment while it measures the content */
+  min-height: var(--page-min, 1123px);
+}
+.paper-break {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 2px dashed #cdc8b8;
+  pointer-events: none;
+}
+.paper-break span {
+  position: absolute;
+  right: 14px;
+  top: -11px;
+  background: #fff;
+  color: #9a9585;
+  font: 600 11px/1 Inter, system-ui, sans-serif;
+  padding: 3px 7px;
+  border-radius: 4px;
+}
+.builder-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: stretch;
+  margin-bottom: 16px;
+}
+.builder-actions .btn {
+  flex: 1 1 auto;
+  width: auto;
+}
+
+/* Template picker in the builder: a native select grouped by category,
+   so it scales cleanly to 56 options. */
+.tpl-select {
+  width: 100%;
+  border: 1px solid var(--border);
+  background: #fff;
+  color: var(--text);
+  border-radius: 10px;
+  padding: 10px 11px;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.tpl-select:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.tpl-meta {
+  font-size: 12.5px;
+  color: var(--muted);
+  margin: 8px 0 0;
+}
+.tpl-meta a {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* The "page on a desk" canvas that frames the live preview */
+.resume-canvas {
+  background: #e8e5da; /* warm "desk" behind the sheet */
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 22px;
+  max-height: calc(100vh - 150px);
+  overflow: auto;
+}
+
+/* Form building blocks */
+.field-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 12px;
+}
+.entry {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px;
+  margin-bottom: 12px;
+  background: #fcfcfd;
+}
+.entry-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+.entry-head h4 {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.link-row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.link-row input {
+  flex: 1;
+}
+.icon-btn {
+  border: 1px solid var(--border);
+  background: #fff;
+  color: var(--muted);
+  border-radius: 8px;
+  padding: 0 11px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.14s, color 0.14s;
+}
+.icon-btn:hover:not(:disabled) {
+  border-color: var(--red);
+  color: var(--red);
+}
+.icon-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+.icon-btn.add {
+  padding: 8px 12px;
+}
+.icon-btn.add:hover,
+.icon-btn.move:hover:not(:disabled) {
+  border-color: var(--text);
+  color: var(--text);
+}
+.icon-btn.move {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
+}
+.builder-hint {
+  font-size: 12.5px;
+  color: var(--muted);
+  margin: 10px 0 0;
+}
+/* Skill-category editor rows */
+.skill-cat {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: stretch;
+  margin-bottom: 8px;
+}
+@media (max-width: 520px) {
+  .skill-cat {
+    grid-template-columns: 1fr auto;
+  }
+  .skill-cat input:nth-child(2) {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+
+/* Section order list + "add a section" presets */
+.sub-label {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  margin: 16px 0 8px;
+}
+.sec-order {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.sec-order li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 6px 8px 6px 12px;
+  background: #fcfcfd;
+}
+.sec-num {
+  width: 20px;
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--faint);
+}
+.sec-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sec-tag {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+  background: var(--track);
+  border-radius: 999px;
+  padding: 2px 8px;
+}
+.sec-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.sec-presets button {
+  border: 1.5px dashed var(--border);
+  background: #fff;
+  color: var(--text);
+  border-radius: 999px;
+  padding: 6px 12px;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.14s, background 0.14s;
+}
+.sec-presets button:hover {
+  border-style: solid;
+  border-color: var(--text);
+  background: var(--volt);
+}
+
+/* ---- Gallery (Templates page) ------------------------------------------- */
+.tpl-cats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+.tpl-cat {
+  border: 1px solid var(--border);
+  background: #fff;
+  color: var(--muted);
+  border-radius: 999px;
+  padding: 7px 14px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.14s, color 0.14s, background 0.14s;
+}
+.tpl-cat:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.tpl-cat.active {
+  border-color: var(--accent);
+  color: #fff;
+  background: var(--accent);
+}
+.tpl-count {
+  font-size: 13px;
+  color: var(--muted);
+  margin: 0 0 14px;
+}
+
+/* Thumbnail: the FULL A4 page, scaled to the card (no cropping) */
+.tpl-preview {
+  position: relative;
+  background: #ebe8df;
+  padding: 14px 14px 0;
+  border-bottom: 1px solid var(--border);
+  pointer-events: none;
+}
+.tpl-preview .paper-break {
+  display: none;
+}
+.tpl .tpl-name {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.tpl-sub {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--muted);
+  margin-top: 2px;
+}
+.tpl-badge {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--volt-ink);
+  background: var(--volt);
+  padding: 2px 9px;
+  border-radius: 999px;
+}
+
+/* ---- Responsive --------------------------------------------------------- */
+@media (max-width: 900px) {
+  .builder-grid {
+    grid-template-columns: 1fr;
+  }
+  .builder-preview {
+    position: static;
+  }
+  .resume-canvas {
+    max-height: none;
+  }
+}
+@media (max-width: 520px) {
+  .field-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---- Print: show only the resume ---------------------------------------- */
+@media print {
+  body * {
+    visibility: hidden !important;
+  }
+  .print-area,
+  .print-area * {
+    visibility: visible !important;
+  }
+  .print-area {
+    position: absolute !important;
+    inset: 0 auto auto 0;
+    width: 100%;
+  }
+  .print-area .resume-canvas {
+    background: none !important;
+    border: none !important;
+    padding: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+  .print-area .resume {
+    max-width: none !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    min-height: 0 !important;
+  }
+  /* print the real full-size page, not the scaled-down preview */
+  .print-area .paper-fit {
+    height: auto !important;
+  }
+  .print-area .paper {
+    position: static !important;
+    transform: none !important;
+    width: auto !important;
+    min-height: 0 !important;
+    box-shadow: none !important;
+    overflow: visible !important;
+  }
+  .print-area .paper-break,
+  .preview-bar {
+    display: none !important;
+  }
+  @page {
+    size: A4;
+    margin: 0;
+  }
+}

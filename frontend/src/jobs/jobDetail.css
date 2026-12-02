@@ -1,0 +1,476 @@
+/* Job detail drawer (src/jobs/JobDetail.tsx). Every selector is prefixed
+   .jdp- ("job detail panel") so it can't clash with the existing .jd-* rules.
+   Skeleton bones + spinner reuse .jb-bone / .jb-spinner from pages/jobs.css. */
+
+.jdp-root {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+}
+.jdp-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(22, 21, 15, 0.42);
+  animation: jdp-fade 0.18s ease-out;
+}
+.jdp-panel {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(560px, 100vw);
+  display: flex;
+  flex-direction: column;
+  background: var(--card);
+  border-left: 1px solid var(--border);
+  box-shadow: -18px 0 48px -24px rgba(16, 24, 40, 0.45);
+  outline: none;
+  animation: jdp-slide 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* ---- Header -------------------------------------------------------------- */
+.jdp-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 22px 24px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.jdp-head-text {
+  min-width: 0;
+}
+.jdp-title {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.25;
+  margin: 0 0 4px;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.jdp-company {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.jdp-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 0;
+  margin-top: 6px;
+  font-size: 13px;
+  color: var(--muted);
+}
+/* "Posted 3 days ago" + New + fit badge, under the company name */
+.jdp-fresh {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-top: 8px;
+}
+.jdp-posted {
+  font-size: 13.5px;
+  cursor: help;
+}
+.jdp-posted.none {
+  cursor: default;
+}
+.jdp-meta > span + span::before {
+  content: "·";
+  margin: 0 8px;
+  color: var(--faint);
+}
+.jdp-remote {
+  color: var(--green);
+  font-weight: 600;
+}
+.jdp-close {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+.jdp-close:hover {
+  border-color: var(--text);
+}
+
+/* ---- Body ---------------------------------------------------------------- */
+.jdp-body {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 18px 24px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.jdp-cta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+.jdp-apply {
+  display: inline-flex;
+  align-items: center;
+  padding: 10px 20px;
+  border-radius: 10px;
+  background: var(--text);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background 0.15s, color 0.15s;
+}
+.jdp-apply:hover {
+  background: var(--volt);
+  color: var(--volt-ink);
+}
+.jdp-save {
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  padding: 9px 15px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.jdp-save:hover:not(:disabled) {
+  border-color: var(--text);
+}
+.jdp-save:disabled {
+  color: var(--green);
+  background: var(--green-bg);
+  border-color: transparent;
+  cursor: default;
+}
+.jdp-apply-on {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin-top: 10px;
+}
+.jdp-apply-on-label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.jdp-apply-opt {
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 4px 11px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--text);
+  text-decoration: none;
+}
+.jdp-apply-opt:hover {
+  border-color: var(--text);
+}
+.jdp-limited {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 999px;
+  color: var(--amber);
+  background: var(--amber-bg);
+}
+.jdp-error {
+  margin: 0;
+}
+
+/* Loading */
+.jdp-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 14px;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+.jdp-skel {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+.jdp-skel-chips {
+  display: flex;
+  gap: 10px;
+}
+
+/* ---- Summary ------------------------------------------------------------- */
+.jdp-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.jdp-ai-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.jdp-cached {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--track);
+}
+.jdp-overview {
+  margin: -6px 0 0;
+  font-size: 14.5px;
+  line-height: 1.6;
+  color: var(--text);
+}
+.jdp-facts,
+.jdp-chips {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.jdp-fact {
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 4px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+}
+.jdp-fact-k {
+  color: var(--muted);
+  font-weight: 500;
+}
+.jdp-section h3,
+.jdp-fit h3 {
+  font-family: var(--font-display);
+  font-size: 14.5px;
+  font-weight: 700;
+  margin: 0 0 8px;
+  color: var(--text);
+}
+.jdp-bullets {
+  margin: 0;
+  padding-left: 20px;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--text);
+}
+.jdp-bullets li + li {
+  margin-top: 4px;
+}
+.jdp-chip {
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 6px;
+  background: var(--track);
+  color: var(--text);
+}
+.jdp-chips.strong .jdp-chip {
+  background: var(--text);
+  color: #fff;
+}
+.jdp-chip.yes {
+  background: var(--green-bg);
+  color: var(--green);
+}
+.jdp-chip.no {
+  background: var(--red-bg);
+  color: var(--red);
+}
+.jdp-tips .jdp-bullets {
+  font-size: 13.5px;
+}
+.jdp-fine {
+  margin: 0;
+  font-size: 12px;
+  color: var(--faint);
+}
+.jdp-hint {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+  padding: 10px 14px;
+  border: 1px dashed var(--border);
+  border-radius: 12px;
+}
+
+/* ---- You vs this job ----------------------------------------------------- */
+.jdp-fit {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.jdp-fit h3 {
+  margin: 0;
+}
+.jdp-fit-top {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.jdp-ring {
+  flex: none;
+}
+.jdp-ring-track {
+  fill: none;
+  stroke: var(--track);
+  stroke-width: 7;
+}
+.jdp-ring-value {
+  fill: none;
+  stroke-width: 7;
+  stroke-linecap: round;
+  stroke: var(--muted);
+  transition: stroke-dashoffset 0.6s ease;
+}
+.jdp-ring.good .jdp-ring-value { stroke: var(--green); }
+.jdp-ring.mid .jdp-ring-value { stroke: var(--amber); }
+.jdp-ring-num {
+  font-size: 14px;
+  font-weight: 800;
+  text-anchor: middle;
+  fill: var(--text);
+}
+.jdp-verdict {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text);
+}
+.jdp-fit-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.jdp-fit-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+/* ---- Actions + original text --------------------------------------------- */
+.jdp-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.jdp-actions .btn {
+  padding: 9px 15px;
+  font-size: 13.5px;
+}
+.jdp-actions + .jdp-fine {
+  margin-top: 8px;
+}
+.jdp-original {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 0 16px;
+}
+.jdp-original summary {
+  cursor: pointer;
+  padding: 12px 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text);
+}
+.jdp-original-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--text);
+  padding-bottom: 12px;
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+}
+.jdp-via {
+  display: inline-block;
+  margin-bottom: 14px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.jdp-via:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
+
+.jdp-close:focus-visible,
+.jdp-apply:focus-visible,
+.jdp-save:focus-visible,
+.jdp-via:focus-visible,
+.jdp-original summary:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+/* ---- Motion -------------------------------------------------------------- */
+@keyframes jdp-slide {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+@keyframes jdp-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .jdp-panel,
+  .jdp-backdrop {
+    animation: none;
+  }
+  .jdp-ring-value,
+  .jdp-apply {
+    transition: none;
+  }
+}
+
+/* ---- Phones: full screen ------------------------------------------------- */
+@media (max-width: 600px) {
+  .jdp-panel {
+    width: 100vw;
+    border-left: none;
+  }
+  .jdp-head {
+    padding: 16px 16px 12px;
+  }
+  .jdp-body {
+    padding: 14px 16px 24px;
+  }
+}

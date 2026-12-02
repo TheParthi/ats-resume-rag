@@ -1,0 +1,809 @@
+/* Job Search page. Every selector is prefixed .jb- so nothing leaks into
+   other pages; shared tokens come from index.css. */
+
+/* ---- Prompt box (ChatGPT-style) ----------------------------------------- */
+.jb-search {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  padding: 14px 14px 14px 18px;
+  box-shadow: var(--shadow);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.jb-search:focus-within {
+  border-color: var(--text);
+  box-shadow: 0 0 0 3px rgba(198, 239, 60, 0.45), var(--shadow);
+}
+.jb-search-icon {
+  flex: none;
+  color: var(--faint);
+  align-self: flex-start;
+  margin-top: 4px;
+}
+.jb-input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  resize: none;
+  background: transparent;
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--text);
+  padding: 2px 0;
+  max-height: 180px;
+  overflow-y: auto;
+}
+.jb-input::placeholder {
+  color: var(--faint);
+}
+.jb-go {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: none;
+  border-radius: 999px;
+  padding: 11px 20px;
+  background: var(--volt);
+  color: var(--volt-ink);
+  font: inherit;
+  font-size: 14.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.15s, filter 0.15s;
+}
+.jb-go:hover:not(:disabled) {
+  filter: brightness(0.96);
+  transform: translateY(-1px);
+}
+.jb-go:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* ---- Search suggestions (combobox dropdown) ----------------------------- */
+.jb-searchwrap {
+  position: relative;
+}
+.jb-sugg {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 50;
+  list-style: none;
+  margin: 0;
+  padding: 6px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: 0 2px 6px rgba(16, 24, 40, 0.06), 0 18px 40px -16px rgba(16, 24, 40, 0.3);
+}
+.jb-sugg[hidden] {
+  display: none;
+}
+.jb-sugg-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  font-size: 14.5px;
+  color: var(--text);
+  cursor: pointer;
+  user-select: none;
+}
+.jb-sugg-item.on {
+  background: var(--track);
+}
+.jb-sugg-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  color: var(--faint);
+  font-size: 15px;
+  line-height: 1;
+}
+.jb-sugg-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 400;
+}
+.jb-sugg-text strong {
+  font-weight: 700;
+}
+.jb-sugg-kind {
+  flex: none;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--muted);
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+}
+.jb-sugg-kind.live {
+  color: var(--green);
+  border-color: var(--green-bg);
+  background: var(--green-bg);
+}
+
+/* ---- Examples + options -------------------------------------------------- */
+.jb-under {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 20px;
+  margin: 12px 0 18px;
+}
+.jb-examples {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.jb-try {
+  font-size: 13px;
+  color: var(--muted);
+  margin-right: 2px;
+}
+.jb-example {
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  padding: 5px 11px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+.jb-example:hover:not(:disabled) {
+  border-color: var(--text);
+  background: rgba(198, 239, 60, 0.18);
+}
+.jb-example:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.jb-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+}
+.jb-hint {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+/* Switch toggle (a real checkbox underneath) */
+.jb-toggle {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text);
+  cursor: pointer;
+  user-select: none;
+}
+.jb-toggle.disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.jb-toggle input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+}
+.jb-switch {
+  position: relative;
+  width: 34px;
+  height: 20px;
+  border-radius: 999px;
+  background: var(--track);
+  border: 1px solid var(--border);
+  transition: background 0.15s;
+  flex: none;
+}
+.jb-switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+  transition: transform 0.15s;
+}
+.jb-toggle input:checked + .jb-switch {
+  background: var(--text);
+  border-color: var(--text);
+}
+.jb-toggle input:checked + .jb-switch::after {
+  transform: translateX(14px);
+  background: var(--volt);
+}
+.jb-toggle input:focus-visible + .jb-switch {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+.jb-error {
+  margin-top: 4px;
+}
+
+/* ---- Results header ------------------------------------------------------ */
+.jb-results {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.jb-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.jb-summary-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.jb-total {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 700;
+  margin: 0;
+}
+.jb-showing {
+  font-family: Inter, system-ui, sans-serif;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.jb-understood {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.jb-understood-label {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.jb-chip {
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--track);
+  color: var(--text);
+}
+.jb-sources {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.jb-sources-label {
+  color: var(--faint);
+}
+.jb-src strong {
+  color: var(--text);
+  font-weight: 700;
+}
+.jb-src.failed {
+  color: var(--faint);
+  text-decoration: line-through;
+  cursor: help;
+}
+.jb-src.failed strong {
+  color: var(--faint);
+}
+.jb-cached {
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--track);
+  color: var(--muted);
+}
+
+/* ---- Controls: result count + save search + sort ------------------------- */
+.jb-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+
+/* ---- Job cards ----------------------------------------------------------- */
+.jb-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+@media (min-width: 1000px) {
+  .jb-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.jb-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 18px 20px;
+  box-shadow: var(--shadow);
+  transition: border-color 0.15s, transform 0.15s;
+  min-width: 0;
+}
+.jb-card:not(.jb-skel):hover {
+  border-color: var(--faint);
+}
+.jb-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.jb-card-head {
+  min-width: 0;
+}
+.jb-title {
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.3;
+  margin: 0 0 3px;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.jb-company {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.jb-match {
+  flex: none;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.jb-match.good {
+  color: var(--green);
+  background: var(--green-bg);
+}
+.jb-match.mid {
+  color: var(--amber);
+  background: var(--amber-bg);
+}
+.jb-match.low {
+  color: var(--muted);
+  background: var(--track);
+}
+.jb-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.jb-meta > span + span::before {
+  content: "·";
+  margin: 0 8px;
+  color: var(--faint);
+}
+.jb-remote {
+  color: var(--green);
+  font-weight: 600;
+}
+.jb-salary {
+  color: var(--text);
+  font-weight: 600;
+}
+.jb-snippet {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.jb-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.jb-tag {
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 2px 9px;
+  border-radius: 6px;
+  background: var(--track);
+  color: var(--text);
+}
+/* Technology that also appears in the loaded resume */
+.jb-tag.hit {
+  background: var(--green-bg);
+  color: var(--green);
+}
+.jb-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Pills top-right of a card (New + match) */
+.jb-card-pills {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.jb-new {
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--volt);
+  color: var(--volt-ink);
+}
+
+/* Small facts about a job: level, type, work mode, place, direct, field */
+.jb-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.jb-badges:empty {
+  display: none;
+}
+.jb-badge {
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  color: var(--text);
+  background: var(--card);
+  white-space: nowrap;
+}
+.jb-badge.remote {
+  color: var(--green);
+  border-color: var(--green-bg);
+  background: var(--green-bg);
+}
+.jb-badge.direct {
+  background: var(--volt);
+  border-color: var(--volt);
+  color: var(--volt-ink);
+  font-weight: 700;
+}
+.jb-badge.place {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.jb-badge.field {
+  color: var(--muted);
+}
+.jb-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 4px;
+}
+.jb-apply {
+  display: inline-flex;
+  align-items: center;
+  padding: 8px 16px;
+  border-radius: 10px;
+  background: var(--text);
+  color: #fff;
+  font-size: 13.5px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background 0.15s, color 0.15s;
+}
+.jb-apply:hover {
+  background: var(--volt);
+  color: var(--volt-ink);
+}
+.jb-save {
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 7px 14px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.jb-save:hover:not(:disabled) {
+  border-color: var(--text);
+}
+.jb-save:disabled {
+  color: var(--green);
+  background: var(--green-bg);
+  border-color: transparent;
+  cursor: default;
+}
+/* Card opens the AI summary drawer (title button, "AI summary" button, or a
+   click anywhere that isn't a link/button). */
+.jb-clickable {
+  cursor: pointer;
+}
+.jb-title-btn {
+  all: unset;
+  cursor: pointer;
+  border-radius: 4px;
+}
+.jb-title-btn:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.jb-details {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 7px 13px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.jb-details:hover {
+  border-color: var(--text);
+  background: rgba(198, 239, 60, 0.18);
+}
+.jb-via {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--faint);
+  text-decoration: none;
+}
+.jb-via:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
+
+/* Visible keyboard focus on every control */
+.jb-go:focus-visible,
+.jb-example:focus-visible,
+.jb-elsewhere-link:focus-visible,
+.jb-elsewhere-more:focus-visible,
+.jb-apply:focus-visible,
+.jb-save:focus-visible,
+.jb-details:focus-visible,
+.jb-title-btn:focus-visible,
+.jb-via:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+/* ---- Empty results ------------------------------------------------------- */
+.jb-none {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  background: var(--card);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+  padding: 20px 22px;
+  color: var(--muted);
+}
+.jb-none strong {
+  color: var(--text);
+}
+.jb-none p {
+  margin: 4px 0 0;
+  font-size: 13.5px;
+}
+
+/* ---- Loading ------------------------------------------------------------- */
+.jb-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+.jb-spinner {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid var(--track);
+  border-top-color: var(--text);
+  animation: jb-spin 0.8s linear infinite;
+  flex: none;
+}
+.jb-skel {
+  min-height: 170px;
+}
+.jb-bone {
+  height: 11px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--track) 25%, #f6f5ee 50%, var(--track) 75%);
+  background-size: 200% 100%;
+  animation: jb-shimmer 1.3s ease-in-out infinite;
+}
+.jb-bone.h16 {
+  height: 16px;
+}
+.jb-bone.w35 { width: 35%; }
+.jb-bone.w50 { width: 50%; }
+.jb-bone.w60 { width: 60%; }
+.jb-bone.w80 { width: 80%; }
+.jb-bone.w95 { width: 95%; }
+
+@keyframes jb-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes jb-shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .jb-bone,
+  .jb-spinner {
+    animation: none;
+  }
+  .jb-search,
+  .jb-go,
+  .jb-card,
+  .jb-switch,
+  .jb-switch::after {
+    transition: none;
+  }
+}
+
+/* ---- Small screens ------------------------------------------------------- */
+@media (max-width: 560px) {
+  .jb-search {
+    flex-wrap: wrap;
+    padding: 12px 12px 12px 14px;
+  }
+  .jb-search-icon {
+    display: none;
+  }
+  .jb-go {
+    width: 100%;
+    justify-content: center;
+  }
+  .jb-via {
+    margin-left: 0;
+    width: 100%;
+  }
+}
+
+/* ---- "Open this search on …" deep links ---------------------------------- */
+.jb-elsewhere {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin: 14px 0;
+  padding: 14px 16px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.jb-elsewhere-label {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text);
+}
+.jb-elsewhere-sub {
+  font-weight: 500;
+  color: var(--muted);
+}
+.jb-elsewhere-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.jb-elsewhere-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 7px 13px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--track);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background 0.14s, border-color 0.14s;
+}
+.jb-elsewhere-link:hover {
+  background: var(--volt);
+  border-color: var(--text);
+}
+/* Highlighted board (e.g. Internshala when looking for internships) */
+.jb-elsewhere-link.featured {
+  background: var(--text);
+  border-color: var(--text);
+  color: #fff;
+}
+.jb-elsewhere-link.featured:hover {
+  background: var(--volt);
+  color: var(--volt-ink);
+}
+.jb-elsewhere-more {
+  display: inline-flex;
+  align-items: center;
+  padding: 7px 13px;
+  border-radius: 999px;
+  border: 1px dashed var(--faint);
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.jb-elsewhere-more:hover {
+  border-color: var(--text);
+}
+.jb-elsewhere-rest {
+  flex-basis: 100%;
+}
+.jb-elsewhere-rest[hidden] {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .jb-elsewhere-link {
+    transition: none;
+  }
+}
