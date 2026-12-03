@@ -6,6 +6,13 @@ services:
     environment:
       RATE_LIMITS: "1"
       COMPANY_INDEX: ${COMPANY_INDEX:-1}
+      # Gentle settings for a small server
+      COMPANY_REFRESH_HOURS: "24"
+      COMPANY_INDEX_WORKERS: "1"
+      COMPANY_INDEX_PAUSE: "10"
+      MATCH_JOBS: "40"
+      # The laptop shares this key: 150 here + 30 there stays inside the free 200 a month
+      JSEARCH_MONTHLY_BUDGET: "150"
     volumes:
       - appdata:/app/data
     restart: unless-stopped

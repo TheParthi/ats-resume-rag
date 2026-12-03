@@ -1298,11 +1298,15 @@ def search_jobs(query: str, resume_text: str | None = None,
         total = len(jobs)
 
         if resume_text and resume_text.strip() and jobs:
-            jobs = jobs[:max(MAX_EMBED, limit)]
+            # Matching is CPU-heavy: a small server compares only the best MATCH_JOBS
+            # results with the resume; the rest follow in their normal order.
+            cap = int(os.environ.get("MATCH_JOBS") or 0) or max(MAX_EMBED, limit)
+            rest, jobs = jobs[cap:], jobs[:cap]
             if _apply_resume_match(jobs, resume_text.strip()):
                 top = max(j["score"] for j in jobs) or 1.0
                 jobs.sort(key=lambda j: (j.get("_tier", 0),
                                          -((j["match"] or 0) * 0.6 + (j["score"] / top) * 40)))
+            jobs += rest
 
         page = jobs[:limit]
         # Company-board jobs on this page: load their full descriptions from the index

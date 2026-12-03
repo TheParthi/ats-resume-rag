@@ -67,7 +67,11 @@ BOARDS_FILE = os.path.join(APP_DIR, "company_boards.json")
 DATA_DIR = os.path.join(os.path.dirname(APP_DIR), "data")
 INDEX_FILE = os.path.join(DATA_DIR, "company_index.json")
 
-REFRESH_EVERY = 3 * 3600        # seconds between full index refreshes
+# A small server sets these (see docker-compose.yml) so refreshing 340 boards never
+# starves visitors of CPU: once a day, one board at a time, with a rest in between.
+REFRESH_EVERY = float(os.environ.get("COMPANY_REFRESH_HOURS") or 3) * 3600
+INDEX_WORKERS = int(os.environ.get("COMPANY_INDEX_WORKERS") or 6)
+INDEX_PAUSE = float(os.environ.get("COMPANY_INDEX_PAUSE") or 0)   # seconds after each board
 WORKERS = 6                     # boards fetched at the same time (politeness cap)
 TIMEOUT = (6, 20)               # (connect, read) seconds per board at runtime
 PROBE_TIMEOUT = 10              # seconds per board while probing candidates
@@ -577,11 +581,14 @@ def _fetch_one(b: dict) -> tuple[str, dict]:
         return _key(b), {"ok": True, "error": None, "ts": time.time(), "jobs": jobs}
     except Exception as exc:  # noqa: BLE001 - one bad board never stops the index
         return _key(b), {"ok": False, "error": _error_text(exc), "ts": time.time(), "jobs": []}
+    finally:
+        if INDEX_PAUSE:
+            time.sleep(INDEX_PAUSE)
 
 
 def refresh_all() -> None:
     boards = load_boards()
-    with ThreadPoolExecutor(max_workers=WORKERS, thread_name_prefix="jobs-boards") as pool:
+    with ThreadPoolExecutor(max_workers=INDEX_WORKERS, thread_name_prefix="jobs-boards") as pool:
         futs = [pool.submit(_fetch_one, b) for b in boards]
         for f in as_completed(futs):
             key, entry = f.result()
