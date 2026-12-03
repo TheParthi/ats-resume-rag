@@ -52,7 +52,7 @@ type LoadState =
 
 function friendlyError(e: unknown): string {
   if (e instanceof TypeError) {
-    return "Couldn't reach the job server (http://localhost:8000). Make sure the backend is running, then try again.";
+    return "Couldn't reach the job server. Make sure the backend is running, then try again.";
   }
   return e instanceof Error ? e.message : String(e);
 }

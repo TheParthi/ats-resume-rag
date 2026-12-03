@@ -11,7 +11,7 @@ import "./pulse.css";
  */
 
 // Same value as api.ts / jobsApi.ts (API_BASE is not exported there).
-const API_BASE = "http://localhost:8000";
+import { API_BASE } from "../config";
 const STORAGE_KEY = "resume-ai:pulse-location";
 const DEFAULT_LOCATION = "India";
 

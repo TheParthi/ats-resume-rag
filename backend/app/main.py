@@ -10,6 +10,7 @@ Terms:
 - CORS     = a browser rule that must allow React (a different address) to call us.
 """
 
+import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, UploadFile, File, HTTPException, Request
@@ -29,17 +30,24 @@ from .jobs import search_jobs, summarize_job
 from .careerjet import set_end_user as careerjet_end_user
 from .company_boards import ensure_started as ensure_company_index
 from .job_recommend import recommend, check_status
+from .limits import UsageLimitMiddleware, enabled as limits_enabled
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     """On startup: begin indexing company career boards in a background thread
     (returns immediately — searches use whatever is indexed so far)."""
-    ensure_company_index()
+    if os.environ.get("COMPANY_INDEX", "1") != "0":  # 0 = skip (automated build checks)
+        ensure_company_index()
     yield
 
 
 # Create the application object. `title`/`version` show up on the /docs page.
 app = FastAPI(title="Resume AI", version="0.1.0", lifespan=lifespan)
+
+# Public site only (RATE_LIMITS=1). Added before CORS so a "too many requests" answer
+# still carries the headers the browser needs to show it.
+if limits_enabled():
+    app.add_middleware(UsageLimitMiddleware)
 
 # Allow the React dev server to call this backend from the browser.
 # (Vite's default address is 5173; we'll tighten this before production.)
@@ -48,6 +56,8 @@ app.add_middleware(
     allow_origins=[
         "http://localhost:5173",
         "http://127.0.0.1:5173",
+        # Hosted website(s), comma-separated, e.g. ALLOWED_ORIGINS=https://landed.vercel.app
+        *[o.strip().rstrip("/") for o in os.environ.get("ALLOWED_ORIGINS", "").split(",") if o.strip()],
     ],
     allow_methods=["*"],
     allow_headers=["*"],

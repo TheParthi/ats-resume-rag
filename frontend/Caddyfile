@@ -1,0 +1,16 @@
+# Serves the website, and passes /api/* to the backend. With a real address in
+# SITE_ADDRESS, Caddy gets and renews the HTTPS certificate by itself.
+{$SITE_ADDRESS} {
+	encode gzip
+	request_body {
+		max_size 10MB
+	}
+	handle_path /api/* {
+		reverse_proxy backend:8000
+	}
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+}

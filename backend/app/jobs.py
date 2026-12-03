@@ -1317,6 +1317,14 @@ def search_jobs(query: str, resume_text: str | None = None,
             for j in direct_page:
                 if len(descs.get(j["id"], "")) >= JD_MIN_USEFUL:
                     j["has_description"] = True
+            if intent and not level_note:
+                # SmartRecruiters / Workday list rows carry only a title; their full
+                # description (fetched just now) can reveal "5+ years" → Senior. Such a
+                # job no longer fits a fresher/intern search: drop it from this page.
+                misfit = {j["id"] for j in direct_page if not _fits_intent(j, intent)}
+                if misfit:
+                    page = [j for j in page if j["id"] not in misfit]
+                    total -= len(misfit)
         resume_lower = resume_text.lower() if resume_text and resume_text.strip() else ""
         for j in page:
             fit = job_fit(j, resume_lower) if resume_lower else                 {"fit_label": None, "matched_skills": [], "missing_skills": []}

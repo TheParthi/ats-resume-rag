@@ -22,7 +22,7 @@ const FOCUSABLE =
 
 function friendlyError(e: unknown): string {
   if (e instanceof TypeError) {
-    return "Couldn't reach the server (http://localhost:8000) to summarise this job. You can still open the original posting.";
+    return "Couldn't reach the server to summarise this job. You can still open the original posting.";
   }
   return e instanceof Error ? e.message : String(e);
 }

@@ -58,3 +58,23 @@ jobs:
         run: npm run lint
       - name: Type-check and build
         run: npm run build
+
+  server-build:
+    name: Server build (Docker)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and start the site exactly as the server does
+        env:
+          COMPANY_INDEX: "0"
+        run: |
+          cp backend/.env.example backend/.env
+          docker compose up -d --build
+      - name: Website and API both answer
+        run: |
+          curl -fsS --retry 20 --retry-delay 3 --retry-all-errors http://localhost/api/health
+          curl -fsS http://localhost/jobs | grep -i "<title>"
+      - name: Show logs if something failed
+        if: failure()
+        run: docker compose logs

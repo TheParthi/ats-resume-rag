@@ -135,7 +135,7 @@ function trackerLinks(): Set<string> {
 function friendlyError(e: unknown): string {
   // fetch() throws a TypeError when the server can't be reached at all.
   if (e instanceof TypeError) {
-    return "Couldn't reach the job search server (http://localhost:8000). Make sure the backend is running, then try again.";
+    return "Couldn't reach the job search server. Make sure the backend is running, then try again.";
   }
   return e instanceof Error ? e.message : String(e);
 }

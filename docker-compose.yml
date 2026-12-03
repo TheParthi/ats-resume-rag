@@ -1,0 +1,28 @@
+# The whole site on one server: `docker compose up -d --build`
+services:
+  backend:
+    build: ./backend
+    env_file: ./backend/.env
+    environment:
+      RATE_LIMITS: "1"
+      COMPANY_INDEX: ${COMPANY_INDEX:-1}
+    volumes:
+      - appdata:/app/data
+    restart: unless-stopped
+
+  web:
+    build: ./frontend
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - caddydata:/data
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  appdata:
+  caddydata:

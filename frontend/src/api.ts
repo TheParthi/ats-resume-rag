@@ -1,7 +1,7 @@
 // All calls to the FastAPI backend live here, so the UI components stay clean.
 // The backend runs on port 8000 (see backend/app/main.py); it allows this
 // dev server (http://localhost:5173) via CORS.
-const API_BASE = "http://localhost:8000";
+import { API_BASE } from "./config";
 
 // ---- Shapes the backend returns (mirror of the Python responses) -----------
 export interface ParseResult {

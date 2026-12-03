@@ -2,7 +2,7 @@
 // job-board feature can evolve on its own. The backend fans the query out to
 // several free job boards and returns one merged, de-duplicated list.
 // API_BASE is not exported from api.ts, so the same value is defined here.
-const API_BASE = "http://localhost:8000";
+import { API_BASE } from "./config";
 
 // ---- Shapes the backend returns (mirror of the Python response) ------------
 export interface ParsedQuery {
