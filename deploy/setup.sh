@@ -25,5 +25,5 @@ if [ ! -f .env ]; then
   echo "SITE_ADDRESS=${ip//./-}.sslip.io" > .env
 fi
 
-sudo docker compose up -d --build
+sudo docker compose up -d --build --wait   # returns once the site really answers
 echo "Done. Open https://$(grep -oP '(?<=SITE_ADDRESS=).*' .env)"

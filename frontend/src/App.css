@@ -2157,16 +2157,36 @@ html {
   color: var(--text);
   font-size: 17px;
 }
-.spinner {
-  width: 34px;
-  height: 34px;
-  border: 4px solid var(--track);
-  border-top-color: var(--text);
-  border-radius: 50%;
-  animation: spinner 0.8s linear infinite;
+.working-ring {
+  position: relative;
+  width: 132px;
+  height: 132px;
+  margin-bottom: 8px;
 }
-@keyframes spinner {
-  to {
-    transform: rotate(360deg);
-  }
+.working-ring svg {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+.working-ring circle {
+  fill: none;
+  stroke-width: 10;
+}
+.working-ring .track {
+  stroke: var(--track);
+}
+.working-ring .value {
+  stroke: #9fca1f; /* the logo's lime, dark enough to see on white */
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.15s linear;
+}
+.working-ring span {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-display);
+  font-size: 30px;
+  font-weight: 700;
+  color: var(--text);
 }

@@ -11,6 +11,7 @@ Terms:
 """
 
 import os
+import threading
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, UploadFile, File, HTTPException, Request
@@ -37,7 +38,8 @@ async def lifespan(_app: FastAPI):
     """On startup: begin indexing company career boards in a background thread
     (returns immediately — searches use whatever is indexed so far)."""
     if os.environ.get("COMPANY_INDEX", "1") != "0":  # 0 = skip (automated build checks)
-        ensure_company_index()
+        # In the background: loading the saved job list must not delay the first visitors.
+        threading.Thread(target=ensure_company_index, daemon=True).start()
     yield
 
 

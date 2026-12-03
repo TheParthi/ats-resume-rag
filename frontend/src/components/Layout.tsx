@@ -146,7 +146,7 @@ function Footer() {
 }
 
 export default function Layout() {
-  const { resume, parsing, parseError } = useResume();
+  const { resume, parsing, uploadPercent, parseError } = useResume();
   const upload = useUpload();
   const { pathname } = useLocation();
   useEffect(() => {
@@ -193,7 +193,7 @@ export default function Layout() {
           >
             <input type="file" accept=".pdf,.docx,.txt" onChange={onPick} />
             {parsing ? (
-              "Reading…"
+              uploadPercent < 100 ? `Uploading ${uploadPercent}%` : "Reading…"
             ) : resume ? (
               <>
                 <IconCheck width={14} height={14} />

@@ -48,12 +48,39 @@ async function readError(res: Response): Promise<string> {
 }
 
 // POST a resume file to /parse and get its extracted text + metadata back.
-export async function parseResume(file: File): Promise<ParseResult> {
+// `onProgress` gets the real upload percentage (fetch can't report it, so this uses XHR).
+export function parseResume(
+  file: Blob,
+  name: string,
+  onProgress: (percent: number) => void,
+): Promise<ParseResult> {
   const form = new FormData();
-  form.append("file", file);
-  const res = await fetch(`${API_BASE}/parse`, { method: "POST", body: form });
-  if (!res.ok) throw new Error(await readError(res));
-  return res.json();
+  form.append("file", file, name);
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", `${API_BASE}/parse`);
+    xhr.timeout = 120_000;
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable) onProgress(Math.round((e.loaded / e.total) * 100));
+    };
+    xhr.onload = async () => {
+      const res = new Response(xhr.responseText, { status: xhr.status });
+      if (!res.ok) reject(new UploadError(await readError(res), xhr.status));
+      else resolve(await res.json());
+    };
+    xhr.onerror = () => reject(new UploadError("no connection", 0));
+    xhr.ontimeout = () => reject(new UploadError("took too long", 0));
+    xhr.send(form);
+  });
+}
+
+/** status 0 = the server was never reached. */
+export class UploadError extends Error {
+  readonly status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
 }
 
 // ---- Resume-only ATS score (no JD needed) ----------------------------------

@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { PageHeader, UploadCard, JDField } from "../components/common";
+import ProgressCard from "../components/ProgressCard";
 import Ring, { tone } from "../components/Ring";
 import { useResume } from "../context/ResumeContext";
 import { IconBolt, IconGauge, IconCheck, IconUpload } from "../components/icons";
@@ -31,7 +32,7 @@ const WEIGHTS = [
 let last: { text: string; score: ScoreResult } | null = null;
 
 export default function Analyze() {
-  const { resume, jd, parsing } = useResume();
+  const { resume, jd, parsing, uploadPercent } = useResume();
   const text = resume?.text ?? "";
   // A scanned PDF is a picture: there is no text to score.
   const unreadable = !!resume && text.trim().length < 50;
@@ -82,7 +83,11 @@ export default function Analyze() {
       />
 
       {parsing ? (
-        <Working label="Reading your resume…" />
+        uploadPercent < 100 ? (
+          <ProgressCard key="upload" label="Uploading your resume…" value={uploadPercent * 0.3} />
+        ) : (
+          <ProgressCard key="read" label="Reading your resume…" from={30} to={48} seconds={2} />
+        )
       ) : !resume ? (
         <>
           <div className="banner info">
@@ -115,21 +120,11 @@ export default function Analyze() {
           </button>
 
           {/* result area (fills the width; info until a score exists) */}
-          {score ? <ScoreCard score={score} /> : busy ? <Working label="Scoring your resume…" /> : <InfoPanel />}
+          {score ? <ScoreCard score={score} /> : busy ? <ProgressCard key="score" label="Scoring your resume…" from={48} to={98} seconds={5} /> : <InfoPanel />}
           {match && <MatchCard match={match} />}
         </>
       )}
     </>
-  );
-}
-
-function Working({ label }: { label: string }) {
-  return (
-    <div className="card working" role="status">
-      <span className="spinner" aria-hidden="true" />
-      <strong>{label}</strong>
-      <span>This usually takes a few seconds.</span>
-    </div>
   );
 }
 
