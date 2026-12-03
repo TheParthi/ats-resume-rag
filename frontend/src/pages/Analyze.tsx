@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { PageHeader, UploadCard, JDField } from "../components/common";
 import Ring, { tone } from "../components/Ring";
 import { useResume } from "../context/ResumeContext";
@@ -27,29 +27,52 @@ const WEIGHTS = [
   { name: "Length", pts: 10 },
 ];
 
+// The last score, so coming back to this page doesn't score the same resume again.
+let last: { text: string; score: ScoreResult } | null = null;
+
 export default function Analyze() {
-  const { resume, jd } = useResume();
-  const [score, setScore] = useState<ScoreResult | null>(null);
+  const { resume, jd, parsing } = useResume();
+  const text = resume?.text ?? "";
+  // A scanned PDF is a picture: there is no text to score.
+  const unreadable = !!resume && text.trim().length < 50;
+  const runId = useRef(0);
+  const [score, setScore] = useState<ScoreResult | null>(() => (last && last.text === text ? last.score : null));
   const [match, setMatch] = useState<MatchResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const hasJd = jd.trim().length > 0;
 
   async function run() {
-    if (!resume) return;
+    if (!resume || unreadable) return;
+    const id = ++runId.current; // a newer upload replaces this run
     setError(null);
     setScore(null);
     setMatch(null);
     setBusy(true);
     try {
-      setScore(await scoreResume(resume.text));
-      if (hasJd) setMatch(await matchResume(resume.text, jd));
+      const result = await scoreResume(text);
+      if (id !== runId.current) return;
+      last = { text, score: result };
+      setScore(result);
+      if (hasJd) {
+        const m = await matchResume(text, jd);
+        if (id === runId.current) setMatch(m);
+      }
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      if (id !== runId.current) return;
+      setError(e instanceof TypeError ? "Couldn't reach the server. Please try again." : e instanceof Error ? e.message : String(e));
     } finally {
-      setBusy(false);
+      if (id === runId.current) setBusy(false);
     }
   }
+
+  // Score a newly uploaded resume straight away.
+  const autoScore = useEffectEvent(() => {
+    if (last?.text !== text) run();
+  });
+  useEffect(() => {
+    if (text) autoScore();
+  }, [text]);
 
   return (
     <>
@@ -58,7 +81,9 @@ export default function Analyze() {
         subtitle="Score your resume on its own, or add a job description to also see a match report."
       />
 
-      {!resume ? (
+      {parsing ? (
+        <Working label="Reading your resume…" />
+      ) : !resume ? (
         <>
           <div className="banner info">
             Upload a resume to score it — use the{" "}
@@ -73,20 +98,38 @@ export default function Analyze() {
           {/* compact controls */}
           <JDField optional />
           {error && <div className="banner error">⚠ {error}</div>}
-          <button className="btn btn-primary" onClick={run} disabled={busy}>
+          {unreadable && (
+            <div className="banner error">
+              ⚠ We couldn’t find text in this file. It may be a scanned picture. Please upload a PDF or DOCX
+              saved from Word or Google Docs.
+            </div>
+          )}
+          <button className="btn btn-primary" onClick={run} disabled={busy || unreadable}>
             {busy
               ? "Analyzing…"
               : hasJd
                 ? "Score resume + match to job"
-                : "Get ATS score"}
+                : score
+                  ? "Score again"
+                  : "Get ATS score"}
           </button>
 
           {/* result area (fills the width; info until a score exists) */}
-          {score ? <ScoreCard score={score} /> : <InfoPanel />}
+          {score ? <ScoreCard score={score} /> : busy ? <Working label="Scoring your resume…" /> : <InfoPanel />}
           {match && <MatchCard match={match} />}
         </>
       )}
     </>
+  );
+}
+
+function Working({ label }: { label: string }) {
+  return (
+    <div className="card working" role="status">
+      <span className="spinner" aria-hidden="true" />
+      <strong>{label}</strong>
+      <span>This usually takes a few seconds.</span>
+    </div>
   );
 }
 

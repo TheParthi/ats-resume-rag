@@ -2,6 +2,7 @@ import { useState, type ChangeEvent, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useResume } from "../context/ResumeContext";
 import { IconKeywords } from "./icons";
+import { useUpload } from "./useUpload";
 
 // Standard page title + subtitle.
 export function PageHeader({ title, subtitle }: { title: string; subtitle?: string }) {
@@ -15,15 +16,16 @@ export function PageHeader({ title, subtitle }: { title: string; subtitle?: stri
 
 // Shared resume uploader (reads/writes the global resume via context).
 export function UploadCard() {
-  const { resume, parsing, parseError, uploadFile } = useResume();
+  const { resume, parsing } = useResume();
+  const upload = useUpload();
   function onChange(e: ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0];
-    if (f) uploadFile(f);
+    if (f) upload(f);
+    e.target.value = ""; // allow picking the same file again
   }
   return (
     <section className="card">
       <h2>Your resume</h2>
-      {parseError && <div className="banner error">⚠ {parseError}</div>}
       <label className="upload">
         <input type="file" accept=".pdf,.docx,.txt" onChange={onChange} />
         <span>{parsing ? "Reading…" : "Choose a PDF, DOCX or TXT file"}</span>

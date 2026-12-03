@@ -13,6 +13,25 @@ interface ResumeCtx {
   clearResume: () => void;
 }
 
+const MAX_MB = 5; // same limit as the server
+
+/** Upload with a few retries: a dropped connection (or a server update) lasts seconds. */
+async function parseWithRetry(f: File): Promise<ParseResult> {
+  if (f.size > MAX_MB * 1024 * 1024) {
+    throw new Error(`This file is too big. Please upload a resume under ${MAX_MB} MB.`);
+  }
+  for (const wait of [2000, 4000, 8000, 0]) {
+    try {
+      return await parseResume(f);
+    } catch (e) {
+      const offline = e instanceof TypeError || /^50[234]/.test(e instanceof Error ? e.message : "");
+      if (!offline) throw e;
+      if (wait) await new Promise((r) => setTimeout(r, wait));
+    }
+  }
+  throw new Error("Couldn't reach the server. Check your internet connection and upload it again.");
+}
+
 const Ctx = createContext<ResumeCtx | null>(null);
 
 export function ResumeProvider({ children }: { children: ReactNode }) {
@@ -25,7 +44,7 @@ export function ResumeProvider({ children }: { children: ReactNode }) {
     setParseError(null);
     setParsing(true);
     try {
-      setResume(await parseResume(f));
+      setResume(await parseWithRetry(f));
     } catch (e) {
       setResume(null);
       setParseError(e instanceof Error ? e.message : String(e));

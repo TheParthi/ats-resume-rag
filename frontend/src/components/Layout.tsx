@@ -1,6 +1,7 @@
 import { Suspense, useEffect, useState, type ChangeEvent } from "react";
 import { NavLink, Outlet, Link, useLocation } from "react-router-dom";
 import { useResume } from "../context/ResumeContext";
+import { useUpload } from "./useUpload";
 import {
   IconDashboard,
   IconGauge,
@@ -145,7 +146,8 @@ function Footer() {
 }
 
 export default function Layout() {
-  const { resume, parsing, uploadFile } = useResume();
+  const { resume, parsing, parseError } = useResume();
+  const upload = useUpload();
   const { pathname } = useLocation();
   useEffect(() => {
     if (!window.location.hash) window.scrollTo({ top: 0, behavior: "instant" });
@@ -156,7 +158,7 @@ export default function Layout() {
 
   function onPick(e: ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0];
-    if (f) uploadFile(f);
+    if (f) upload(f);
     e.target.value = ""; // allow re-selecting the same file
   }
 
@@ -208,6 +210,11 @@ export default function Layout() {
       </header>
 
       <main className={"page " + (home ? "home" : wide ? "wide" : "narrow")}>
+        {parseError && (
+          <div className="banner error" role="alert">
+            ⚠ {parseError}
+          </div>
+        )}
         <Suspense fallback={<div className="page-loading" role="status">Loading…</div>}>
           <Outlet />
         </Suspense>
