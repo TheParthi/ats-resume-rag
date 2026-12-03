@@ -337,7 +337,7 @@ export default function Jobs() {
       if (id !== requestId.current) return;
       const known = new Set(first.jobs.map((j) => j.id));
       const added = res.jobs.filter((j) => !known.has(j.id)).length;
-      if (first.jobs.length === 0) showResult(res);
+      if (first.jobs.length < PAGE_SIZE) showResult(res); // too few to be reading yet
       else setExtra(added > 0 ? { res, added } : null);
     } catch {
       if (id === requestId.current) setExtra(null); // the first results are still fine
