@@ -95,6 +95,7 @@ class JobSearchRequest(BaseModel):
     resume_text: str | None = None
     remote_only: bool = False
     limit: int = 40
+    quick: bool = False   # answer in ~3 s with what's ready (reply says "partial")
 
 
 @app.post("/jobs/search")
@@ -108,7 +109,7 @@ def jobs_search(req: JobSearchRequest, request: Request):
     # Careerjet's API requires the searching user's IP + browser user agent (only these).
     careerjet_end_user(request.client.host if request.client else None,
                        request.headers.get("user-agent"))
-    return search_jobs(req.query, req.resume_text, req.remote_only, req.limit)
+    return search_jobs(req.query, req.resume_text, req.remote_only, req.limit, quick=req.quick)
 
 
 class JobSummaryRequest(BaseModel):

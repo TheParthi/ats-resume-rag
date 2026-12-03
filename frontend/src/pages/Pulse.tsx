@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useResume } from "../context/ResumeContext";
+import Pager from "../components/Pager";
+import { usePaged } from "../components/usePaged";
 import "./pulse.css";
 
 /**
@@ -363,6 +365,9 @@ export default function Pulse() {
   const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
   const visible = useMemo(() => items.filter((i) => matches(i, filters, now)), [items, filters, now]);
 
+  const paged = usePaged(visible, 12, `${location}|${searchParams}`);
+  const listTop = useRef<HTMLDivElement>(null);
+
   // Facet counts: each option counts the items that pass every OTHER filter.
   const facet = useMemo(() => {
     const pool = (skip: Facet) => items.filter((i) => matches(i, filters, now, skip));
@@ -669,8 +674,9 @@ export default function Pulse() {
       )}
 
       {data && data.sources.length > 0 && (
+        <details className="pl-srcbox">
+        <summary>News from {data.sources.filter((s) => s.ok).length} sources</summary>
         <p className="pl-sources">
-          <span className="pl-sources-label">Sources:</span>
           {data.sources.map((s) =>
             s.name === "Reddit" && !s.ok && (s.error ?? "").startsWith("Connect Reddit") ? (
               <a
@@ -694,6 +700,7 @@ export default function Pulse() {
             ),
           )}
         </p>
+        </details>
       )}
 
       <section className="pl-convo" aria-label="Continue the conversation">
@@ -734,7 +741,7 @@ export default function Pulse() {
           </aside>
         )}
 
-        <div className="pl-main">
+        <div className="pl-main" ref={listTop}>
           <div className="pl-bar">
             <button
               type="button"
@@ -787,10 +794,14 @@ export default function Pulse() {
 
           {showFeed && visible.length > 0 && (
             <div className="pl-grid">
-              {visible.map((it) => (
+              {paged.shown.map((it) => (
                 <PulseCard key={it.id} item={it} now={now} />
               ))}
             </div>
+          )}
+
+          {showFeed && (
+            <Pager page={paged.page} pages={paged.pages} onChange={paged.setPage} top={listTop} label="News pages" />
           )}
 
           {showFeed && visible.length === 0 && (

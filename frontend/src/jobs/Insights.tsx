@@ -8,7 +8,8 @@ const OPEN_KEY = "resume-ai:jobs-insights-open";
 
 function readOpen(): boolean {
   try {
-    return localStorage.getItem(OPEN_KEY) !== "0";
+    const v = localStorage.getItem(OPEN_KEY);
+    return v === null ? window.innerWidth > 760 : v !== "0"; // phones: jobs first
   } catch {
     return true;
   }

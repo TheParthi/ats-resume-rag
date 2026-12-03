@@ -10,6 +10,8 @@ import {
 } from "react";
 import { useSearchParams } from "react-router-dom";
 import { PageHeader } from "../components/common";
+import Pager from "../components/Pager";
+import { usePaged } from "../components/usePaged";
 import { useResume } from "../context/ResumeContext";
 import { IconSearch, IconBriefcase, IconCheck, IconArrow, IconSparkle } from "../components/icons";
 import { searchJobs, type JobItem, type JobSearchResult } from "../jobsApi";
@@ -86,6 +88,8 @@ const SOURCES_LABEL =
 
 /** How many jobs we ask the backend for (filters then work on these). */
 const SEARCH_LIMIT = 200;
+/** Jobs drawn at a time. */
+const PAGE_SIZE = 20;
 
 // Same key + shape as the Tracker page, so saved jobs show up there.
 const TRACKER_KEY = "resume-ai:jobs";
@@ -247,7 +251,10 @@ export default function Jobs() {
   const [resultQ, setResultQ] = useState("");
   const [lastQuery, setLastQuery] = useState("");
   const [saved, setSaved] = useState<Set<string>>(() => trackerLinks());
+  /** Slower job sites: still loading, or ready to be added to the list. */
+  const [extra, setExtra] = useState<"loading" | { res: JobSearchResult; added: number } | null>(null);
   const requestId = useRef(0);
+  const listTop = useRef<HTMLDivElement>(null);
   /** Query of the search in flight / last run (guards the URL → search effect). */
   const searchedRef = useRef("");
   const boxRef = useRef<HTMLTextAreaElement>(null);
@@ -312,6 +319,31 @@ export default function Jobs() {
   const activeIdx = active < suggestions.length ? active : -1;
   const optionId = (i: number) => `${listId}-opt-${i}`;
 
+  function showResult(res: JobSearchResult) {
+    const now = new Date();
+    setResult(res);
+    setJobs(res.jobs.map((j) => normalizeJob(j, now)));
+    setExtra(null);
+  }
+
+  // The first answer comes in seconds; slower sites (Google Jobs…) follow. New jobs wait
+  // behind a button so the list never jumps while someone is reading it.
+  async function addSlowSources(
+    id: number, text: string, resumeText: string | null, remote: boolean, first: JobSearchResult,
+  ) {
+    setExtra("loading");
+    try {
+      const res = await searchJobs(text, resumeText, remote, SEARCH_LIMIT);
+      if (id !== requestId.current) return;
+      const known = new Set(first.jobs.map((j) => j.id));
+      const added = res.jobs.filter((j) => !known.has(j.id)).length;
+      if (first.jobs.length === 0) showResult(res);
+      else setExtra(added > 0 ? { res, added } : null);
+    } catch {
+      if (id === requestId.current) setExtra(null); // the first results are still fine
+    }
+  }
+
   async function run(q: string, opts: { remote?: boolean; rank?: boolean; fromUrl?: boolean } = {}) {
     const text = q.trim();
     if (!text) return;
@@ -331,17 +363,18 @@ export default function Jobs() {
     setActive(-1);
     setDrawerOpen(false);
     setError(null);
+    setExtra(null);
     setBusy(true);
     setLastQuery(text);
     try {
-      const res = await searchJobs(text, rank && resume ? resume.text : null, remote, SEARCH_LIMIT);
+      const resumeText = rank && resume ? resume.text : null;
+      const res = await searchJobs(text, resumeText, remote, SEARCH_LIMIT, true);
       if (id !== requestId.current) return; // a newer search replaced this one
-      setResult(res);
-      const now = new Date();
-      setJobs(res.jobs.map((j) => normalizeJob(j, now)));
+      showResult(res);
       setResultQ(text);
       setSaved(trackerLinks());
       setRecent(pushRecent(text));
+      if (res.partial) addSlowSources(id, text, resumeText, remote, res);
     } catch (e) {
       if (id !== requestId.current) return;
       setResult(null);
@@ -367,6 +400,7 @@ export default function Jobs() {
       requestId.current++;
       setBusy(false);
       setResult(null);
+      setExtra(null);
       setJobs([]);
       setResultQ("");
       setError(null);
@@ -503,19 +537,18 @@ export default function Jobs() {
     if (sort === "fit") {
       list.sort(
         (a, b) =>
-          fitRank(b.fit_label) - fitRank(a.fit_label) || (b.match ?? -1) - (a.match ?? -1) || b.score - a.score,
+          fitRank(b.fit_label) - fitRank(a.fit_label) || (b.match ?? -1) - (a.match ?? -1),
       );
     } else if (sort === "match") {
-      list.sort((a, b) => (b.match ?? -1) - (a.match ?? -1) || b.score - a.score);
+      list.sort((a, b) => (b.match ?? -1) - (a.match ?? -1));
     } else if (sort === "newest") {
       list.sort(
-        (a, b) => (postedMs(b.posted_at, b.posted) ?? -1) - (postedMs(a.posted_at, a.posted) ?? -1) || b.score - a.score,
+        (a, b) => (postedMs(b.posted_at, b.posted) ?? -1) - (postedMs(a.posted_at, a.posted) ?? -1),
       );
-    } else {
-      list.sort((a, b) => b.score - a.score);
-    }
+    } // "relevance" = the server's order (jobs in the searched city first)
     return list;
   }, [filtered, sort]);
+  const paged = usePaged(visible, PAGE_SIZE, `${resultQ}|${sort}|${searchParams}`);
 
   const hasResumeText = resume?.text;
   const inResume = useMemo(() => resumeMatcher(hasResumeText), [hasResumeText]);
@@ -786,19 +819,23 @@ export default function Jobs() {
               <LiveUpdated iso={result.fetched_at} />
             </div>
             {result.sources.length > 0 && (
+              <details className="jb-srcbox">
+                <summary>
+                  Searched {result.sources.filter((s) => s.ok).length} job sources
+                </summary>
               <p className="jb-sources">
-                <span className="jb-sources-label">Searched:</span>
                 {result.sources.filter((s) => s.error !== "not configured").map((s) => (
                   <span
                     key={s.name}
                     className={"jb-src" + (s.ok ? "" : " failed")}
                     title={s.ok ? `${s.count} jobs from ${s.name}` : `${s.name} failed: ${s.error ?? "unavailable"}`}
                   >
-                    {s.name} <strong>{s.ok ? s.count : "—"}</strong>
+                    {s.name} <strong>{s.error === "still loading" ? "…" : s.ok ? s.count : "—"}</strong>
                   </span>
                 ))}
                 {result.cached && <span className="jb-cached">cached</span>}
               </p>
+              </details>
             )}
           </div>
 
@@ -831,7 +868,20 @@ export default function Jobs() {
                 <FilterPanel jobs={jobs} filters={filters} onChange={updateFilters} />
               </aside>
 
-              <div className="jf-main">
+              <div className="jf-main" ref={listTop}>
+                {extra && (
+                  <div className="jb-extra" role="status">
+                    {extra === "loading" ? (
+                      <>
+                        <span className="jb-spinner" aria-hidden="true" /> Checking Google Jobs and slower sites…
+                      </>
+                    ) : (
+                      <button type="button" onClick={() => showResult(extra.res)}>
+                        Show {extra.added} more {extra.added === 1 ? "job" : "jobs"}
+                      </button>
+                    )}
+                  </div>
+                )}
                 <div className="jb-controls">
                   <div className="jf-count-row">
                     <button
@@ -958,8 +1008,9 @@ export default function Jobs() {
                     </div>
                   </div>
                 ) : (
+                  <>
                   <div className="jb-grid">
-                    {visible.map((job) => (
+                    {paged.shown.map((job) => (
                       <JobCard
                         key={job.id}
                         job={job}
@@ -972,6 +1023,8 @@ export default function Jobs() {
                       />
                     ))}
                   </div>
+                  <Pager page={paged.page} pages={paged.pages} onChange={paged.setPage} top={listTop} label="Job pages" />
+                  </>
                 )}
               </div>
             </div>

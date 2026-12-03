@@ -74,3 +74,19 @@ def test_eligibility_rules():
     munich = _tags("Pricing & Data Analyst", "Munich (DE)",
                    description="Da wir ein Startup-Team sind, ist dies kein starr definierter Job.")
     assert munich["india_eligibility"] == "Region-restricted"
+
+
+def test_simple_searches_skip_the_ai():
+    def p(q):
+        r = jobs._simple_parse(q)
+        return r and (r["keywords"], r["location"], r["remote"])
+
+    assert p("php developer Chennai") == ("php developer", "Chennai", None)
+    assert p("data analyst in Chennai") == ("data analyst", "Chennai", None)
+    assert p("data analyst fresher in Chennai") == ("data analyst", "Chennai", None)
+    assert p("software engineer intern") == ("software engineer", None, None)
+    assert p("remote react jobs") == ("react", None, True)
+    assert p("sales manager New Delhi") == ("sales manager", "New Delhi", None)
+    assert p("HR") == ("HR", None, None)
+    assert p("head of IT") is None or p("head of IT")[1] is None
+    assert p("I know SQL, want 2 years experience jobs near my home") is None   # AI reads this

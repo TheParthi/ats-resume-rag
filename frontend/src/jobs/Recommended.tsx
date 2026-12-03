@@ -458,8 +458,8 @@ function NoResume() {
           Upload your resume (header button) and we'll recommend jobs that fit you — refreshed daily.
         </p>
         <p className="jr-noresume-hint">
-          Use <strong>Upload resume</strong> at the top right — PDF, DOCX or TXT. It's read locally and
-          only its text is used to match jobs.
+          Use <strong>Upload resume</strong> at the top right — PDF, DOCX or TXT. We don't keep
+          the file; an AI service (Groq) reads its text to match jobs.
         </p>
       </div>
     </div>

@@ -11,6 +11,7 @@ import type { JobItem, RecommendResult } from "../jobsApi";
 import { jobFreshness } from "./freshness";
 import { FitBadge, PostedLine } from "./JobBits";
 import { getRecommendations, peekRecommendations, textKey } from "./recommendStore";
+import "../pages/jobs.css";
 import "./recommend.css";
 
 const TO = "/jobs?tab=recommended";

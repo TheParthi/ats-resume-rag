@@ -97,7 +97,7 @@ function InfoPanel() {
         <div className="info-card">
           <h3><IconGauge width={17} height={17} /> How it works</h3>
           <ol className="steps-list">
-            <li><strong>Upload your resume</strong>PDF, DOCX or TXT — parsed locally on your machine.</li>
+            <li><strong>Upload your resume</strong>PDF, DOCX or TXT. We don’t keep the file.</li>
             <li><strong>Add a job description (optional)</strong>Leave it blank to score the resume on its own.</li>
             <li><strong>Get your score + fixes</strong>A 0–100 score with specific, actionable suggestions.</li>
           </ol>

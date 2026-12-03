@@ -594,3 +594,50 @@
     transform: none;
   }
 }
+
+/* ---- Small picture beside the text, so cards in a row stay the same height -- */
+.pl-card.has-img {
+  flex-direction: row;
+}
+.pl-card.has-img .pl-body {
+  min-width: 0;
+}
+.pl-card.has-img .pl-thumb {
+  order: 2;
+  flex: none;
+  align-self: flex-start;
+  width: 92px;
+  height: 92px;
+  aspect-ratio: auto;
+  margin: 16px 16px 0 0;
+  border-radius: 12px;
+}
+.pl-snippet {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.pl-srcbox {
+  margin: 0 0 12px;
+}
+.pl-srcbox summary {
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--muted);
+}
+.pl-srcbox .pl-sources {
+  margin-top: 8px;
+}
+@media (max-width: 760px) {
+  .pl-convo-links {
+    flex-wrap: nowrap;
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .pl-convo-link {
+    flex: none;
+    padding: 8px 14px;
+  }
+}

@@ -5,6 +5,16 @@ import { ResumeProvider } from "./context/ResumeContext";
 import "./index.css";
 import App from "./App";
 
+// A page left open across a site update may ask for files that no longer exist: reload
+// once to get the new version (at most once a minute, so it can never loop).
+window.addEventListener("vite:preloadError", (e) => {
+  const last = Number(sessionStorage.getItem("reloaded-at") ?? 0);
+  if (Date.now() - last < 60_000) return;
+  e.preventDefault();
+  sessionStorage.setItem("reloaded-at", String(Date.now()));
+  window.location.reload();
+});
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <BrowserRouter>

@@ -48,7 +48,10 @@ USAGE_FILE = os.path.join(_DATA_DIR, "jsearch_usage.json")
 CACHE_FILE = os.path.join(_DATA_DIR, "jsearch_cache.json")
 
 _lock = threading.Lock()         # guards usage + cache files
-_fetch_lock = threading.Lock()   # one live call at a time → one call per unique query
+_fetch_lock = threading.Lock()   # guards the two dicts below
+_key_locks: dict[str, threading.Lock] = {}   # one live call per unique query
+_failed_at: dict[str, float] = {}            # don't spend quota retrying a failure at once
+RETRY_AFTER = 600
 _cache: dict[str, dict] | None = None
 
 # Country name (from job_tags.parse_location) → JSearch `country` code. Default India.
@@ -356,7 +359,14 @@ def fetch(ctx, mode: str = "live", reserve: int = 0) -> tuple[list[dict], dict]:
         hit = _cache_get(key)
         if hit is None and mode == "live":
             with _fetch_lock:
+                if len(_key_locks) > 500:
+                    _key_locks.clear()
+                    _failed_at.clear()
+                key_lock = _key_locks.setdefault(key, threading.Lock())
+            with key_lock:
                 hit = _cache_get(key)              # another thread may have just fetched it
+                if hit is None and time.time() - _failed_at.get(key, 0) < RETRY_AFTER:
+                    return [], _entry(False, 0, "unavailable right now")
                 if hit is None:
                     if not _try_spend(reserve):
                         u = usage()
@@ -366,7 +376,11 @@ def fetch(ctx, mode: str = "live", reserve: int = 0) -> tuple[list[dict], dict]:
                         else:
                             msg = f"skipped to save the monthly free quota ({u['used']}/{u['budget']} used)"
                         return [], _entry(True, 0, msg)
-                    jobs = _call(ctx)
+                    try:
+                        jobs = _call(ctx)
+                    except Exception:
+                        _failed_at[key] = time.time()
+                        raise
                     _cache_put(key, jobs)
                     hit = {"jobs": jobs}
         if hit is None:

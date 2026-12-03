@@ -67,6 +67,8 @@ from .llm import ask_llm
 # Settings
 # --------------------------------------------------------------------------- #
 TIMEOUT = 8                      # seconds per HTTP request
+STILL_LOADING = "still loading"
+DETAIL_JOBS = 24                 # company jobs per search that get full details up front
 LLM_TIMEOUT = 12                 # seconds we wait for query understanding
 CACHE_TTL = 30 * 60              # 30 minutes
 HEADERS = {"User-Agent": "landed-job-search/1.0", "Accept": "application/json"}
@@ -922,8 +924,44 @@ def _clean_parse(raw: str, query: str) -> dict:
             "remote": remote, "level": level}
 
 
+_FILLER = re.compile(r"\b(jobs?|openings?|vacanc(?:y|ies)|remote|wfh|work from home)\b", re.I)
+_TWO_WORD_PLACE = {"new", "san", "los", "abu", "hong", "united", "kuala", "tel", "navi", "south",
+                   "north", "saudi", "sri", "greater"}
+
+
+def _simple_parse(query: str) -> dict | None:
+    """Understands short searches ("php developer Chennai", "remote react jobs") without the
+    AI. None = not sure, let the AI read it."""
+    if len(query.split()) > 6 or re.search(r"[^\w\s+#./&-]|\d", query):
+        return None
+    text, location = query.strip(), None
+    m = re.match(r"(.+?)\s+in\s+(.+)$", text, re.I)
+    if m:
+        text, location = m.group(1), m.group(2)
+        if not any(parse_location(location)):
+            return None
+    else:
+        words = text.split()
+        n = 2 if len(words) > 2 and words[-2].lower() in _TWO_WORD_PLACE else 1
+        place = " ".join(words[-n:])
+        # 2-3 letter words are too ambiguous to be places ("HR", "IT")
+        if len(words) > n and len(place) > 3 and any(parse_location(place)):
+            text, location = " ".join(words[:-n]), place
+    remote = True if re.search(r"\b(remote|wfh|work from home)\b", query, re.I) else None
+    text = _FILLER.sub(" ", text)
+    for _, pattern in _INTENT_WORDS:       # the level is picked up from the query itself
+        text = re.sub(pattern, " ", text, flags=re.I)
+    text = " ".join(text.split())
+    if len(text) < 2:
+        return None
+    return {"keywords": text, "location": location, "remote": remote, "level": None}
+
+
 def parse_query(query: str) -> dict:
-    """LLM → {keywords, location, remote, level}; raw query on ANY failure."""
+    """Simple rules, else LLM → {keywords, location, remote, level}; raw query on ANY failure."""
+    simple = _simple_parse(query)
+    if simple:
+        return simple
     key = (query.strip().lower(),)
     with _lock:
         hit = _parse_cache.get(key)
@@ -943,13 +981,28 @@ def parse_query(query: str) -> dict:
 # --------------------------------------------------------------------------- #
 # 2–3. Fetch + clean (cached)
 # --------------------------------------------------------------------------- #
-def _fetch_all(ctx) -> tuple[list[dict], list[dict]]:
+def _fetch_all(ctx, sink: dict | None = None) -> tuple[list[dict], list[dict]]:
+    """All free boards. `sink` (source position -> result) fills up as each one answers,
+    so a quick search can use whatever is ready."""
+    sink = {} if sink is None else sink
+
+    def one(i, source):
+        sink[i] = _run_source(*source, ctx)
+
     with ThreadPoolExecutor(max_workers=len(SOURCES), thread_name_prefix="jobs-src") as pool:
         # copy_context: sources see per-request context (Careerjet's end-user IP/UA).
-        futures = [pool.submit(contextvars.copy_context().run, _run_source, n, u, f, e, ctx)
-                   for n, u, f, e in SOURCES]
-        results = [f.result() for f in futures]
+        futures = [pool.submit(contextvars.copy_context().run, one, i, s)
+                   for i, s in enumerate(SOURCES)]
+        for f in futures:
+            f.result()
+    return _combine(sink, ctx)
 
+
+def _combine(sink: dict, ctx) -> tuple[list[dict], list[dict]]:
+    ready = dict(sink)   # snapshot: other sources may still be arriving
+    results = [ready.get(i) or ([], {"name": s[0], "url": s[1], "ok": True, "count": 0,
+                                     "error": STILL_LOADING})
+               for i, s in enumerate(SOURCES)]
     jobs: list[dict] = []
     seen: set[tuple[str, str]] = set()
     for source_jobs, _ in results:
@@ -962,6 +1015,34 @@ def _fetch_all(ctx) -> tuple[list[dict], list[dict]]:
             seen.add(k)
             jobs.append(j)
     return jobs, [meta for _, meta in results]
+
+
+# Searches for the same thing share one fetch, which carries on in the background after
+# a quick search has answered.
+_fetch_pool = ThreadPoolExecutor(max_workers=8, thread_name_prefix="jobs-fetch")
+_inflight: dict[tuple, tuple] = {}
+
+
+def _fetch_and_cache(cache_key, ctx, sink):
+    try:
+        raw_jobs, sources = _fetch_all(ctx, sink)
+        ts = time.time()
+        if any(s["ok"] for s in sources):  # don't cache a total outage
+            with _lock:
+                _results_cache[cache_key] = (ts, raw_jobs, sources)
+        return ts, raw_jobs, sources
+    finally:
+        with _lock:
+            _inflight.pop(cache_key, None)
+
+
+def _start_fetch(cache_key, ctx):
+    with _lock:
+        if cache_key not in _inflight:
+            sink: dict = {}
+            _inflight[cache_key] = (_fetch_pool.submit(
+                contextvars.copy_context().run, _fetch_and_cache, cache_key, ctx, sink), sink)
+        return _inflight[cache_key]
 
 
 # --------------------------------------------------------------------------- #
@@ -1112,7 +1193,8 @@ def _merge_dupes(jobs: list[dict]) -> list[dict]:
     return out
 
 
-JSEARCH_WAIT = 18          # seconds a search waits for a cold JSearch call
+JSEARCH_WAIT = 18          # seconds a full search waits for a cold JSearch call
+QUICK_WAIT = 2.5           # seconds a quick search waits for the job boards
 
 
 # --------------------------------------------------------------------------- #
@@ -1125,7 +1207,7 @@ _INTENT_WORDS = [
     ("Junior", r"\b(junior|jr)\b"),
     ("Senior", r"\b(senior|sr|staff|principal)\b"),
     # Not "manager": in "product manager" it's the role, not a seniority request.
-    ("Lead", r"\b(team lead|tech lead|lead|head of|director)\b"),
+    ("Lead", r"\b(team lead|tech lead|lead(?!\s+gen)|head of|director)\b"),
 ]
 _SENIOR_TITLE = re.compile(r"\b(senior|sr\.?|staff|principal|lead|manager|director|head|vp|"
                            r"architect|iii|iv)\b", re.I)
@@ -1172,11 +1254,14 @@ def _fits_intent(job: dict, intent: str) -> bool:
 
 def search_jobs(query: str, resume_text: str | None = None,
                 remote_only: bool = False, limit: int = 40,
-                jsearch_mode: str = "live", jsearch_reserve: int = 0) -> dict:
+                jsearch_mode: str = "live", jsearch_reserve: int = 0,
+                quick: bool = False) -> dict:
     """
     Search all job boards for `query`; rank by resume if given. Never raises.
     jsearch_mode / jsearch_reserve control the paid-quota JSearch source (see jsearch.fetch):
     /jobs/search uses "live"; recommendations pass "cache" or a reserve.
+    quick=True answers after ~3 s with what is ready; "partial": true in the reply means
+    slower sources are still arriving, so the same search again (quick=False) adds them.
     """
     query = (query or "").strip()
     parsed = _fallback_parse(query)
@@ -1208,12 +1293,14 @@ def search_jobs(query: str, resume_text: str | None = None,
             if hit and time.time() - hit[0] < CACHE_TTL:
                 raw_jobs, sources, cached = hit[1], hit[2], True
                 fetched_ts = hit[0]
+        partial = False
         if not cached:
-            raw_jobs, sources = _fetch_all(ctx)
-            fetched_ts = time.time()
-            if any(s["ok"] for s in sources):  # don't cache a total outage
-                with _lock:
-                    _results_cache[cache_key] = (fetched_ts, raw_jobs, sources)
+            fetch, sink = _start_fetch(cache_key, ctx)
+            try:
+                fetched_ts, raw_jobs, sources = fetch.result(timeout=QUICK_WAIT if quick else None)
+            except FutureTimeout:
+                partial = True
+                (raw_jobs, sources), fetched_ts = _combine(sink, ctx), time.time()
 
         # Remember full descriptions (also on a cache hit, so every id we return
         # stays resolvable by /jobs/summarize for the next 12 hours).
@@ -1221,11 +1308,12 @@ def search_jobs(query: str, resume_text: str | None = None,
         try:
             # Don't make people wait on a slow cold JSearch call: the call keeps running in
             # its thread and caches its result, so the next search (≤12 h) includes it free.
-            js_jobs, js_source = js_future.result(timeout=JSEARCH_WAIT)
+            js_jobs, js_source = js_future.result(timeout=0.3 if quick else JSEARCH_WAIT)
         except (Exception, FutureTimeout):  # noqa: BLE001 - never break the search
+            partial = True
             js_jobs, js_source = [], {"name": jsearch.NAME, "url": jsearch.SOURCE_URL,
                                       "ok": True, "count": 0,
-                                      "error": "still loading — search again in a minute to include Google Jobs"}
+                                      "error": STILL_LOADING}
         if ctx["remote"] is True:
             js_jobs = [j for j in js_jobs if j["remote"]]
         _remember_jobs(js_jobs)
@@ -1314,12 +1402,14 @@ def search_jobs(query: str, resume_text: str | None = None,
         direct_page = [j for j in page if j.get("_idx")]
         if direct_page:
             try:
-                descs = company_boards.page_descriptions(direct_page)
+                descs = company_boards.page_descriptions(direct_page, 0 if quick else DETAIL_JOBS)
             except Exception:  # noqa: BLE001 - jobs still show; summary may say "expired"
                 descs = {}
             _remember_jobs([{**j, "_description": descs.get(j["id"], "")} for j in direct_page])
             for j in direct_page:
-                if len(descs.get(j["id"], "")) >= JD_MIN_USEFUL:
+                if j.get("_lazy"):           # loaded when someone opens the job
+                    partial = partial or (quick and bool(intent))
+                if j.get("_lazy") or len(descs.get(j["id"], "")) >= JD_MIN_USEFUL:
                     j["has_description"] = True
             if intent and not level_note:
                 # SmartRecruiters / Workday list rows carry only a title; their full
@@ -1357,6 +1447,7 @@ def search_jobs(query: str, resume_text: str | None = None,
             "cached": cached,
             "note": note,
             "fetched_at": _iso_ts(fetched_ts),
+            "partial": partial and quick,
         }
         if jsearch.configured():
             out["quota"] = {"jsearch": jsearch.usage()}
@@ -1738,6 +1829,12 @@ def summarize_job(job_id: str, resume_text: str | None = None) -> dict:
             out["error"] = EXPIRED_ERROR
             return out
         text = entry["text"] or ""
+        if len(text) < JD_MIN_USEFUL:        # company jobs load their description on demand
+            from . import company_boards
+            text = company_boards.load_description(job_id) or text
+            with _jd_lock:
+                if job_id in _JD_STORE:
+                    _JD_STORE[job_id]["text"] = text
         out.update(title=entry["title"], company=entry["company"], url=entry["url"],
                    source=entry["source"], description=text)
         if not text.strip():

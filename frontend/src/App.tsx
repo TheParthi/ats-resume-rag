@@ -1,16 +1,19 @@
+import { lazy } from "react";
 import { Routes, Route } from "react-router-dom";
+import "./App.css"; // shared styles first, so each page's own styles can override them
 import Layout from "./components/Layout";
 import Dashboard from "./pages/Dashboard";
-import Analyze from "./pages/Analyze";
-import Keywords from "./pages/Keywords";
-import CoverLetter from "./pages/CoverLetter";
-import Interview from "./pages/Interview";
-import Templates from "./pages/Templates";
-import Builder from "./pages/Builder";
-import Tracker from "./pages/Tracker";
-import Jobs from "./pages/Jobs";
-import Pulse from "./pages/Pulse";
-import "./App.css";
+
+// Each page's code is downloaded when it's first opened, so the site starts fast.
+const Jobs = lazy(() => import("./pages/Jobs"));
+const Pulse = lazy(() => import("./pages/Pulse"));
+const Analyze = lazy(() => import("./pages/Analyze"));
+const Keywords = lazy(() => import("./pages/Keywords"));
+const CoverLetter = lazy(() => import("./pages/CoverLetter"));
+const Interview = lazy(() => import("./pages/Interview"));
+const Templates = lazy(() => import("./pages/Templates"));
+const Builder = lazy(() => import("./pages/Builder"));
+const Tracker = lazy(() => import("./pages/Tracker"));
 
 export default function App() {
   return (
@@ -19,7 +22,7 @@ export default function App() {
         <Route index element={<Dashboard />} />
         <Route path="jobs" element={<Jobs />} />
         <Route path="pulse" element={<Pulse />} />
-        <Route path="analyze"element={<Analyze />} />
+        <Route path="analyze" element={<Analyze />} />
         <Route path="keywords" element={<Keywords />} />
         <Route path="cover-letter" element={<CoverLetter />} />
         <Route path="interview" element={<Interview />} />

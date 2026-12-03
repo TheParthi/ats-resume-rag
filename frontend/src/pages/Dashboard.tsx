@@ -1,9 +1,10 @@
+import { lazy, Suspense } from "react";
 import { Link } from "react-router-dom";
 import { UploadCard } from "../components/common";
 import { useResume } from "../context/ResumeContext";
 import { Reveal, CountUp } from "../components/Reveal";
+import InView from "../components/InView";
 import Stories from "../components/Stories";
-import RecommendedTeaser from "../jobs/RecommendedTeaser";
 import {
   IconGauge,
   IconKeywords,
@@ -17,6 +18,8 @@ import {
   IconBolt,
   IconShield,
 } from "../components/icons";
+
+const RecommendedTeaser = lazy(() => import("../jobs/RecommendedTeaser"));
 
 const TOOLS = [
   { to: "/analyze", Icon: IconGauge, title: "ATS Score", desc: "Score your resume — with or without a job description." },
@@ -71,7 +74,7 @@ export default function Dashboard() {
             </div>
             <div className="hero-trust">
               <span><IconCheck width={15} height={15} /> No sign-up</span>
-              <span><IconShield width={15} height={15} /> Runs locally + free API</span>
+              <span><IconShield width={15} height={15} /> We don’t keep your file</span>
             </div>
           </div>
 
@@ -161,7 +164,7 @@ export default function Dashboard() {
           <span className="eyebrow">Start here</span>
           <h2 className="section-title">Upload your resume to begin</h2>
           <p className="section-sub">
-            PDF, DOCX or TXT. It stays on your machine — parsing runs locally.
+            PDF, DOCX or TXT. We don’t keep the file. AI features send its text to an AI service (Groq).
           </p>
         </div>
         <UploadCard />
@@ -177,7 +180,13 @@ export default function Dashboard() {
       </section>
 
       {/* ------------------------------------- RECOMMENDED JOBS (resume only) */}
-      {resume && <RecommendedTeaser />}
+      {resume && (
+        <InView minHeight={1}>
+          <Suspense fallback={null}>
+            <RecommendedTeaser />
+          </Suspense>
+        </InView>
+      )}
 
       {/* ------------------------------------------------- DARK FEATURE BAND */}
       <section className="band-dark">
@@ -253,7 +262,9 @@ export default function Dashboard() {
             a resume tip to start.
           </p>
         </div>
-        <Stories />
+        <InView>
+          <Stories />
+        </InView>
       </section>
 
       {/* ------------------------------------------------------- TOOLS */}

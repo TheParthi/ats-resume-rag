@@ -15,7 +15,7 @@ from collections import deque
 
 WINDOW = 600  # seconds (10 minutes)
 # group -> (per visitor per 10 min, whole site per day or None)
-LIMITS = {"ai": (20, 600), "search": (30, 1000), "other": (90, None)}
+LIMITS = {"ai": (20, 600), "search": (60, 2000), "other": (90, None)}
 AI_PATHS = {"/jobs/summarize", "/jobs/recommend", "/match", "/score", "/keywords",
             "/cover-letter", "/interview", "/llm/ping"}
 SEARCH_PATHS = {"/jobs/search", "/news"}

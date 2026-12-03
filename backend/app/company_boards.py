@@ -808,14 +808,32 @@ def _apply_detail(ix: dict, html_desc: str, extra: dict | None = None) -> None:
     ix["_hay"] = _hay(ix)
 
 
-def page_descriptions(page_jobs: list[dict]) -> dict[str, str]:
+def _is_lazy(ix: dict | None) -> bool:
+    return bool(ix and (ix.get("_sr") or ix.get("_wd")) and not ix.get("_srdone"))
+
+
+def load_description(job_id: str) -> str:
+    """Full description of one company job, fetched now if it hasn't been yet."""
+    with _idx_lock:
+        ix = _state["by_id"].get(job_id)
+    if not ix:
+        return ""
+    if _is_lazy(ix):
+        try:
+            _apply_detail(ix, *_detail(ix))
+        except Exception:  # noqa: BLE001 - the caller still has the short text
+            pass
+    return _unpack_desc(ix)
+
+
+def page_descriptions(page_jobs: list[dict], fetch: int = 24) -> dict[str, str]:
     """id → full description for the company-board jobs on a results page.
-    SmartRecruiters / Workday postings without one get it fetched now (≤ DETAIL_BUDGET s;
-    Workday calls also respect the ≤ 2 req/s per tenant limit)."""
+    The first `fetch` SmartRecruiters / Workday postings without one get it now (≤
+    DETAIL_BUDGET s; Workday calls also respect the ≤ 2 req/s per tenant limit). The rest
+    are marked "_lazy": load_description() gets theirs when someone opens the job."""
     with _idx_lock:
         idx = {j["id"]: _state["by_id"].get(j["id"]) for j in page_jobs}
-    todo = [ix for ix in idx.values()
-            if ix and (ix.get("_sr") or ix.get("_wd")) and not ix.get("_srdone")]
+    todo = [ix for ix in idx.values() if _is_lazy(ix)][:fetch]
     if todo:
         futs = {_detail_pool.submit(_detail, ix): ix for ix in todo}
         done, _ = wait(futs, timeout=DETAIL_BUDGET)
@@ -830,6 +848,7 @@ def page_descriptions(page_jobs: list[dict]) -> dict[str, str]:
         if not ix:
             continue
         out[j["id"]] = _unpack_desc(ix)
+        j["_lazy"] = _is_lazy(ix)
         if ix.get("_srdone"):               # refreshed tags for the page copy
             for k in ("technologies", "level", "job_type", "field", "work_mode", "city",
                       "country", "location", "posted", "india_eligibility",

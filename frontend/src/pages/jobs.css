@@ -521,6 +521,7 @@
   text-overflow: ellipsis;
 }
 .jb-badge.field {
+  margin: 0; /* the shared .field class is for forms */
   color: var(--muted);
 }
 .jb-foot {
@@ -805,5 +806,66 @@
 @media (prefers-reduced-motion: reduce) {
   .jb-elsewhere-link {
     transition: none;
+  }
+}
+
+/* ---- Slower sources arriving ---------------------------------------------- */
+.jb-extra {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  margin-bottom: 12px;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+.jb-extra button {
+  min-height: 42px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--volt);
+  color: var(--volt-ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.jb-srcbox summary {
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--muted);
+}
+.jb-srcbox .jb-sources {
+  margin-top: 8px;
+}
+@media (max-width: 760px) {
+  /* one swipeable row instead of five lines of examples */
+  .jb-under {
+    margin: 10px 0 14px;
+  }
+  .jb-examples {
+    flex-wrap: nowrap;
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .jb-example,
+  .jb-try {
+    flex: none;
+  }
+}
+@media (max-width: 760px) {
+  /* jobs come first; links to other job sites follow the list */
+  .jb-results {
+    display: flex;
+    flex-direction: column;
+  }
+  .jb-results > .jb-elsewhere {
+    order: 1;
+  }
+  .jb-hint {
+    display: none;
   }
 }

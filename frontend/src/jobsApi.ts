@@ -104,6 +104,8 @@ export interface JobSearchResult {
   total: number;
   cached: boolean;
   note: string | null;
+  /** Quick searches only: slower job sites are still arriving — search again to add them */
+  partial?: boolean;
   /** Present only when a quota-limited source (JSearch / Google Jobs) is configured */
   quota?: { jsearch?: SourceQuota };
   /** ISO — when the data was fetched live / the cache was built (newer backends only) */
@@ -137,12 +139,13 @@ async function readError(res: Response): Promise<string> {
 }
 
 // Search live job boards for a plain-English query. Sending the resume text
-// lets the backend add a 0–100 `match` to each job.
+// lets the backend add a 0–100 `match` to each job. `quick` answers in ~3 s.
 export async function searchJobs(
   query: string,
   resumeText: string | null,
   remoteOnly: boolean,
   limit = 200,
+  quick = false,
 ): Promise<JobSearchResult> {
   const res = await fetch(`${API_BASE}/jobs/search`, {
     method: "POST",
@@ -152,6 +155,7 @@ export async function searchJobs(
       resume_text: resumeText,
       remote_only: remoteOnly,
       limit,
+      quick,
     }),
   });
   if (!res.ok) throw new Error(await readError(res));

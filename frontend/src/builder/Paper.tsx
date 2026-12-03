@@ -56,7 +56,7 @@ export function Paper({
       const byHeight = (window.innerHeight - 190) / PAGE_H;
       const s = mode === "page" ? Math.min(byWidth, byHeight) : byWidth;
       setOuterW(w);
-      setScale(Math.max(0.2, Math.min(1, s)));
+      setScale(Math.max(0.1, Math.min(1, s)));
     };
     update();
     const ro = new ResizeObserver(update);

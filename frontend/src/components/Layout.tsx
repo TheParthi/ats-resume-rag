@@ -1,4 +1,4 @@
-import { type ChangeEvent } from "react";
+import { Suspense, useEffect, useState, type ChangeEvent } from "react";
 import { NavLink, Outlet, Link, useLocation } from "react-router-dom";
 import { useResume } from "../context/ResumeContext";
 import {
@@ -29,17 +29,62 @@ const NAV = [
   { to: "/tracker", label: "Tracker", Icon: IconList },
 ];
 
-// Brand mark: a rising trajectory (career growth → you get "landed").
-function BrandMark({ size = 18 }: { size?: number }) {
+/** Phone tab bar: the four most-used pages; everything else is under "More". */
+const TABS = ["/", "/jobs", "/pulse", "/tracker"];
+
+function TabBar() {
+  const { pathname } = useLocation();
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
+  const more = NAV.filter((n) => !TABS.includes(n.to));
+  const close = () => setOpen(false);
   return (
-    <span className="brand-badge" aria-hidden="true">
-      <svg viewBox="0 0 24 24" width={size} height={size} fill="none"
-        stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
-        <path d="M4 16 L10 10 L13 13 L20 6" />
-        <path d="M20 6 h-4 M20 6 v4" />
-      </svg>
-    </span>
+    <>
+      {open && <div className="tabbar-backdrop" onClick={close} aria-hidden="true" />}
+      <nav className="tabbar" aria-label="Main menu">
+        {open && (
+          <div className="tabbar-more" id="tabbar-more">
+            {more.map(({ to, label, Icon }) => (
+              <NavLink key={to} to={to} onClick={close}>
+                <Icon />
+                {label}
+              </NavLink>
+            ))}
+          </div>
+        )}
+        {TABS.map((to) => {
+          const { label, Icon, end } = NAV.find((n) => n.to === to)!;
+          return (
+            <NavLink key={to} to={to} end={end} className="tabbar-item" onClick={close}>
+              <Icon />
+              {to === "/" ? "Home" : label}
+            </NavLink>
+          );
+        })}
+        <button
+          type="button"
+          className={"tabbar-item" + (more.some((n) => n.to === pathname) ? " active" : "")}
+          aria-expanded={open}
+          aria-controls="tabbar-more"
+          onClick={() => setOpen((o) => !o)}
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden="true">
+            <path d="M4 7h16M4 12h16M4 17h16" />
+          </svg>
+          More
+        </button>
+      </nav>
+    </>
   );
+}
+
+function BrandMark() {
+  return <img className="brand-logo" src="/logo.webp" alt="" width={42} height={42} />;
 }
 
 function Footer() {
@@ -50,7 +95,7 @@ function Footer() {
       <div className="footer-inner">
         <div className="footer-brand">
           <Link to="/" className="footer-logo">
-            <BrandMark size={18} />
+            <BrandMark />
             Landed
           </Link>
           <p>
@@ -58,7 +103,7 @@ function Footer() {
             seconds. Free, no sign-up.
           </p>
           <span className="footer-tag">
-            <IconCheck width={14} height={14} /> 100% free · runs locally + free API
+            <IconCheck width={14} height={14} /> 100% free · no sign-up
           </span>
         </div>
 
@@ -102,6 +147,9 @@ function Footer() {
 export default function Layout() {
   const { resume, parsing, uploadFile } = useResume();
   const { pathname } = useLocation();
+  useEffect(() => {
+    if (!window.location.hash) window.scrollTo({ top: 0, behavior: "instant" });
+  }, [pathname]);
   const home = pathname === "/";
   // Builder (form + full A4 page) and the template gallery need more room.
   const wide = pathname === "/builder" || pathname === "/templates";
@@ -152,7 +200,7 @@ export default function Layout() {
             ) : (
               <>
                 <IconUpload width={15} height={15} />
-                Upload resume
+                <span>Upload<span className="nav-upload-long"> resume</span></span>
               </>
             )}
           </label>
@@ -160,10 +208,13 @@ export default function Layout() {
       </header>
 
       <main className={"page " + (home ? "home" : wide ? "wide" : "narrow")}>
-        <Outlet />
+        <Suspense fallback={<div className="page-loading" role="status">Loading…</div>}>
+          <Outlet />
+        </Suspense>
       </main>
 
       <Footer />
+      <TabBar />
     </>
   );
 }

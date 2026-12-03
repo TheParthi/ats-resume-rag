@@ -1,6 +1,8 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { PageHeader } from "../components/common";
+import Pager from "../components/Pager";
+import { usePaged } from "../components/usePaged";
 import { ResumePreview } from "../builder/templates";
 import { Paper } from "../builder/Paper";
 import {
@@ -39,6 +41,9 @@ export default function Templates() {
         : TEMPLATE_SPECS.filter((s) => s.category === filter),
     [filter],
   );
+
+  const paged = usePaged(shown, 12, filter);
+  const listTop = useRef<HTMLDivElement>(null);
 
   function choose(id: TemplateId) {
     setSelected(id);
@@ -82,8 +87,8 @@ export default function Templates() {
         Showing {shown.length} {filter === "All" ? "templates" : `${filter} templates`}
       </p>
 
-      <div className="templates">
-        {shown.map((t) => {
+      <div className="templates" ref={listTop}>
+        {paged.shown.map((t) => {
           const isSelected = selected === t.id;
           return (
             <div
@@ -120,6 +125,7 @@ export default function Templates() {
           );
         })}
       </div>
+      <Pager page={paged.page} pages={paged.pages} onChange={paged.setPage} top={listTop} label="Template pages" />
     </>
   );
 }
