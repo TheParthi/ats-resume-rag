@@ -10,15 +10,19 @@ Terms:
 - CORS     = a browser rule that must allow React (a different address) to call us.
 """
 
+import logging
 import os
 import threading
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, UploadFile, File, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
-from .parsing import extract_text
+from .parsing import parse_safely
+from .resume.structure import analyze_text, overview
 from .llm import ask_llm, LLMError, key_configured, resolve_model, PROVIDER
 from .matching import analyze
 from .scoring import score_resume
@@ -32,6 +36,7 @@ from .careerjet import set_end_user as careerjet_end_user
 from .company_boards import ensure_started as ensure_company_index
 from .job_recommend import recommend, check_status
 from .limits import UsageLimitMiddleware, enabled as limits_enabled
+from .api_v2 import router as v2_router
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
@@ -44,12 +49,37 @@ async def lifespan(_app: FastAPI):
 
 
 # Create the application object. `title`/`version` show up on the /docs page.
-app = FastAPI(title="Resume AI", version="0.1.0", lifespan=lifespan)
+# On the public site the API's own documentation pages are off.
+_docs = {"docs_url": None, "redoc_url": None, "openapi_url": None} if limits_enabled() else {}
+app = FastAPI(title="Resume AI", version="0.1.0", lifespan=lifespan, **_docs)
+log = logging.getLogger("uvicorn.error")
+
+# Longest accepted texts. A resume has under 10,000 characters; a job description under 15,000.
+RESUME_MAX, JD_MAX = 60_000, 40_000
+AI_DOWN = "The AI service is busy right now. Please try again in a minute."
+
+
+def _failed(what: str, exc: Exception) -> HTTPException:
+    """Plain message for the visitor; the details go to the server log (never the resume)."""
+    log.warning("%s failed: %s", what, type(exc).__name__)
+    if isinstance(exc, LLMError):
+        return HTTPException(status_code=503, detail=AI_DOWN)
+    return HTTPException(status_code=500, detail=f"{what} isn't working right now. Please try again in a minute.")
 
 # Public site only (RATE_LIMITS=1). Added before CORS so a "too many requests" answer
 # still carries the headers the browser needs to show it.
 if limits_enabled():
     app.add_middleware(UsageLimitMiddleware)
+
+@app.exception_handler(RequestValidationError)
+async def invalid_request(_request: Request, exc: RequestValidationError):
+    """One readable sentence instead of FastAPI's technical list."""
+    kinds = {e.get("type") for e in exc.errors()}
+    text = "This text is too long. Please shorten it and try again." if "string_too_long" in kinds else "This request isn't valid."
+    return JSONResponse(status_code=422, content={"detail": text})
+
+
+app.include_router(v2_router)
 
 # Allow the React dev server to call this backend from the browser.
 # (Vite's default address is 5173; we'll tighten this before production.)
@@ -93,8 +123,8 @@ def stories():
 
 class JobSearchRequest(BaseModel):
     """Body for POST /jobs/search. `resume_text` (optional) usually comes from /parse."""
-    query: str
-    resume_text: str | None = None
+    query: str = Field(max_length=300)
+    resume_text: str | None = Field(default=None, max_length=RESUME_MAX)
     remote_only: bool = False
     limit: int = 40
     quick: bool = False   # answer in ~3 s with what's ready (reply says "partial")
@@ -117,7 +147,7 @@ def jobs_search(req: JobSearchRequest, request: Request):
 class JobSummaryRequest(BaseModel):
     """Body for POST /jobs/summarize. `id` comes from a /jobs/search result."""
     id: str
-    resume_text: str | None = None
+    resume_text: str | None = Field(default=None, max_length=RESUME_MAX)
 
 
 @app.post("/jobs/summarize")
@@ -133,7 +163,7 @@ def jobs_summarize(req: JobSummaryRequest):
 
 class JobRecommendRequest(BaseModel):
     """Body for POST /jobs/recommend."""
-    resume_text: str
+    resume_text: str = Field(max_length=RESUME_MAX)
     location: str | None = None
     refresh: bool = False
 
@@ -169,36 +199,31 @@ MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 
 
 @app.post("/parse")
-async def parse_resume(file: UploadFile = File(...)):
+def parse_resume(file: UploadFile = File(...)):
     """
-    Accept an uploaded resume (PDF / DOCX / TXT) and return its extracted text
-    plus metadata. This is Phase 1: everything else is built on this text.
-
-    `UploadFile` is FastAPI's type for a file sent from a form/the browser.
+    Read an uploaded resume (PDF / DOCX / TXT): its text, what was found in it, and warnings
+    about anything that can't be read reliably. The file is read in a separate, limited process
+    and never saved.
     """
-    data = await file.read()  # read the whole file into memory (resumes are small)
-
-    if len(data) == 0:
-        raise HTTPException(status_code=400, detail="The uploaded file is empty.")
+    data = file.file.read(MAX_UPLOAD_BYTES + 1)
     if len(data) > MAX_UPLOAD_BYTES:
-        raise HTTPException(status_code=400, detail="File too large (max 5 MB).")
-
+        raise HTTPException(status_code=413, detail="This file is too big. Please upload a resume under 5 MB.")
     try:
-        result = extract_text(file.filename, data)
-    except ValueError as exc:
-        # Unsupported type → 400 Bad Request with a clear message for the UI.
+        result = parse_safely(file.filename or "", data)
+    except ValueError as exc:                              # written for the visitor
         raise HTTPException(status_code=400, detail=str(exc))
-    except Exception as exc:  # noqa: BLE001 - surface parsing failures cleanly
-        raise HTTPException(status_code=422, detail=f"Could not read the file: {exc}")
-
-    return result
+    except Exception as exc:  # noqa: BLE001
+        raise _failed("Reading resumes", exc)
+    details = overview(analyze_text(result["text"], result["links"]))
+    result["warnings"] += details.pop("warnings")
+    return {**result, "details": details}
 
 
 class MatchRequest(BaseModel):
     """Body for POST /match. `resume_text` usually comes from /parse."""
-    resume_text: str
-    jd_text: str
-    use_llm: bool = True  # set false to see the raw retrieval result (no LLM call)
+    resume_text: str = Field(max_length=RESUME_MAX)
+    jd_text: str = Field(max_length=JD_MAX)
+    use_llm: bool = True  # false = plain rules only
 
 
 @app.post("/match")
@@ -214,13 +239,15 @@ def match_resume(req: MatchRequest):
     try:
         return analyze(req.resume_text, req.jd_text, use_llm=req.use_llm)
     except Exception as exc:  # noqa: BLE001 - surface failures cleanly to the UI
-        raise HTTPException(status_code=500, detail=f"Match failed: {exc}")
+        raise _failed("Job matching", exc)
 
 
 class ScoreRequest(BaseModel):
     """Body for POST /score. `resume_text` usually comes from /parse."""
-    resume_text: str
-    use_llm: bool = True  # set false to skip the AI suggestions (scores are still exact)
+    resume_text: str = Field(max_length=RESUME_MAX)
+    use_llm: bool = True  # false = no writing suggestions (the scores are the same)
+    warnings: list[str] | None = Field(default=None, max_length=30)  # codes /parse gave for the file
+    pages: int | None = None
 
 
 @app.post("/score")
@@ -233,14 +260,14 @@ def score_resume_endpoint(req: ScoreRequest):
     if not req.resume_text.strip():
         raise HTTPException(status_code=400, detail="resume_text is required.")
     try:
-        return score_resume(req.resume_text, use_llm=req.use_llm)
+        return score_resume(req.resume_text, use_llm=req.use_llm, warnings=req.warnings, pages=req.pages)
     except Exception as exc:  # noqa: BLE001
-        raise HTTPException(status_code=500, detail=f"Scoring failed: {exc}")
+        raise _failed("Scoring", exc)
 
 
 class KeywordRequest(BaseModel):
-    resume_text: str
-    jd_text: str
+    resume_text: str = Field(max_length=RESUME_MAX)
+    jd_text: str = Field(max_length=JD_MAX)
 
 
 @app.post("/keywords")
@@ -251,13 +278,13 @@ def keywords_endpoint(req: KeywordRequest):
     try:
         return keyword_gap(req.resume_text, req.jd_text)
     except Exception as exc:  # noqa: BLE001
-        raise HTTPException(status_code=500, detail=f"Keyword analysis failed: {exc}")
+        raise _failed("Keyword analysis", exc)
 
 
 class CoverLetterRequest(BaseModel):
-    resume_text: str
-    jd_text: str = ""
-    tone: str = "professional"
+    resume_text: str = Field(max_length=RESUME_MAX)
+    jd_text: str = Field(default="", max_length=JD_MAX)
+    tone: str = Field(default="professional", max_length=40)
 
 
 @app.post("/cover-letter")
@@ -268,12 +295,12 @@ def cover_letter_endpoint(req: CoverLetterRequest):
     try:
         return cover_letter(req.resume_text, req.jd_text, req.tone)
     except Exception as exc:  # noqa: BLE001
-        raise HTTPException(status_code=500, detail=f"Cover letter failed: {exc}")
+        raise _failed("The cover letter", exc)
 
 
 class InterviewRequest(BaseModel):
-    resume_text: str
-    jd_text: str = ""
+    resume_text: str = Field(max_length=RESUME_MAX)
+    jd_text: str = Field(default="", max_length=JD_MAX)
 
 
 @app.post("/interview")
@@ -284,15 +311,17 @@ def interview_endpoint(req: InterviewRequest):
     try:
         return interview_prep(req.resume_text, req.jd_text)
     except Exception as exc:  # noqa: BLE001
-        raise HTTPException(status_code=500, detail=f"Interview prep failed: {exc}")
+        raise _failed("Interview preparation", exc)
 
 
-@app.get("/llm/status")
+@app.get("/llm/status", include_in_schema=False)
 def llm_status():
     """
     Cheap config check (no AI call, no cost): is a key present and which model
     would we use? Use this first to confirm your .env is set up correctly.
     """
+    if limits_enabled():
+        raise HTTPException(status_code=404)
     info = {"provider": PROVIDER, "key_configured": key_configured()}
     if info["key_configured"]:
         try:
@@ -308,6 +337,8 @@ def llm_ping():
     Real end-to-end test: sends a tiny prompt to Gemini using your key and
     returns its reply. A successful 'pong' proves the whole AI path works.
     """
+    if limits_enabled():
+        raise HTTPException(status_code=404)
     try:
         reply = ask_llm("Reply with exactly one word: pong")
         return {"ok": True, "model": resolve_model(), "reply": reply}

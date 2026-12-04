@@ -14,6 +14,8 @@ Both are called over their plain REST API (no heavy SDK, no native-DLL surprises
 Keys are read from the environment (a `.env` file in the backend folder).
 """
 
+import contextvars
+import json
 import os
 import re
 import time
@@ -30,6 +32,17 @@ GROQ_BASE = "https://api.groq.com/openai/v1"
 
 # Which provider to use. Change this in .env, not here.
 PROVIDER = os.environ.get("LLM_PROVIDER", "groq").lower()
+FALLBACK = "gemini" if PROVIDER == "groq" else "groq"
+
+# A fixed model, so results don't change when a provider adds new models. Set GROQ_MODEL /
+# GEMINI_MODEL in .env to change it; LLM_AUTO_MODEL=1 restores automatic picking.
+PINNED = {"groq": "openai/gpt-oss-120b", "gemini": "gemini-2.5-flash"}
+AUTO_MODEL = os.environ.get("LLM_AUTO_MODEL") == "1"
+REQUEST_TIMEOUT = 30        # seconds per HTTP request
+ATTEMPTS = 3                # per provider, for overload errors only
+
+# Which model answered the calls made while handling the current request (for the result).
+_used: contextvars.ContextVar[tuple] = contextvars.ContextVar("llm_used", default=())
 
 # HTTP status codes that mean "temporary, just retry" (overload / rate blip).
 TRANSIENT = (429, 500, 502, 503)
@@ -97,9 +110,10 @@ def _resolve_gemini_model() -> str:
         return _resolved_gemini_model
 
     explicit = os.environ.get("GEMINI_MODEL", "").strip()
-    if explicit and explicit not in _dead_models:
-        _resolved_gemini_model = explicit
-        return _resolved_gemini_model
+    if explicit:
+        return explicit
+    if not AUTO_MODEL:
+        return PINNED["gemini"]
 
     key = _gemini_key()
     resp = requests.get(f"{GEMINI_BASE}/models", params={"key": key}, timeout=30)
@@ -141,8 +155,10 @@ def _resolve_groq_model() -> str:
     """
     global _resolved_groq_model
     explicit = os.environ.get("GROQ_MODEL", "").strip()
-    if explicit and explicit not in _dead_models:
+    if explicit:
         return explicit
+    if not AUTO_MODEL:
+        return PINNED["groq"]
     if _resolved_groq_model and _resolved_groq_model not in _dead_models:
         return _resolved_groq_model
 
@@ -181,18 +197,75 @@ def _resolve_groq_model() -> str:
 # --------------------------------------------------------------------------- #
 # The one function the rest of the app calls
 # --------------------------------------------------------------------------- #
+def _configured(provider: str) -> bool:
+    if provider == "groq":
+        return bool(os.environ.get("GROQ_API_KEY", "").strip())
+    return bool((os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY") or "").strip())
+
+
+def _call(provider: str, prompt: str, system: str | None, temperature: float) -> str:
+    try:
+        return _call_once(provider, prompt, system, temperature)
+    except requests.RequestException as exc:          # timeout or no connection
+        raise LLMError(f"{provider.capitalize()} could not be reached ({type(exc).__name__}).") from exc
+
+
+def _call_once(provider: str, prompt: str, system: str | None, temperature: float) -> str:
+    if provider == "groq":
+        return _ask_groq(prompt, system, temperature)
+    if provider == "gemini":
+        return _ask_gemini(prompt, system, temperature)
+    raise LLMError(f"Provider '{provider}' is not wired yet. Use LLM_PROVIDER=groq or gemini.")
+
+
+def model_name(provider: str) -> str:
+    return _resolve_groq_model() if provider == "groq" else _resolve_gemini_model()
+
+
 def ask_llm(prompt: str, system: str | None = None, temperature: float = 0.4) -> str:
     """
-    Ask the configured LLM a question and return its text answer.
-    `system` is an optional instruction about HOW to answer (tone/role).
+    Ask the configured model; if it fails and the other provider has a key, ask that one.
+    Every answer is recorded (provider/model, and whether it was the fallback): see used_models().
     """
-    if PROVIDER == "groq":
-        return _ask_groq(prompt, system, temperature)
-    if PROVIDER == "gemini":
-        return _ask_gemini(prompt, system, temperature)
-    raise LLMError(
-        f"Provider '{PROVIDER}' is not wired yet. Use LLM_PROVIDER=groq or gemini."
-    )
+    errors = []
+    for provider in (PROVIDER, FALLBACK):
+        if provider == FALLBACK and not _configured(FALLBACK):
+            break
+        try:
+            answer = _call(provider, prompt, system, temperature)
+            _used.set(_used.get() + (f"{provider}/{model_name(provider)}" + (" (fallback)" if provider != PROVIDER else ""),))
+            return answer
+        except LLMError as exc:
+            errors.append(str(exc))
+    raise LLMError(" | ".join(errors) or "No AI provider is configured.")
+
+
+def used_models() -> list[str]:
+    """Models that answered during the current request, in order (duplicates removed)."""
+    return list(dict.fromkeys(_used.get()))
+
+
+def reset_used() -> None:
+    _used.set(())
+
+
+def ask_json(prompt: str, system: str | None, check, temperature: float = 0.0, kind: str = "array"):
+    """
+    Ask for JSON and validate it with `check(value)`, which returns the cleaned value or raises
+    ValueError. One retry with a reminder if the first answer is not valid.
+    """
+    open_, close = ("[", "]") if kind == "array" else ("{", "}")
+    last = None
+    for extra in ("", f" Your previous answer was not valid. Reply with ONLY the JSON {kind}."):
+        raw = ask_llm(prompt + extra, system=system, temperature=temperature)
+        i, j = raw.find(open_), raw.rfind(close)
+        try:
+            if not 0 <= i < j:
+                raise ValueError("no JSON in the answer")
+            return check(json.loads(raw[i:j + 1]))
+        except (ValueError, TypeError, KeyError) as exc:
+            last = exc
+    raise ValueError(f"The AI answer was not valid: {last}")
 
 
 def _ask_gemini(prompt: str, system: str | None, temperature: float) -> str:
@@ -206,11 +279,11 @@ def _ask_gemini(prompt: str, system: str | None, temperature: float) -> str:
         body["systemInstruction"] = {"parts": [{"text": system}]}
 
     last_error = None
-    for attempt in range(5):
+    for attempt in range(ATTEMPTS):
         model = _resolve_gemini_model()
         resp = requests.post(
             f"{GEMINI_BASE}/models/{model}:generateContent",
-            params={"key": key}, json=body, timeout=60,
+            params={"key": key}, json=body, timeout=REQUEST_TIMEOUT,
         )
         if resp.status_code == 200:
             data = resp.json()
@@ -219,7 +292,9 @@ def _ask_gemini(prompt: str, system: str | None, temperature: float) -> str:
             except (KeyError, IndexError):
                 reason = data.get("promptFeedback", {}).get("blockReason", "no text returned")
                 raise LLMError(f"Gemini gave no answer ({reason}).")
-        if resp.status_code == 404:  # model retired → pick another
+        if resp.status_code == 404:  # model retired
+            if not AUTO_MODEL:
+                raise LLMError(f"The configured model {model} is no longer available. Set GEMINI_MODEL in .env.")
             _dead_models.add(model)
             _resolved_gemini_model = None
             last_error = _describe_http_error(resp)
@@ -245,13 +320,13 @@ def _ask_groq(prompt: str, system: str | None, temperature: float) -> str:
     messages.append({"role": "user", "content": prompt})
 
     last_error = None
-    for attempt in range(5):
+    for attempt in range(ATTEMPTS):
         model = _resolve_groq_model()
         resp = requests.post(
             f"{GROQ_BASE}/chat/completions",
             headers={"Authorization": f"Bearer {key}"},
             json={"model": model, "messages": messages, "temperature": temperature},
-            timeout=60,
+            timeout=REQUEST_TIMEOUT,
         )
         if resp.status_code == 200:
             data = resp.json()
@@ -259,7 +334,9 @@ def _ask_groq(prompt: str, system: str | None, temperature: float) -> str:
                 return data["choices"][0]["message"]["content"].strip()
             except (KeyError, IndexError):
                 raise LLMError("Groq gave no answer (empty response).")
-        if resp.status_code == 404:  # model retired → pick another
+        if resp.status_code == 404:  # model retired
+            if not AUTO_MODEL:
+                raise LLMError(f"The configured model {model} is no longer available. Set GROQ_MODEL in .env.")
             _dead_models.add(model)
             _resolved_groq_model = None
             last_error = _describe_http_error(resp)
