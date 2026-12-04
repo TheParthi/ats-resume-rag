@@ -2,19 +2,20 @@ import { useState } from "react";
 import { PageHeader, UploadCard, JDField } from "../components/common";
 import { useResume } from "../context/ResumeContext";
 import { IconPen, IconCheck } from "../components/icons";
-import { coverLetter } from "../api";
+import { letterDoc } from "../api";
 
 // Tones the user can pick from; each is sent straight to the backend.
 const TONES = ["professional", "enthusiastic", "concise", "formal"] as const;
 type Tone = (typeof TONES)[number];
 
 export default function CoverLetter() {
-  const { resume, jd } = useResume();
+  const { resume, doc, jd } = useResume();
   const [tone, setTone] = useState<Tone>("professional");
   const [letter, setLetter] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [check, setCheck] = useState<string[]>([]);
 
   async function generate() {
     if (!resume) return;
@@ -23,8 +24,9 @@ export default function CoverLetter() {
     setCopied(false);
     setBusy(true);
     try {
-      const res = await coverLetter(resume.text, jd, tone);
+      const res = await letterDoc(doc, resume.text, jd, tone);
       setLetter(res.cover_letter);
+      setCheck(res.check ?? []);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -113,6 +115,11 @@ export default function CoverLetter() {
                   Download .txt
                 </button>
               </div>
+              {check.length > 0 && (
+                <div className="banner error">
+                  ⚠ Check before sending: your resume doesn't show {check.join(", ")}. Edit or remove these.
+                </div>
+              )}
               <div className="output">{letter}</div>
             </section>
           ) : (

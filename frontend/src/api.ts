@@ -2,6 +2,7 @@
 // The backend runs on port 8000 (see backend/app/main.py); it allows this
 // dev server (http://localhost:5173) via CORS.
 import { API_BASE } from "./config";
+import type { ResumeDocument } from "./resumeModel";
 
 // ---- Shapes the backend returns (mirror of the Python responses) -----------
 export interface ParseResult {
@@ -12,9 +13,24 @@ export interface ParseResult {
   word_count: number;
   needs_ocr: boolean;
   text: string;
+  /** Anything that couldn't be read reliably (hidden text, header contact details, two columns…) */
+  warnings?: { code: string; message: string }[];
+  /** What was found in the resume, for the visitor to check */
+  details?: ResumeDetails;
 }
 
-export type Status = "MATCHED" | "PARTIAL" | "MISSING";
+export interface ResumeDetails {
+  name: string;
+  email: string;
+  phone: string;
+  location: string;
+  links: string[];
+  sections: string[];
+  jobs: { role: string; company: string; start: string; end: string | null; points: number }[];
+  experience_months: number;
+}
+
+export type Status = "MATCHED" | "PARTIAL" | "UNVERIFIED" | "MISSING";
 
 export interface Evidence {
   text: string;
@@ -27,10 +43,17 @@ export interface Requirement {
   score: number;
   evidence: Evidence[];
   reason?: string;
+  fix?: string;
+  priority?: "must" | "nice";
 }
 
 export interface MatchResult {
-  fit_percent: number;
+  /** null when the job description has no recognisable requirements */
+  fit_percent: number | null;
+  must?: { total: number; met: number; percent: number | null } | null;
+  nice?: { total: number; met: number; percent: number | null } | null;
+  categories?: Category[];
+  note?: string;
   counts: Record<Status, number>;
   requirements: Requirement[];
   judge?: string;
@@ -53,12 +76,13 @@ export function parseResume(
   file: Blob,
   name: string,
   onProgress: (percent: number) => void,
+  path = "/parse",
 ): Promise<ParseResult> {
   const form = new FormData();
   form.append("file", file, name);
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.open("POST", `${API_BASE}/parse`);
+    xhr.open("POST", `${API_BASE}${path}`);
     xhr.timeout = 120_000;
     xhr.upload.onprogress = (e) => {
       if (e.lengthComputable) onProgress(Math.round((e.loaded / e.total) * 100));
@@ -84,14 +108,28 @@ export class UploadError extends Error {
 }
 
 // ---- Resume-only ATS score (no JD needed) ----------------------------------
+export interface Check {
+  points: number;
+  earned: number;
+  ok: boolean;
+  reason: string;
+  fix: string;
+  evidence: string[];
+}
+
 export interface Category {
   name: string;
-  score: number;
+  /** null = not scored; `state` says why */
+  score: number | null;
+  state?: "scored" | "not_applicable" | "insufficient";
   detail: string;
+  checks?: Check[];
 }
 
 export interface ScoreResult {
-  ats_score: number;
+  version?: string;
+  /** the ATS compatibility score; null when the resume can't be judged */
+  ats_score: number | null;
   word_count: number;
   categories: Category[];
   suggestions: string[];
@@ -99,11 +137,14 @@ export interface ScoreResult {
 }
 
 // POST the resume text to /score and get the standalone ATS score back.
-export async function scoreResume(resumeText: string): Promise<ScoreResult> {
+export async function scoreResume(
+  resumeText: string,
+  file?: { warnings: string[]; pages: number | null },
+): Promise<ScoreResult> {
   const res = await fetch(`${API_BASE}/score`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ resume_text: resumeText }),
+    body: JSON.stringify({ resume_text: resumeText, warnings: file?.warnings ?? null, pages: file?.pages ?? null }),
   });
   if (!res.ok) throw new Error(await readError(res));
   return res.json();
@@ -129,6 +170,8 @@ export interface KeywordGap {
   total: number;
   present: string[];
   missing: string[];
+  /** keyword → the resume line that proves it */
+  evidence?: Record<string, string>;
 }
 
 export async function keywordGap(
@@ -147,6 +190,8 @@ export async function keywordGap(
 // ---- Cover letter -----------------------------------------------------------
 export interface CoverLetterResult {
   cover_letter: string;
+  /** tools or numbers in the letter that the resume doesn't show */
+  check?: string[];
 }
 
 export async function coverLetter(
@@ -219,3 +264,40 @@ export async function getStories(): Promise<StoriesResult> {
   if (!res.ok) throw new Error(await readError(res));
   return res.json();
 }
+
+// ---- /v2: the same features, taking the shared ResumeDocument ----------------
+export class V2Unavailable extends Error {}
+
+async function v2<T>(path: string, body: unknown): Promise<T> {
+  const res = await fetch(`${API_BASE}/v2${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (res.status === 404) throw new V2Unavailable();
+  if (!res.ok) throw new Error(await readError(res));
+  return res.json();
+}
+
+/** Uses /v2 when the resume has a document; falls back to the old endpoint otherwise. */
+async function either<T>(doc: ResumeDocument | null | undefined, path: string, body: object, old: () => Promise<T>): Promise<T> {
+  if (doc) {
+    try {
+      return await v2<T>(path, { resume: doc, ...body });
+    } catch (e) {
+      if (!(e instanceof V2Unavailable)) throw e;
+    }
+  }
+  return old();
+}
+
+export const scoreDoc = (doc: ResumeDocument | null | undefined, text: string, file?: { warnings: string[]; pages: number | null }) =>
+  either<ScoreResult>(doc, "/scores", {}, () => scoreResume(text, file));
+export const matchDoc = (doc: ResumeDocument | null | undefined, text: string, jd: string) =>
+  either<MatchResult>(doc, "/matches", { job: { text: jd } }, () => matchResume(text, jd));
+export const keywordsDoc = (doc: ResumeDocument | null | undefined, text: string, jd: string) =>
+  either<KeywordGap>(doc, "/keywords", { job: { text: jd } }, () => keywordGap(text, jd));
+export const letterDoc = (doc: ResumeDocument | null | undefined, text: string, jd: string, tone: string) =>
+  either<CoverLetterResult>(doc, "/cover-letters", { job: jd.trim() ? { text: jd } : null, tone }, () => coverLetter(text, jd, tone));
+export const interviewDoc = (doc: ResumeDocument | null | undefined, text: string, jd: string) =>
+  either<InterviewResult>(doc, "/interviews", { job: jd.trim() ? { text: jd } : null }, () => interviewPrep(text, jd));

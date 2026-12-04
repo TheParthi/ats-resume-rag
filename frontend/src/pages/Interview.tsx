@@ -2,7 +2,7 @@ import { useState } from "react";
 import { PageHeader, UploadCard, JDField } from "../components/common";
 import { useResume } from "../context/ResumeContext";
 import { IconChat, IconCheck } from "../components/icons";
-import { interviewPrep, type InterviewQuestion } from "../api";
+import { interviewDoc, type InterviewQuestion } from "../api";
 
 // The three filter choices. "All" shows everything; the other two match a
 // question's `type` string (case-insensitive, so "Technical" / "technical" both
@@ -11,7 +11,7 @@ type Filter = "All" | "Technical" | "Behavioral";
 const FILTERS: Filter[] = ["All", "Technical", "Behavioral"];
 
 export default function Interview() {
-  const { resume, jd } = useResume();
+  const { resume, doc, jd } = useResume();
   const [questions, setQuestions] = useState<InterviewQuestion[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -24,7 +24,7 @@ export default function Interview() {
     setFilter("All");
     setBusy(true);
     try {
-      const result = await interviewPrep(resume.text, jd);
+      const result = await interviewDoc(doc, resume.text, jd);
       setQuestions(result.questions);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));

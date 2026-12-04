@@ -1,6 +1,7 @@
 import { lazy, Suspense } from "react";
 import { Link } from "react-router-dom";
 import { UploadCard } from "../components/common";
+import MyResumes from "../components/MyResumes";
 import { useResume } from "../context/ResumeContext";
 import { Reveal, CountUp } from "../components/Reveal";
 import InView from "../components/InView";
@@ -168,6 +169,9 @@ export default function Dashboard() {
           </p>
         </div>
         <UploadCard />
+        <div style={{ marginTop: 14 }}>
+          <MyResumes />
+        </div>
         {resume && (
           <div className="banner info" style={{ marginTop: 14 }}>
             Resume loaded — jump into{" "}

@@ -1,38 +1,42 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { PageHeader, UploadCard, JDField } from "../components/common";
+import MyResumes from "../components/MyResumes";
 import ProgressCard from "../components/ProgressCard";
 import Ring, { tone } from "../components/Ring";
 import { useResume } from "../context/ResumeContext";
 import { IconBolt, IconGauge, IconCheck, IconUpload } from "../components/icons";
 import {
-  scoreResume,
-  matchResume,
+  scoreDoc,
+  matchDoc,
   type ScoreResult,
   type MatchResult,
   type Status,
+  type ParseResult,
 } from "../api";
 
 const STATUS_LABEL: Record<Status, string> = {
   MATCHED: "Matched",
-  PARTIAL: "Partial",
+  PARTIAL: "Partly",
+  UNVERIFIED: "Not shown",
   MISSING: "Missing",
 };
 
-// The real 100-point breakdown the backend scorer uses (app/scoring.py).
-const WEIGHTS = [
-  { name: "Impact & achievements", pts: 25 },
-  { name: "ATS readability", pts: 20 },
-  { name: "Contact info", pts: 15 },
-  { name: "Key sections", pts: 15 },
-  { name: "Writing quality", pts: 15 },
-  { name: "Length", pts: 10 },
+// What each score checks (backend: app/scoring.py and app/matching.py).
+const MEASURES = [
+  { name: "ATS compatibility", what: "Can software read your contact details, sections and dates?" },
+  { name: "Resume structure", what: "Are the main sections there, in a sensible order and length?" },
+  { name: "Content quality", what: "Do your points say what you did and what it achieved?" },
+  { name: "Readability", what: "Is it easy to scan, without stuffed keywords or repeats?" },
+  { name: "Keyword relevance", what: "With a job description: do you show the skills it asks for?" },
+  { name: "Experience relevance", what: "With a job description: years, degree and duties." },
 ];
 
 // The last score, so coming back to this page doesn't score the same resume again.
 let last: { text: string; score: ScoreResult } | null = null;
 
 export default function Analyze() {
-  const { resume, jd, parsing, uploadPercent } = useResume();
+  const { resume, doc, jd, parsing, uploadPercent } = useResume();
+  const file = resume?.warnings ? { warnings: resume.warnings.map((w) => w.code), pages: resume.pages ?? null } : undefined;
   const text = resume?.text ?? "";
   // A scanned PDF is a picture: there is no text to score.
   const unreadable = !!resume && text.trim().length < 50;
@@ -51,12 +55,12 @@ export default function Analyze() {
     setMatch(null);
     setBusy(true);
     try {
-      const result = await scoreResume(text);
+      const result = await scoreDoc(doc, text, file);
       if (id !== runId.current) return;
       last = { text, score: result };
       setScore(result);
       if (hasJd) {
-        const m = await matchResume(text, jd);
+        const m = await matchDoc(doc, text, jd);
         if (id === runId.current) setMatch(m);
       }
     } catch (e) {
@@ -100,6 +104,7 @@ export default function Analyze() {
         </>
       ) : (
         <>
+          <MyResumes />
           {/* compact controls */}
           <JDField optional />
           {error && <div className="banner error">⚠ {error}</div>}
@@ -120,7 +125,7 @@ export default function Analyze() {
           </button>
 
           {/* result area (fills the width; info until a score exists) */}
-          {score ? <ScoreCard score={score} /> : busy ? <ProgressCard key="score" label="Scoring your resume…" from={48} to={98} seconds={5} /> : <InfoPanel />}
+          {score ? <ScoreCard score={score} file={resume} /> : busy ? <ProgressCard key="score" label="Scoring your resume…" from={48} to={98} seconds={5} /> : <InfoPanel />}
           {match && <MatchCard match={match} />}
         </>
       )}
@@ -137,16 +142,15 @@ function InfoPanel() {
           <ol className="steps-list">
             <li><strong>Upload your resume</strong>PDF, DOCX or TXT. We don’t keep the file.</li>
             <li><strong>Add a job description (optional)</strong>Leave it blank to score the resume on its own.</li>
-            <li><strong>Get your score + fixes</strong>A 0–100 score with specific, actionable suggestions.</li>
+            <li><strong>Get your scores + fixes</strong>Each lost point says why and how to fix it. No score predicts whether you will be hired.</li>
           </ol>
         </div>
         <div className="info-card">
-          <h3><IconCheck width={17} height={17} /> What the 100-point score measures</h3>
+          <h3><IconCheck width={17} height={17} /> Six separate scores</h3>
           <ul className="weigh-list">
-            {WEIGHTS.map((w) => (
-              <li className="weigh-row" key={w.name}>
-                <span>{w.name}</span>
-                <span className="weigh-pts">{w.pts} pts</span>
+            {MEASURES.map((m) => (
+              <li className="weigh-row" key={m.name}>
+                <span><strong>{m.name}</strong> — {m.what}</span>
               </li>
             ))}
           </ul>
@@ -160,35 +164,63 @@ function InfoPanel() {
   );
 }
 
-function ScoreCard({ score }: { score: ScoreResult }) {
+function ScoreCard({ score, file }: { score: ScoreResult; file?: ParseResult | null }) {
+  const scored = score.categories.filter((c) => c.score !== null);
   return (
     <section className="card result-card">
-      <h2><IconGauge width={18} height={18} /> Your ATS score</h2>
+      <h2><IconGauge width={18} height={18} /> Your resume scores</h2>
+      {file?.warnings && file.warnings.length > 0 && (
+        <ul className="read-warnings">
+          {file.warnings.map((w) => (
+            <li key={w.code}>⚠ {w.message}</li>
+          ))}
+        </ul>
+      )}
       <div className="score-head">
-        <Ring value={score.ats_score} label="ATS score" />
+        {score.ats_score !== null ? (
+          <Ring value={score.ats_score} label="ATS check" />
+        ) : (
+          <p className="meta">{score.categories[0]?.detail}</p>
+        )}
         <div className="cats">
           {score.categories.map((c) => (
             <div className="cat" key={c.name}>
               <div className="cat-top">
                 <span className="cat-name">{c.name}</span>
-                <span className="cat-score" style={{ color: tone(c.score) }}>
-                  {c.score}
-                </span>
+                {c.score !== null ? (
+                  <span className="cat-score" style={{ color: tone(c.score) }}>{c.score}</span>
+                ) : (
+                  <span className="cat-score na">{c.state === "not_applicable" ? "Needs a job" : "Not scored"}</span>
+                )}
               </div>
-              <div className="bar">
-                <div
-                  className="bar-fill"
-                  style={{ width: `${c.score}%`, background: tone(c.score) }}
-                />
-              </div>
+              {c.score !== null && (
+                <div className="bar">
+                  <div className="bar-fill" style={{ width: `${c.score}%`, background: tone(c.score) }} />
+                </div>
+              )}
               <p className="cat-detail">{c.detail}</p>
+              {c.checks && c.checks.some((k) => !k.ok) && (
+                <details className="cat-checks">
+                  <summary>Why points were lost</summary>
+                  <ul>
+                    {c.checks.filter((k) => !k.ok).map((k, i) => (
+                      <li key={i}>
+                        <strong>−{Math.round(k.points - k.earned)}</strong> {k.reason} <em>{k.fix}</em>
+                        {k.evidence.map((e, n) => (
+                          <span className="evidence" key={n}>“{e}”</span>
+                        ))}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
             </div>
           ))}
         </div>
       </div>
       {score.suggestions.length > 0 && (
         <div className="suggestions">
-          <h3><IconBolt width={16} height={16} /> How to improve</h3>
+          <h3><IconBolt width={16} height={16} /> Wording suggestions (AI)</h3>
           <ul>
             {score.suggestions.map((s, i) => (
               <li key={i}>{s}</li>
@@ -196,6 +228,10 @@ function ScoreCard({ score }: { score: ScoreResult }) {
           </ul>
         </div>
       )}
+      <p className="meta">
+        {scored.length} of {score.categories.length} scores apply. These are checks on your document, not a
+        prediction of any company's system or of being hired.
+      </p>
       <NextSteps />
     </section>
   );
@@ -216,30 +252,43 @@ function MatchCard({ match }: { match: MatchResult }) {
   return (
     <section className="card result-card">
       <h2>Job match</h2>
-      <div className="summary">
-        <Ring value={fit_percent} label="job fit" />
-        <div className="chips">
-          <span className="chip status-matched">{counts.MATCHED} matched</span>
-          <span className="chip status-partial">{counts.PARTIAL} partial</span>
-          <span className="chip status-missing">{counts.MISSING} missing</span>
+      {fit_percent === null ? (
+        <p className="meta">{match.note}</p>
+      ) : (
+        <div className="summary">
+          <Ring value={fit_percent} label="job match" />
+          <div className="chips">
+            {match.must && match.must.total > 0 && (
+              <span className={"chip " + (match.must.met === match.must.total ? "status-matched" : "status-missing")}>
+                {match.must.met} of {match.must.total} must-haves met
+              </span>
+            )}
+            {match.nice && match.nice.total > 0 && (
+              <span className="chip status-partial">{match.nice.met} of {match.nice.total} nice-to-haves</span>
+            )}
+            {counts.UNVERIFIED > 0 && <span className="chip status-unverified">{counts.UNVERIFIED} not shown</span>}
+          </div>
         </div>
-      </div>
+      )}
       <ul className="rows">
         {requirements.map((r, i) => (
           <li key={i} className={`row status-${r.status.toLowerCase()}`}>
             <div className="row-head">
               <span className="dot" />
-              <span className="req">{r.requirement}</span>
+              <span className="req">
+                {r.requirement}
+                {r.priority && <span className="prio">{r.priority === "must" ? "Must have" : "Nice to have"}</span>}
+              </span>
               <span className="tag">{STATUS_LABEL[r.status]}</span>
             </div>
             {r.reason && <p className="reason">{r.reason}</p>}
             {r.evidence[0] && <p className="evidence">“{r.evidence[0].text}”</p>}
+            {r.fix && <p className="reason">{r.fix}</p>}
           </li>
         ))}
       </ul>
-      {match.llm_error && (
-        <p className="meta">Note: AI judge unavailable ({match.llm_error}).</p>
-      )}
+      {match.note && fit_percent !== null && <p className="meta">{match.note}</p>}
+      <p className="meta">Must-haves decide most of the match, and missing ones keep it low.</p>
     </section>
   );
 }

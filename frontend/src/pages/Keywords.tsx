@@ -3,11 +3,11 @@ import { PageHeader, UploadCard, JDField } from "../components/common";
 import Ring from "../components/Ring";
 import { useResume } from "../context/ResumeContext";
 import { IconKeywords, IconCheck } from "../components/icons";
-import { keywordGap, type KeywordGap } from "../api";
+import { keywordsDoc, type KeywordGap } from "../api";
 import "./keywords.css";
 
 export default function Keywords() {
-  const { resume, jd } = useResume();
+  const { resume, doc, jd } = useResume();
   const [result, setResult] = useState<KeywordGap | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -19,7 +19,7 @@ export default function Keywords() {
     setResult(null);
     setBusy(true);
     try {
-      setResult(await keywordGap(resume.text, jd));
+      setResult(await keywordsDoc(doc, resume.text, jd));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -142,7 +142,7 @@ function GapSummary({ result }: { result: KeywordGap }) {
       {present.length > 0 ? (
         <div className="kw-wrap">
           {present.map((kw) => (
-            <span key={kw} className="kwp-present">
+            <span key={kw} className="kwp-present" title={result.evidence?.[kw] ? `Found in: ${result.evidence[kw]}` : undefined}>
               <span className="kwp-ico" aria-hidden="true">
                 ✓
               </span>
