@@ -1,59 +1,39 @@
 """
-Keyword gap — which important JD keywords appear in the resume, and which don't.
-
-ATS systems rank by keyword presence, so this is one of the most *objective* and
-useful checks: we ask the LLM for the important hard keywords of a job, then check
-each against the resume text with a plain substring match (fully explainable).
+Which of a job's keywords the resume really contains, with the line that proves each one.
+Uses the same requirement list and skill check as the job match, so the two pages agree.
 """
 from __future__ import annotations
 
-import json
-import re
-
-from .llm import ask_llm
-
-_SYS = (
-    "You extract the most important HARD keywords (skills, tools, technologies, "
-    "frameworks, certifications, methodologies) that an ATS would scan for in this "
-    "job. Return concise keywords, not sentences. No soft skills, no fluff."
-)
-
-
-def _extract_keywords(jd_text: str, limit: int = 30) -> list[str]:
-    prompt = (
-        "List the most important ATS keywords from this job description as a JSON "
-        'array of short strings (e.g. ["Python", "REST API", "PostgreSQL", "Docker"]). '
-        "Return ONLY the JSON array.\n\nJOB DESCRIPTION:\n" + (jd_text or "")[:5000]
-    )
-    raw = ask_llm(prompt, system=_SYS, temperature=0.0)
-    i, j = raw.find("["), raw.rfind("]")
-    if i == -1 or j == -1 or j <= i:
-        raise ValueError("no JSON array in reply")
-    items = json.loads(raw[i : j + 1])
-    out, seen = [], set()
-    for it in items:
-        s = str(it).strip()
-        if s and s.lower() not in seen:
-            seen.add(s.lower())
-            out.append(s)
-        if len(out) >= limit:
-            break
-    return out
+from . import skills
+from .job_tags import _scan_techs, tech_canonical
+from .matching import _DEGREE, _YEARS, requirements
+from .resume.structure import analyze_text
+from .scoring import ACTION
 
 
 def keyword_gap(resume_text: str, jd_text: str) -> dict:
-    reslow = (resume_text or "").lower()
-    keywords = _extract_keywords(jd_text)
-    present, missing = [], []
-    for kw in keywords:
-        k = kw.lower()
-        tokens = re.findall(r"[a-z0-9+#.]+", k)
-        hit = k in reslow or (len(tokens) == 1 and tokens and tokens[0] in reslow)
-        (present if hit else missing).append(kw)
-    total = len(keywords) or 1
-    return {
-        "coverage_percent": round(100 * len(present) / total),
-        "total": len(keywords),
-        "present": present,
-        "missing": missing,
-    }
+    r = analyze_text(resume_text)
+    techs = skills.techs_by_line(r)
+    reqs, _ = requirements(jd_text)
+    names: list[str] = []
+    for q in reqs:
+        text = q["text"]
+        found: list[str] = []
+        _scan_techs(text, len(text.split()) <= 2, found)
+        if not found and len(text.split()) <= 2 and "experience" not in text.lower() and text.split()[0].lower() not in ACTION \
+                and not _YEARS.search(text) and not _DEGREE.search(text):
+            found = [text]
+        names += [tech_canonical(n) or n for n in found]
+    found: list[str] = []
+    _scan_techs(jd_text[:9000], False, found)              # tools named only in passing
+    names = list(dict.fromkeys(names + found))[:40]
+    present, missing, evidence = [], [], {}
+    for n in names:
+        f = skills.find(n, r, techs)
+        if f.status in ("shown", "listed"):
+            present.append(n)
+            evidence[n] = f.lines[0].text[:200]
+        else:
+            missing.append(n)
+    return {"coverage_percent": round(100 * len(present) / len(names)) if names else 0, "total": len(names),
+            "present": present, "missing": missing, "evidence": evidence}

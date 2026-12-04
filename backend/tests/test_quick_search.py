@@ -24,6 +24,8 @@ def test_quick_then_full(monkeypatch):
     monkeypatch.setattr(jsearch, "configured", lambda: False)
     monkeypatch.setattr(company_boards, "search_index", lambda *a: ([], []))
 
+    board("warm-up", 0)(None)          # the first call compiles patterns, which takes a moment
+    calls.clear()
     t = time.time()
     quick = jobs.search_jobs("python developer quicktest", quick=True)
     assert time.time() - t < 0.9

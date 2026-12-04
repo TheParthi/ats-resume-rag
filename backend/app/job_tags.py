@@ -11,8 +11,6 @@ Public functions:
   tag_job(...)                  → dict with city, country, work_mode, level,
                                   job_type, field, technologies
   tech_canonical(term)          → canonical technology name for a term, or None
-  tech_fit_aliases(term)        → lowercase aliases of that technology (for the
-                                  resume-fit matcher: "Postgres" ≡ "PostgreSQL")
 
 Signals, strongest first:
   - title (e.g. "Senior", "Intern", "Data Analyst"),
@@ -967,6 +965,8 @@ TECH: dict[str, list[str]] = {
     "Power BI": ["power bi", "powerbi", "power-bi"],
     "Tableau": ["tableau"],
     "Looker": ["looker"],
+    "Google Sheets": ["google sheets", "google spreadsheets"],
+    "Microsoft Office": ["microsoft office", "ms office", "ms-office"],
     "Excel": ["=Excel", "ms excel", "microsoft excel", "advanced excel", "#excel"],
     "VBA": ["vba"],
     "SAS": ["=SAS"],
@@ -1134,21 +1134,6 @@ def tech_canonical(term: str) -> str | None:
         if canon.lower() == low:
             return canon
     return None
-
-
-def tech_fit_aliases(term: str) -> list[str]:
-    """Lowercase aliases of the technology `term` names (tag-only short ones excluded)."""
-    canon = tech_canonical(term)
-    if not canon:
-        return []
-    out = [canon.lower()]
-    for a in TECH.get(canon, []):
-        if a.startswith("#"):
-            continue
-        a = a.lstrip("=").lower()
-        if a not in out:
-            out.append(a)
-    return out
 
 
 # --------------------------------------------------------------------------- #

@@ -55,13 +55,15 @@ import time
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
 from datetime import datetime, timezone
+from functools import lru_cache
 
 import requests
 
-from . import jsearch
+from . import jsearch, skills
 from .careerjet import ENV_ANY as _CAREERJET_ENV, careerjet as _careerjet
-from .job_tags import _scan_techs, parse_location, tag_job, tech_canonical, tech_fit_aliases
+from .job_tags import _scan_techs, parse_location, tag_job, tech_canonical
 from .llm import ask_llm
+from .resume.structure import analyze_text
 
 # --------------------------------------------------------------------------- #
 # Settings
@@ -368,12 +370,12 @@ def _too_old(job: dict) -> bool:
 FIT_LABELS = ((75, "Strong fit"), (50, "Good fit"), (25, "Partial fit"), (0, "Low fit"))
 
 
-def job_fit(job: dict, resume_lower: str) -> dict:
+def job_fit(job: dict, resume_text: str) -> dict:
     """Deterministic fit: which of the job's technologies (alias-aware) the resume mentions."""
     techs = job.get("technologies") or []
-    if not techs or not resume_lower:
+    if not techs or not resume_text:
         return {"fit_label": None, "matched_skills": [], "missing_skills": [], "fit_pct": None}
-    matched = [t for t in techs if _in_resume(t, resume_lower)]
+    matched = [t for t in techs if _in_resume(t, resume_text)]
     missing = [t for t in techs if t not in matched]
     pct = int(round(100 * len(matched) / len(techs)))
     n = len(matched)
@@ -1419,9 +1421,9 @@ def search_jobs(query: str, resume_text: str | None = None,
                 if misfit:
                     page = [j for j in page if j["id"] not in misfit]
                     total -= len(misfit)
-        resume_lower = resume_text.lower() if resume_text and resume_text.strip() else ""
+        resume = resume_text if resume_text and resume_text.strip() else ""
         for j in page:
-            fit = job_fit(j, resume_lower) if resume_lower else                 {"fit_label": None, "matched_skills": [], "missing_skills": []}
+            fit = job_fit(j, resume) if resume else {"fit_label": None, "matched_skills": [], "missing_skills": []}
             fit.pop("fit_pct", None)
             j.update(fit)
         page = [{k: v for k, v in j.items() if not k.startswith("_")} for j in page]
@@ -1701,46 +1703,16 @@ def _strip_filler(term: str) -> str:
     return t
 
 
-def _fit_variants(item: str) -> list[str]:
-    """Terms to look for: the whole phrase, its core, and its alternatives/plural-less forms."""
-    whole = re.sub(r"\b(?:e\.g\.|i\.e\.|etc\.?)", " ", item.lower()).strip(" .:;-'\"")
-    core = _strip_filler(whole)
-    terms = [whole, core]
-    if re.search(r"[,;/()]|\bor\b", core):   # "AWS or GCP", "React/Redux", "Cloud (AWS, GCP)"
-        terms += [_strip_filler(p) for p in re.split(r"\s*(?:[,;/()]|\bor\b)\s*", core)]
-    out: list[str] = []
-    for t in terms:
-        t = t.strip(" .:;-'\"")
-        if not t or (len(t) < 2 and t != core):   # single letters only as the whole term ("C", "R")
-            continue
-        plural = len(t) > 3 and t.endswith("s") and not t.endswith(("ss", "js"))
-        for v in (t, t[:-1] if plural else ""):
-            if v and v not in out:
-                out.append(v)
-    return out
+@lru_cache(maxsize=64)
+def _resume_skills(resume_text: str):
+    r = analyze_text(resume_text)
+    return r, skills.techs_by_line(r)
 
 
-def _term_pattern(term: str) -> str:
-    """Whole-word/phrase regex; hyphen/space-insensitive; 'react' ≡ 'react.js' ≡ 'reactjs'."""
-    base, had_js = term, False
-    m = re.match(r"^(.*?)[\s.]*js$", term)
-    if m and len(m.group(1).strip()) >= 2:
-        base, had_js = m.group(1).strip(), True
-    words = [w for w in re.split(r"[\s\-]+", base) if w]
-    body = r"[\s\-]*".join(re.escape(w) for w in words)
-    js = r"\s*\.?\s*js" if had_js and base in _AMBIGUOUS_JS else r"(?:\s*\.?\s*js)?"
-    plural = r"(?:e?s)?" if re.search(r"[a-z0-9]$", base) else ""
-    return r"(?<![a-z0-9+#])" + body + js + plural + r"(?![a-z0-9+#])"
-
-
-def _in_resume(item: str, resume_lower: str) -> bool:
-    variants = _fit_variants(item)
-    # Same technology under another name: "Postgres" ≡ "PostgreSQL", "React.js" ≡ "React".
-    for v in list(variants):
-        for alias in tech_fit_aliases(v):
-            if alias not in variants:
-                variants.append(alias)
-    return any(re.search(_term_pattern(v), resume_lower) for v in variants)
+def _in_resume(item: str, resume_text: str) -> bool:
+    """The same skill check as the job match and keyword pages (app/skills.py)."""
+    r, techs = _resume_skills(resume_text)
+    return skills.has(item, r, techs)
 
 
 def _fit_key(item: str) -> str:
@@ -1792,10 +1764,9 @@ def _compute_fit(summary: dict | None, resume_text: str | None) -> dict | None:
                 candidates.append(term)
     if not candidates:
         return None
-    resume_lower = resume_text.lower()
     matched, missing = [], []
     for item in candidates:
-        (matched if _in_resume(item, resume_lower) else missing).append(item)
+        (matched if _in_resume(item, resume_text) else missing).append(item)
     score = int(round(100 * len(matched) / max(1, len(candidates))))
     if score >= 75:
         verdict = "Strong match"

@@ -36,6 +36,7 @@ from . import company_boards
 from .job_tags import _scan_techs, parse_location, years_required
 from .jobs import _iso_ts, _jd_lookup, _norm_key, job_fit, search_jobs
 from .llm import ask_llm
+from .resume.structure import safe_text
 
 DATA_DIR = company_boards.DATA_DIR
 CACHE_FILE = os.path.join(DATA_DIR, "recommend_cache.json")
@@ -192,7 +193,7 @@ def build_profile(resume: str, location: str | None) -> dict:
     skills = _skills(resume)
     titles, level, loc = [], None, None
     try:
-        fut = _llm_pool.submit(ask_llm, _PROFILE_PROMPT.replace("<<RESUME>>", resume[:6000]),
+        fut = _llm_pool.submit(ask_llm, _PROFILE_PROMPT.replace("<<RESUME>>", safe_text(resume)),
                                _PROFILE_SYSTEM, 0.1)
         raw = fut.result(timeout=LLM_TIMEOUT)
         m = re.search(r"\{.*\}", raw or "", re.S)
@@ -270,7 +271,6 @@ def recommend(resume_text: str, location: str | None = None, refresh: bool = Fal
             return out
 
         profile = build_profile(resume, loc)
-        resume_lower = resume.lower()
         fams = _families(profile["titles"])
         pcity, pcountry = parse_location(profile["location"]) if profile["location"] else (None, None)
         pcountry = pcountry or "India"
@@ -308,7 +308,7 @@ def recommend(resume_text: str, location: str | None = None, refresh: bool = Fal
                     continue
                 if j.get("india_eligibility") == "Unclear":
                     stretch_only = True        # remote / India-ish but not confirmed open
-                fit = job_fit(j, resume_lower)
+                fit = job_fit(j, resume)
                 j = {**j, "fit_label": fit["fit_label"], "matched_skills": fit["matched_skills"],
                      "missing_skills": fit["missing_skills"]}
                 pool.append((_place_tier(j, pcity, pcountry), fit["fit_pct"] or 0, stretch_only, j))

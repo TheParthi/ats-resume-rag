@@ -17,7 +17,8 @@ WINDOW = 600  # seconds (10 minutes)
 # group -> (per visitor per 10 min, whole site per day or None)
 LIMITS = {"ai": (20, 600), "search": (60, 2000), "other": (90, None)}
 AI_PATHS = {"/jobs/summarize", "/jobs/recommend", "/match", "/score", "/keywords",
-            "/cover-letter", "/interview", "/llm/ping"}
+            "/cover-letter", "/interview", "/llm/ping", "/v2/scores", "/v2/matches",
+            "/v2/keywords", "/v2/cover-letters", "/v2/interviews"}
 SEARCH_PATHS = {"/jobs/search", "/news"}
 FREE_PATHS = {"/", "/health"}
 

@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 
 from .llm import ask_llm
+from .resume.structure import safe_text
 
 _SYS = (
     "You are a senior technical interviewer. Produce realistic interview questions "
@@ -19,11 +20,11 @@ _SYS = (
 
 
 def interview_prep(resume_text: str, jd_text: str = "") -> dict:
-    jd_block = f"\n\nJOB DESCRIPTION:\n{jd_text[:3000]}" if jd_text.strip() else ""
+    jd_block = f"\n\nJOB DESCRIPTION:\n{safe_text(jd_text, 4000)}" if jd_text.strip() else ""
     prompt = (
         "Generate 8-10 interview questions. Return ONLY a JSON array of objects "
         '{"question": "...", "type": "technical"|"behavioral", "tip": "..."}.'
-        f"\n\nRESUME:\n{resume_text[:4000]}{jd_block}"
+        f"\n\nRESUME:\n{safe_text(resume_text, 5000)}{jd_block}"
     )
     raw = ask_llm(prompt, system=_SYS, temperature=0.4)
     i, j = raw.find("["), raw.rfind("]")
