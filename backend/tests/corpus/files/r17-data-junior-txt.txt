@@ -1,0 +1,16 @@
+Suresh Gupta
+suresh.gupta17@example.com | Coimbatore, India
+Summary
+Junior data analyst focused on clear, measurable results.
+Key Skills
+Pandas, Power BI, Tableau, Python, SQL
+EXPERIENCE
+Business Analyst, Pioneer Pharma A   Nov'23 - Present
+• Built a Python dashboard used by 49 managers
+• Built a Python dashboard used by 26 managers
+• Cleaned 36 thousand rows with SQL, cutting errors by 18 percent
+• Cleaned 86 thousand rows with SQL, cutting errors by 36 percent
+ACADEMIC PROJECTS
+• Capstone: Cleaned 24 thousand rows with Pandas, cutting errors by 10 percent
+Academic Qualifications
+M.Tech, Example University, 2023
