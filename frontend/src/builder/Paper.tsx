@@ -15,6 +15,9 @@ export const PAGE_H = 1123;
 /** Never shrink text/spacing below this — below ~80% resumes get hard to read. */
 export const MIN_K = 0.8;
 
+/** Printed pages after the first repeat the top and bottom margin, which takes this much room. */
+const PAGE_GAP = 100;
+
 export type FitMode = "page" | "width";
 
 export interface FitResult {
@@ -88,7 +91,7 @@ export function Paper({
       res.style.removeProperty("--k");
       return;
     }
-    const target = fitPages * PAGE_H;
+    const target = fitPages * PAGE_H - (fitPages - 1) * PAGE_GAP;
     res.style.setProperty("--page-min", "0px");
     const heightAt = (k: number) => {
       res.style.setProperty("--k", String(k));
@@ -117,7 +120,7 @@ export function Paper({
 
     const result: FitResult = {
       k,
-      pages: Math.max(1, Math.ceil((natural - 1) / PAGE_H)),
+      pages: Math.max(1, Math.ceil((natural - 1 - PAGE_GAP) / (PAGE_H - PAGE_GAP))),
       overflow,
     };
     const sig = `${result.k}|${result.pages}|${result.overflow}`;

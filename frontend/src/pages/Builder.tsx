@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { PageHeader } from "../components/common";
 import { ResumePreview } from "../builder/templates";
 import { Paper, type FitMode, type FitResult } from "../builder/Paper";
+import PrintSheet from "../builder/PrintSheet";
 import {
   blankResume,
   sampleResume,
@@ -216,6 +217,10 @@ export default function Builder() {
   }
 
   function downloadPdf() {
+    // The browser suggests the page title as the file name.
+    const title = document.title;
+    document.title = data.name.trim() ? `${data.name.trim()} - Resume` : "Resume";
+    window.addEventListener("afterprint", () => (document.title = title), { once: true });
     window.print();
   }
 
@@ -240,6 +245,8 @@ export default function Builder() {
           Browse templates
         </Link>
       </div>
+
+      <PrintSheet data={data} templateId={templateId} k={fitInfo?.k ?? 1} />
 
       <div className="builder-grid">
         {/* ---------------------------------------------------------- LEFT */}
@@ -655,12 +662,10 @@ export default function Builder() {
               </button>
             </div>
           </div>
-          <div className="print-area">
-            <div className="resume-canvas">
+          <div className="resume-canvas">
               <Paper mode={fit} fitPages={data.pageTarget} onFit={setFitInfo}>
                 <ResumePreview data={data} templateId={templateId} />
               </Paper>
-            </div>
           </div>
         </div>
       </div>

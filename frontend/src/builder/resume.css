@@ -837,50 +837,62 @@
 }
 
 /* ---- Print: show only the resume ---------------------------------------- */
+/* The sheet that is really printed. It sits directly in the page's <body> (see PrintSheet.tsx), so
+   nothing else on the page can add space or blank pages. */
+.print-sheet {
+  display: none;
+}
 @media print {
-  body * {
-    visibility: hidden !important;
-  }
-  .print-area,
-  .print-area * {
-    visibility: visible !important;
-  }
-  .print-area {
-    position: absolute !important;
-    inset: 0 auto auto 0;
-    width: 100%;
-  }
-  .print-area .resume-canvas {
-    background: none !important;
-    border: none !important;
-    padding: 0 !important;
-    max-height: none !important;
-    overflow: visible !important;
-  }
-  .print-area .resume {
-    max-width: none !important;
-    box-shadow: none !important;
-    border-radius: 0 !important;
-    min-height: 0 !important;
-  }
-  /* print the real full-size page, not the scaled-down preview */
-  .print-area .paper-fit {
-    height: auto !important;
-  }
-  .print-area .paper {
-    position: static !important;
-    transform: none !important;
-    width: auto !important;
-    min-height: 0 !important;
-    box-shadow: none !important;
-    overflow: visible !important;
-  }
-  .print-area .paper-break,
-  .preview-bar {
-    display: none !important;
-  }
   @page {
     size: A4;
     margin: 0;
+  }
+  body:has(> .print-sheet) > *:not(.print-sheet) {
+    display: none !important;
+  }
+  html:has(.print-sheet),
+  body:has(> .print-sheet) {
+    min-height: 0;
+    margin: 0;
+    background: #fff;
+  }
+  .print-sheet {
+    display: block;
+  }
+  .print-sheet .resume {
+    --k: var(--print-k, 1);
+    /* a hair under A4, so rounding can't start another page */
+    min-height: 296.6mm;
+    overflow: hidden;
+    /* pages after the first keep the same top and bottom margin */
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+  /* the sheet already has a bottom margin; column padding alone must not start a page */
+  .print-sheet .r-aside,
+  .print-sheet .r-main {
+    padding-bottom: 0 !important;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+  /* long jobs may continue on the next page, but never leave a heading alone */
+  .print-sheet .r-exp {
+    break-inside: auto;
+  }
+  .print-sheet .r-sec-title,
+  .print-sheet .r-exp-head,
+  .print-sheet .r-exp-company {
+    break-after: avoid;
+  }
+  .print-sheet li,
+  .print-sheet .r-exp-head,
+  .print-sheet .r-edu,
+  .print-sheet .r-skgroup {
+    break-inside: avoid;
+  }
+  .print-sheet p,
+  .print-sheet li {
+    orphans: 2;
+    widows: 2;
   }
 }
