@@ -33,7 +33,7 @@
   .jf-side {
     display: block;
     position: sticky;
-    top: 84px;
+    top: calc(var(--nav-h) + 20px);
     max-height: calc(100vh - 100px);
     overflow-y: auto;
     overscroll-behavior: contain;

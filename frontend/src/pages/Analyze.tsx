@@ -1,25 +1,19 @@
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type CSSProperties } from "react";
+import { Link } from "react-router-dom";
 import { PageHeader, UploadCard, JDField } from "../components/common";
 import MyResumes from "../components/MyResumes";
-import ProgressCard from "../components/ProgressCard";
-import Ring, { tone } from "../components/Ring";
+import ScoreMethod from "../components/ScoreMethod";
+import Working from "../components/report/Working";
+import { ScoreHero, Dimensions, Losses, Suggestions } from "../components/report/ScoreReport";
+import { dimensions } from "../components/report/score";
+import MatchReport from "../components/report/MatchReport";
+import { IconWarn } from "../components/report/icons";
+import { useRevealOnRun } from "../components/report/motion";
 import { useResume } from "../context/ResumeContext";
-import { IconBolt, IconGauge, IconCheck, IconUpload } from "../components/icons";
-import {
-  scoreDoc,
-  matchDoc,
-  type ScoreResult,
-  type MatchResult,
-  type Status,
-  type ParseResult,
-} from "../api";
-
-const STATUS_LABEL: Record<Status, string> = {
-  MATCHED: "Matched",
-  PARTIAL: "Partly",
-  UNVERIFIED: "Not shown",
-  MISSING: "Missing",
-};
+import { IconArrow, IconKeywords, IconSparkle } from "../components/icons";
+import { scoreDoc, matchDoc, type ScoreResult, type MatchResult, type ParseResult } from "../api";
+import "../components/report/report.css";
+import "./analyze.css";
 
 // What each score checks (backend: app/scoring.py and app/matching.py).
 const MEASURES = [
@@ -46,8 +40,11 @@ export default function Analyze() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const hasJd = jd.trim().length > 0;
+  const [jump, setJump] = useState(0);
+  const resultRef = useRevealOnRun(jump);
 
-  async function run() {
+  // `reveal`: a run the visitor asked for scrolls to its result; the automatic one doesn't.
+  async function run(reveal = false) {
     if (!resume || unreadable) return;
     const id = ++runId.current; // a newer upload replaces this run
     setError(null);
@@ -59,6 +56,7 @@ export default function Analyze() {
       if (id !== runId.current) return;
       last = { text, score: result };
       setScore(result);
+      if (reveal) setJump((n) => n + 1);
       if (hasJd) {
         const m = await matchDoc(doc, text, jd);
         if (id === runId.current) setMatch(m);
@@ -79,8 +77,16 @@ export default function Analyze() {
     if (text) autoScore();
   }, [text]);
 
+  const label = busy
+    ? "Analyzing…"
+    : hasJd
+      ? "Score resume + match to job"
+      : score
+        ? "Score again"
+        : "Get ATS score";
+
   return (
-    <>
+    <div className="az">
       <PageHeader
         title="ATS Score"
         subtitle="Score your resume on its own, or add a job description to also see a match report."
@@ -88,207 +94,142 @@ export default function Analyze() {
 
       {parsing ? (
         uploadPercent < 100 ? (
-          <ProgressCard key="upload" label="Uploading your resume…" value={uploadPercent * 0.3} />
+          <Working key="upload" label="Uploading your resume" value={uploadPercent * 0.3} />
         ) : (
-          <ProgressCard key="read" label="Reading your resume…" from={30} to={48} seconds={2} />
+          <Working key="read" label="Reading your resume" note="Finding your sections, dates and contact details." from={30} to={48} seconds={2} />
         )
       ) : !resume ? (
-        <>
-          <div className="banner info">
-            Upload a resume to score it — use the{" "}
-            <strong>Upload resume</strong> button in the header, or choose a file
-            below.
+        <div className="az-start rp-start">
+          <div className="az-start-upload">
+            <p className="rp-start-lead">Upload a resume to score it.</p>
+            <p className="rp-start-note">
+              Use the <strong>Upload resume</strong> button at the top, or choose a PDF, DOCX or TXT file below. We don’t keep the file.
+            </p>
+            <UploadCard />
           </div>
-          <UploadCard />
-          <InfoPanel />
-        </>
+          <EmptyLedger />
+        </div>
       ) : (
-        <>
-          <MyResumes />
-          {/* compact controls */}
-          <JDField optional />
-          {error && <div className="banner error">⚠ {error}</div>}
-          {unreadable && (
-            <div className="banner error">
-              ⚠ We couldn’t find text in this file. It may be a scanned picture. Please upload a PDF or DOCX
-              saved from Word or Google Docs.
-            </div>
-          )}
-          <button className="btn btn-primary" onClick={run} disabled={busy || unreadable}>
-            {busy
-              ? "Analyzing…"
-              : hasJd
-                ? "Score resume + match to job"
-                : score
-                  ? "Score again"
-                  : "Get ATS score"}
-          </button>
-
-          {/* result area (fills the width; info until a score exists) */}
-          {score ? <ScoreCard score={score} file={resume} /> : busy ? <ProgressCard key="score" label="Scoring your resume…" from={48} to={98} seconds={5} /> : <InfoPanel />}
-          {match && <MatchCard match={match} />}
-        </>
-      )}
-    </>
-  );
-}
-
-function InfoPanel() {
-  return (
-    <div className="ws-empty">
-      <div className="ws-grid">
-        <div className="info-card">
-          <h3><IconGauge width={17} height={17} /> How it works</h3>
-          <ol className="steps-list">
-            <li><strong>Upload your resume</strong>PDF, DOCX or TXT. We don’t keep the file.</li>
-            <li><strong>Add a job description (optional)</strong>Leave it blank to score the resume on its own.</li>
-            <li><strong>Get your scores + fixes</strong>Each lost point says why and how to fix it. No score predicts whether you will be hired.</li>
-          </ol>
-        </div>
-        <div className="info-card">
-          <h3><IconCheck width={17} height={17} /> Six separate scores</h3>
-          <ul className="weigh-list">
-            {MEASURES.map((m) => (
-              <li className="weigh-row" key={m.name}>
-                <span><strong>{m.name}</strong> — {m.what}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </div>
-      <div className="callout">
-        <strong>Tip:</strong> Most real ATS tools reward measurable impact — start
-        bullets with an action verb and include a number (%, $, time saved).
-      </div>
-    </div>
-  );
-}
-
-function ScoreCard({ score, file }: { score: ScoreResult; file?: ParseResult | null }) {
-  const scored = score.categories.filter((c) => c.score !== null);
-  return (
-    <section className="card result-card">
-      <h2><IconGauge width={18} height={18} /> Your resume scores</h2>
-      {file?.warnings && file.warnings.length > 0 && (
-        <ul className="read-warnings">
-          {file.warnings.map((w) => (
-            <li key={w.code}>⚠ {w.message}</li>
-          ))}
-        </ul>
-      )}
-      <div className="score-head">
-        {score.ats_score !== null ? (
-          <Ring value={score.ats_score} label="ATS check" />
-        ) : (
-          <p className="meta">{score.categories[0]?.detail}</p>
-        )}
-        <div className="cats">
-          {score.categories.map((c) => (
-            <div className="cat" key={c.name}>
-              <div className="cat-top">
-                <span className="cat-name">{c.name}</span>
-                {c.score !== null ? (
-                  <span className="cat-score" style={{ color: tone(c.score) }}>{c.score}</span>
-                ) : (
-                  <span className="cat-score na">{c.state === "not_applicable" ? "Needs a job" : "Not scored"}</span>
-                )}
-              </div>
-              {c.score !== null && (
-                <div className="bar">
-                  <div className="bar-fill" style={{ width: `${c.score}%`, background: tone(c.score) }} />
+        <div className="az-shell">
+          <div className="az-main">
+            <div className="az-run">
+              <JDField optional />
+              {error && (
+                <div className="banner error az-banner" role="alert">
+                  <IconWarn width={17} height={17} />
+                  <span>
+                    {error} <span className="rp-err-note">Nothing you entered was lost. Try again in a moment.</span>
+                  </span>
                 </div>
               )}
-              <p className="cat-detail">{c.detail}</p>
-              {c.checks && c.checks.some((k) => !k.ok) && (
-                <details className="cat-checks">
-                  <summary>Why points were lost</summary>
-                  <ul>
-                    {c.checks.filter((k) => !k.ok).map((k, i) => (
-                      <li key={i}>
-                        <strong>−{Math.round(k.points - k.earned)}</strong> {k.reason} <em>{k.fix}</em>
-                        {k.evidence.map((e, n) => (
-                          <span className="evidence" key={n}>“{e}”</span>
-                        ))}
-                      </li>
-                    ))}
-                  </ul>
-                </details>
+              {unreadable && (
+                <div className="banner error az-banner" role="alert">
+                  <IconWarn width={17} height={17} /> We couldn’t find text in this file. It may be a scanned picture.
+                  Please upload a PDF or DOCX saved from Word or Google Docs.
+                </div>
               )}
+              <div className="az-run-row">
+                <button className="btn btn-primary az-go" onClick={() => run(true)} disabled={busy || unreadable}>
+                  {label}
+                </button>
+                <p className="az-run-note">
+                  {hasJd ? "Scores your resume, then matches it to this job." : "Without a job description you get the four resume scores."}
+                </p>
+              </div>
             </div>
-          ))}
-        </div>
-      </div>
-      {score.suggestions.length > 0 && (
-        <div className="suggestions">
-          <h3><IconBolt width={16} height={16} /> Wording suggestions (AI)</h3>
-          <ul>
-            {score.suggestions.map((s, i) => (
-              <li key={i}>{s}</li>
-            ))}
-          </ul>
+
+            {score ? (
+              <div ref={resultRef} tabIndex={-1} className="rp-target" aria-label="Your ATS report">
+                <Report score={score} match={match} busyMatch={busy} file={resume} />
+              </div>
+            ) : busy ? (
+              <Working key="score" label="Scoring your resume" note="Running every check. Each lost point will say why." from={48} to={98} seconds={5} />
+            ) : (
+              <EmptyLedger />
+            )}
+          </div>
+
+          <aside className="az-aside" aria-label="Your resume file">
+            <MyResumes />
+          </aside>
         </div>
       )}
-      <p className="meta">
-        {scored.length} of {score.categories.length} scores apply. These are checks on your document, not a
-        prediction of any company's system or of being hired.
-      </p>
-      <NextSteps />
-    </section>
-  );
-}
-
-function NextSteps() {
-  return (
-    <div className="next-steps">
-      <span>Next:</span>
-      <a href="/keywords"><IconCheck width={14} height={14} /> Close keyword gaps</a>
-      <a href="/builder"><IconUpload width={14} height={14} /> Rebuild in a clean template</a>
     </div>
   );
 }
 
-function MatchCard({ match }: { match: MatchResult }) {
-  const { fit_percent, counts, requirements } = match;
+function Report({
+  score,
+  match,
+  busyMatch,
+  file,
+}: {
+  score: ScoreResult;
+  match: MatchResult | null;
+  busyMatch: boolean;
+  file: ParseResult | null;
+}) {
+  const dims = dimensions(score, match);
   return (
-    <section className="card result-card">
-      <h2>Job match</h2>
-      {fit_percent === null ? (
-        <p className="meta">{match.note}</p>
+    <div className="az-report">
+      <ScoreHero score={score} dims={dims} file={file} />
+      <Dimensions dims={dims} />
+      <Losses dims={dims} />
+      {match ? (
+        <MatchReport match={match} />
       ) : (
-        <div className="summary">
-          <Ring value={fit_percent} label="job match" />
-          <div className="chips">
-            {match.must && match.must.total > 0 && (
-              <span className={"chip " + (match.must.met === match.must.total ? "status-matched" : "status-missing")}>
-                {match.must.met} of {match.must.total} must-haves met
-              </span>
-            )}
-            {match.nice && match.nice.total > 0 && (
-              <span className="chip status-partial">{match.nice.met} of {match.nice.total} nice-to-haves</span>
-            )}
-            {counts.UNVERIFIED > 0 && <span className="chip status-unverified">{counts.UNVERIFIED} not shown</span>}
-          </div>
-        </div>
+        busyMatch && <Working key="match" label="Matching to the job" note="Checking each must-have against your resume." from={10} to={96} seconds={6} />
       )}
-      <ul className="rows">
-        {requirements.map((r, i) => (
-          <li key={i} className={`row status-${r.status.toLowerCase()}`}>
-            <div className="row-head">
-              <span className="dot" />
-              <span className="req">
-                {r.requirement}
-                {r.priority && <span className="prio">{r.priority === "must" ? "Must have" : "Nice to have"}</span>}
-              </span>
-              <span className="tag">{STATUS_LABEL[r.status]}</span>
-            </div>
-            {r.reason && <p className="reason">{r.reason}</p>}
-            {r.evidence[0] && <p className="evidence">“{r.evidence[0].text}”</p>}
-            {r.fix && <p className="reason">{r.fix}</p>}
+      <Suggestions items={score.suggestions} />
+      <ScoreMethod />
+      <nav className="az-next" aria-label="Next steps">
+        <Link to="/keywords">
+          <IconKeywords width={20} height={20} />
+          <span>
+            <strong>Close the keyword gaps</strong>
+            <small>See which job keywords your resume is missing.</small>
+          </span>
+          <IconArrow className="az-next-arrow" width={20} height={20} />
+        </Link>
+        <Link to="/builder">
+          <IconSparkle width={20} height={20} />
+          <span>
+            <strong>Rebuild in a clean template</strong>
+            <small>One column, real headings, nothing an ATS can trip on.</small>
+          </span>
+          <IconArrow className="az-next-arrow" width={20} height={20} />
+        </Link>
+      </nav>
+    </div>
+  );
+}
+
+/** Before a score exists: the report's shape, empty. Each row says what it will check. */
+function EmptyLedger() {
+  return (
+    <section className="az-block az-ghost" aria-labelledby="az-ghost-title">
+      <header className="az-block-head">
+        <h2 id="az-ghost-title">What gets checked</h2>
+        <p>
+          Six separate scores. The first four need only your resume; the last two need a job description. Every lost
+          point says why and how to fix it.
+        </p>
+      </header>
+      <ol className="az-dims">
+        {MEASURES.map((m, i) => (
+          <li key={m.name} className="az-dim" data-band="none" style={{ "--i": i } as CSSProperties}>
+            <span className="az-dim-name">{m.name}</span>
+            <span className="az-dim-na" aria-hidden="true">–</span>
+            <span className="az-dim-bar" aria-hidden="true">
+              <i />
+            </span>
+            <span className="az-dim-detail">{m.what}</span>
           </li>
         ))}
-      </ul>
-      {match.note && fit_percent !== null && <p className="meta">{match.note}</p>}
-      <p className="meta">Must-haves decide most of the match, and missing ones keep it low.</p>
+      </ol>
+      <p className="az-ghost-foot">
+        No score predicts whether you will be hired. These are checks on your document, not on any company’s system.
+      </p>
     </section>
   );
 }

@@ -53,7 +53,7 @@ export interface TemplateSpec {
 type ColorKey = keyof typeof PALETTE;
 // Deep, muted, print-safe tones only — the kind recruiters see on real
 // professional resumes. (Keys kept stable so every spec still resolves.)
-const PALETTE = {
+export const PALETTE = {
   indigo: ["#33306f", "#eceaf5"],
   blue: ["#1f3f8f", "#e6eaf4"],
   royal: ["#1c3474", "#e5e8f1"],

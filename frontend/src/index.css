@@ -1,8 +1,9 @@
 :root {
+  --nav-h: 67px; /* the sticky top bar's height; Layout keeps it exact at runtime */
   --bg: #f2f0e8;
   --card: #ffffff;
   --text: #16150f;
-  --muted: #706e62;
+  --muted: #5f5d52; /* 5.8:1 on paper (#706e62 was 4.49:1, just under AA) */
   --faint: #a6a497;
   --border: #e7e3d6;
   --accent: #16150f;
@@ -24,6 +25,13 @@
   --track: #eceade;
 
   --radius: 14px;
+
+  /* Motion: one physical curve, a long tail, no overshoot. */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-1: 160ms;
+  --dur-2: 280ms;
+  --dur-3: 900ms;
   --shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 8px 24px -16px rgba(16, 24, 40, 0.18);
 
   /* Typography */

@@ -1,0 +1,2 @@
+Inter, Space Grotesk and Fraunces: SIL Open Font License 1.1 (https://openfontlicense.org).
+Downloaded from Google Fonts on 5 Dec 2026 (latin and latin-ext subsets, variable weights).

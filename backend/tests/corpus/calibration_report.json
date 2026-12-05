@@ -1,0 +1,30 @@
+{
+ "ats_compatibility": {
+  "parts": [
+   "ATS compatibility",
+   "Resume structure"
+  ],
+  "current": 0.6,
+  "chosen": 0.6,
+  "pairs_tune": 80,
+  "pairs_test": 80,
+  "tune_accuracy_current": 1.0,
+  "tune_accuracy_chosen": 1.0,
+  "test_accuracy_current": 0.953125,
+  "test_accuracy_chosen": 0.953125
+ },
+ "resume_quality": {
+  "parts": [
+   "Content quality",
+   "Readability"
+  ],
+  "current": 0.65,
+  "chosen": 0.65,
+  "pairs_tune": 21,
+  "pairs_test": 39,
+  "tune_accuracy_current": 0.95,
+  "tune_accuracy_chosen": 0.95,
+  "test_accuracy_current": 0.9655172413793104,
+  "test_accuracy_chosen": 0.9655172413793104
+ }
+}

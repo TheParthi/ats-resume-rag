@@ -105,9 +105,10 @@ def test_damaged_pdf_is_reported():
     assert "damaged" in CODES(r)
 
 
-def test_scan_is_detected():
+def test_scan_is_read_with_text_recognition():          # Phase 2: scans are read, not refused
     r = extract_text("a.pdf", f.pdf_scanned())
-    assert r["needs_ocr"] and "scanned" in CODES(r)
+    assert r["method"] == "ocr" and not r["needs_ocr"]
+    assert "read_from_picture" in CODES(r) and "Acme Retail" in r["text"]
 
 
 def test_isolated_reading_gives_the_same_result_and_messages():

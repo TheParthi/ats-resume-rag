@@ -1,71 +1,6 @@
 /* Job Search page. Every selector is prefixed .jb- so nothing leaks into
    other pages; shared tokens come from index.css. */
 
-/* ---- Prompt box (ChatGPT-style) ----------------------------------------- */
-.jb-search {
-  display: flex;
-  align-items: flex-end;
-  gap: 12px;
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: 22px;
-  padding: 14px 14px 14px 18px;
-  box-shadow: var(--shadow);
-  transition: border-color 0.15s, box-shadow 0.15s;
-}
-.jb-search:focus-within {
-  border-color: var(--text);
-  box-shadow: 0 0 0 3px rgba(198, 239, 60, 0.45), var(--shadow);
-}
-.jb-search-icon {
-  flex: none;
-  color: var(--faint);
-  align-self: flex-start;
-  margin-top: 4px;
-}
-.jb-input {
-  flex: 1;
-  min-width: 0;
-  border: none;
-  outline: none;
-  resize: none;
-  background: transparent;
-  font: inherit;
-  font-size: 16px;
-  line-height: 1.5;
-  color: var(--text);
-  padding: 2px 0;
-  max-height: 180px;
-  overflow-y: auto;
-}
-.jb-input::placeholder {
-  color: var(--faint);
-}
-.jb-go {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  border: none;
-  border-radius: 999px;
-  padding: 11px 20px;
-  background: var(--volt);
-  color: var(--volt-ink);
-  font: inherit;
-  font-size: 14.5px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: transform 0.15s, filter 0.15s;
-}
-.jb-go:hover:not(:disabled) {
-  filter: brightness(0.96);
-  transform: translateY(-1px);
-}
-.jb-go:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-
 /* ---- Search suggestions (combobox dropdown) ----------------------------- */
 .jb-searchwrap {
   position: relative;
@@ -612,7 +547,6 @@
 }
 
 /* Visible keyboard focus on every control */
-.jb-go:focus-visible,
 .jb-example:focus-visible,
 .jb-elsewhere-link:focus-visible,
 .jb-elsewhere-more:focus-visible,
@@ -699,8 +633,6 @@
   .jb-spinner {
     animation: none;
   }
-  .jb-search,
-  .jb-go,
   .jb-card,
   .jb-switch,
   .jb-switch::after {
@@ -710,17 +642,6 @@
 
 /* ---- Small screens ------------------------------------------------------- */
 @media (max-width: 560px) {
-  .jb-search {
-    flex-wrap: wrap;
-    padding: 12px 12px 12px 14px;
-  }
-  .jb-search-icon {
-    display: none;
-  }
-  .jb-go {
-    width: 100%;
-    justify-content: center;
-  }
   .jb-via {
     margin-left: 0;
     width: 100%;
@@ -867,5 +788,1067 @@
   }
   .jb-hint {
     display: none;
+  }
+}
+
+/* =========================================================================
+   Job Search page — "the search reads like a sentence" (refinement of the
+   Dashboard's "Get read." language). Scoped to .jb-page so the Dashboard
+   teaser, which also loads this file, keeps its cards.
+   ========================================================================= */
+.jb-page {
+  --jb-line: #d9d5c6;
+  --jb-green-ink: #17784a;
+  --jb-red-ink: #8f3a32;
+  --jb-amber-ink: #8a5a00;
+}
+
+/* ---- Head + view tabs (sit on the head's ink rule) ----------------------- */
+.jb-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px 32px;
+  padding-bottom: 0;
+}
+.jb-head-text {
+  padding-bottom: 20px;
+}
+/* The page name steps back so the query is the largest type on the page. */
+.jb-head h1 {
+  font-size: clamp(34px, 3.4vw, 48px);
+  margin-bottom: 8px;
+}
+.jb-tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: -1px;
+}
+.jb-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color var(--dur-1), border-color var(--dur-2) var(--ease-out);
+}
+.jb-tabs button:hover {
+  color: var(--text);
+}
+.jb-tabs button.on {
+  color: var(--text);
+  border-bottom-color: var(--text);
+}
+
+.jb-alert {
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  border-left: 3px solid #b23a3a;
+  border-radius: 0 10px 10px 0;
+  background: var(--red-bg);
+  font-size: 14.5px;
+  color: var(--text);
+}
+
+/* ---- The query line: the one bold thing on this page --------------------- */
+.jb-q {
+  position: relative;
+  padding-top: 6px;
+}
+.jb-q-label {
+  margin: 0 0 4px;
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.jb-q-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 20px;
+  padding-bottom: 16px;
+}
+.jb-page .jb-input {
+  flex: 1;
+  min-width: 0;
+  max-height: 220px;
+  padding: 4px 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  font-family: var(--font-display);
+  font-size: clamp(32px, 4.4vw, 64px);
+  font-weight: 500;
+  line-height: 1.08;
+  letter-spacing: -0.035em;
+  color: var(--text);
+  resize: none;
+  overflow-y: auto;
+}
+.jb-page .jb-input:focus,
+.jb-page .jb-input:focus-visible {
+  outline: none;
+}
+.jb-page .jb-input::placeholder {
+  color: #8f8d80;
+}
+.jb-q-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 8px;
+  overflow: hidden;
+  pointer-events: none;
+}
+.jb-q-line::before,
+.jb-q-line::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+}
+/* ink rule: 1px at rest, 3px while you type (the focus indicator) */
+.jb-q-line::before {
+  height: 1px;
+  background: var(--text);
+  transform-origin: bottom;
+  transition: transform var(--dur-2) var(--ease-out);
+}
+/* volt band: draws across when the line is being "read" */
+.jb-q-line::after {
+  bottom: 3px;
+  height: 5px;
+  background: var(--volt);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform var(--dur-3) var(--ease-out);
+}
+.jb-q:focus-within .jb-q-line::before {
+  transform: scaleY(3);
+}
+.jb-q:focus-within .jb-q-line::after {
+  transform: scaleX(1);
+}
+.jb-q.busy .jb-q-line::after {
+  right: auto;
+  width: 34%;
+  transform: none;
+  animation: jb-read 1.4s var(--ease-in-out) infinite;
+}
+@keyframes jb-read {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(300%); }
+}
+.jb-go {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 54px;
+  padding: 0 26px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--volt);
+  color: var(--volt-ink);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background var(--dur-2) var(--ease-out), color var(--dur-1), transform var(--dur-1) var(--ease-out);
+}
+.jb-go svg {
+  transition: transform var(--dur-2) var(--ease-out);
+}
+.jb-go:hover:not(:disabled) {
+  background: var(--text);
+  color: #fff;
+}
+.jb-go:hover:not(:disabled) svg {
+  transform: translateX(3px);
+}
+.jb-go:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.jb-go:disabled {
+  background: var(--track);
+  color: var(--muted);
+  cursor: not-allowed;
+}
+.jb-go:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 3px;
+}
+.jb-page .jb-sugg {
+  top: calc(100% + 8px);
+}
+
+/* Examples + options */
+.jb-page .jb-under {
+  margin: 16px 0 24px;
+}
+.jb-page .jb-try {
+  font-size: 14px;
+  font-weight: 600;
+}
+.jb-page .jb-example {
+  min-height: 36px;
+  padding: 0 14px;
+  border-color: var(--jb-line);
+  background: transparent;
+  font-size: 13.5px;
+}
+.jb-page .jb-example:hover:not(:disabled) {
+  border-color: var(--text);
+  background: #fff;
+}
+
+/* Saved searches */
+.jb-page .jf-saved {
+  padding: 12px 0;
+  border-top: 1px solid var(--jb-line);
+}
+.jb-page .jf-saved-label {
+  font-size: 14px;
+  font-weight: 600;
+}
+.jb-page .jf-saved-del {
+  display: inline-grid;
+  place-items: center;
+}
+
+/* ---- Results header ------------------------------------------------------ */
+.jb-page .jb-results {
+  gap: 18px;
+}
+.jb-page .jb-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: #fff;
+  border: 1px solid var(--jb-line);
+}
+.jb-page .jb-understood-label,
+.jb-page .jb-srcbox summary {
+  font-size: 13.5px;
+}
+.jb-page .jb-srcbox summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+}
+
+/* "Open this search on": a hairline strip, not a card */
+.jb-page .jb-elsewhere {
+  margin: 0;
+  padding: 14px 0;
+  background: none;
+  border: 0;
+  border-top: 1px solid var(--jb-line);
+  border-bottom: 1px solid var(--jb-line);
+  border-radius: 0;
+  box-shadow: none;
+}
+.jb-page .jb-elsewhere-link {
+  min-height: 38px;
+}
+.jb-page .jb-elsewhere-link:not(.featured) {
+  background: #fff;
+  border-color: var(--jb-line);
+}
+.jb-page .jb-elsewhere-link:not(.featured):hover {
+  border-color: var(--text);
+  background: var(--volt);
+}
+
+/* Filter rail: flat on the paper, ruled in ink like the page head */
+.jb-page .jf-layout {
+  gap: 20px clamp(24px, 3vw, 44px);
+}
+@media (min-width: 1100px) {
+  .jb-page .jf-layout {
+    grid-template-columns: 264px minmax(0, 1fr);
+  }
+  .jb-page .jf-side {
+    padding: 0 6px 12px 0;
+    background: none;
+    border: 0;
+    border-top: 1px solid var(--text);
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .jb-page .jf-side-head {
+    background: var(--bg);
+    border-bottom-color: var(--jb-line);
+  }
+}
+.jb-page .jf-side-title {
+  font-size: 18px;
+  letter-spacing: -0.02em;
+}
+.jb-page .jf-section {
+  border-bottom-color: var(--jb-line);
+}
+.jb-page .jf-section-btn {
+  font-size: 14.5px;
+}
+.jb-page .jf-main {
+  gap: 16px;
+}
+
+/* Count + sort */
+.jb-page .jb-controls {
+  align-items: flex-end;
+  padding-bottom: 4px;
+}
+.jb-page .jf-count-row {
+  flex: 1 1 340px;
+  min-width: 0;
+}
+.jb-page .jb-total {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  font-family: Inter, system-ui, sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+}
+.jb-total-n {
+  font-family: var(--font-display);
+  font-size: clamp(44px, 4.8vw, 68px);
+  font-weight: 700;
+  line-height: 0.9;
+  letter-spacing: -0.055em;
+  font-variant-numeric: tabular-nums;
+}
+.jb-total-w {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.jb-page .jb-showing {
+  font-size: 14px;
+}
+.jb-page .jf-newline {
+  flex-basis: 100%;
+  font-size: 13.5px;
+  color: var(--jb-green-ink);
+}
+.jb-page .jf-region {
+  color: var(--muted);
+}
+.jb-page .jf-open {
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  font-size: 14px;
+}
+.jb-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--text);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+}
+.jb-page .jf-savesearch {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--jb-line);
+  border-radius: 999px;
+  background: transparent;
+  font-size: 14px;
+}
+.jb-page .jf-savesearch:hover:not(:disabled) {
+  border-color: var(--text);
+  background: #fff;
+}
+.jb-page .jf-savesearch:disabled {
+  color: var(--jb-green-ink);
+  opacity: 1;
+}
+.jb-page .jb-sort {
+  padding: 3px;
+  border: 1px solid var(--text);
+  border-radius: 999px;
+  background: transparent;
+}
+.jb-page .jb-sort button {
+  min-height: 34px;
+  padding: 0 14px;
+  border-radius: 999px;
+  font-size: 13.5px;
+  color: var(--text);
+}
+.jb-page .jb-sort button.on {
+  background: var(--text);
+  color: #fff;
+  box-shadow: none;
+}
+.jb-page .jf-chip {
+  min-height: 34px;
+  background: #fff;
+}
+.jb-page .jf-chip-x {
+  background: none;
+}
+
+/* Market insights: a ruled section, not a floating card */
+.jb-page .jf-insights {
+  background: none;
+  border: 0;
+  border-top: 1px solid var(--jb-line);
+  border-bottom: 1px solid var(--jb-line);
+  border-radius: 0;
+  box-shadow: none;
+}
+.jb-page .jf-ins-toggle {
+  padding: 14px 0;
+  min-height: 44px;
+}
+.jb-page .jf-ins-body {
+  padding: 2px 0 18px;
+}
+
+/* ---- The ledger of listings ---------------------------------------------- */
+.jb-list {
+  position: relative;
+  display: grid;
+  border-top: 1px solid var(--text);
+}
+.jl {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: 156px minmax(0, 1fr);
+  gap: 0 28px;
+  padding: 22px 0 22px;
+  border-bottom: 1px solid var(--jb-line);
+  cursor: pointer;
+}
+.jl::before {
+  content: "";
+  position: absolute;
+  inset: 0 -14px;
+  z-index: -1;
+  background: #fff;
+  border-radius: 12px;
+  opacity: 0;
+  transition: opacity var(--dur-2) var(--ease-out);
+}
+.jl:hover::before,
+.jl:focus-within::before {
+  opacity: 1;
+}
+
+.jl-signals {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding-top: 3px;
+  min-width: 0;
+}
+.jl-elig {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.jl-elig svg {
+  flex: none;
+}
+.jl-elig.open {
+  color: var(--jb-green-ink);
+}
+.jl-elig.restricted {
+  color: var(--jb-red-ink);
+}
+.jl-elig-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.jl-elig.unclear {
+  color: var(--muted);
+  font-weight: 600;
+}
+.jl-level {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+.jl-level.none {
+  color: var(--muted);
+  font-weight: 500;
+}
+.jl-ladder {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 18px;
+}
+.jl-ladder i {
+  width: 3px;
+  height: 9px;
+  border-radius: 1px;
+  background: #b9b6a8;
+}
+.jl-ladder i.on {
+  width: 5px;
+  height: 18px;
+  background: var(--text);
+}
+/* base rule under the fresher range (Internship → Junior) */
+.jl-ladder::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -3px;
+  width: calc(4 * 3px + 3 * 3px + 2px);
+  height: 1.5px;
+  background: var(--text);
+}
+.jb-page .jl-posted {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.jb-page .jl-posted.recent {
+  color: var(--text);
+  font-weight: 600;
+}
+.jb-page .jl-posted.none {
+  color: var(--muted);
+}
+
+.jl-body {
+  min-width: 0;
+}
+.jl-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 20px;
+}
+.jl-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(18px, 1.55vw, 21px);
+  font-weight: 700;
+  line-height: 1.22;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+.jl-title-btn {
+  all: unset;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+  transition: text-decoration-color var(--dur-2) var(--ease-out);
+}
+.jl:hover .jl-title-btn {
+  text-decoration-color: currentColor;
+}
+.jl-title-btn:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+.jl-marks {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.jl-new {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--text);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+}
+.jl-match {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.jl-match strong {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+.jl-match.good { color: var(--jb-green-ink); }
+.jl-match.mid { color: var(--jb-amber-ink); }
+.jl-match.low { color: var(--muted); }
+.jl-where {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  margin: 6px 0 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+.jl-company {
+  font-weight: 700;
+  color: var(--text);
+}
+.jl-place {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.jl-remote,
+.jl-direct {
+  font-weight: 600;
+  color: var(--text);
+}
+.jl-salary {
+  margin: 8px 0 0;
+  font-size: 14px;
+  font-weight: 700;
+}
+.jl-snippet {
+  max-width: 78ch;
+  margin: 8px 0 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.jl-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.jl-tags li {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #4a4940;
+}
+.jl-tags li + li::before {
+  content: "";
+  width: 3px;
+  height: 3px;
+  margin-right: 10px;
+  border-radius: 50%;
+  background: #b9b6a8;
+}
+.jl-tags li.hit {
+  color: var(--text);
+  font-weight: 700;
+}
+.jl-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+}
+.jl-apply,
+.jl-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 15px;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background var(--dur-2) var(--ease-out), border-color var(--dur-1), color var(--dur-1), transform var(--dur-1) var(--ease-out);
+}
+.jl-apply {
+  border: 1px solid var(--text);
+  background: var(--text);
+  color: #fff;
+  font-weight: 700;
+}
+.jl-apply:hover {
+  background: var(--volt);
+  border-color: var(--volt);
+  color: var(--volt-ink);
+}
+.jl-btn {
+  border: 1px solid var(--jb-line);
+  background: transparent;
+  color: var(--text);
+}
+.jl-btn:hover:not(:disabled) {
+  border-color: var(--text);
+  background: #fff;
+}
+.jl-btn.is-saved {
+  border-color: transparent;
+  background: var(--green-bg);
+  color: var(--jb-green-ink);
+  cursor: default;
+}
+.jl-apply:active,
+.jl-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.jl-via {
+  margin-left: auto;
+  font-size: 13px;
+  color: var(--muted);
+}
+.jl-via:hover {
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.jl :is(a, button):focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+/* Loading: the list is being read — a volt scan line passes down it */
+.jb-skel-list {
+  overflow: hidden;
+}
+.jl-skel {
+  cursor: default;
+}
+.jl-skel .jl-signals .jb-bone,
+.jl-skel .jl-body .jb-bone {
+  margin-bottom: 4px;
+}
+.jl-skel .jl-body {
+  display: grid;
+  gap: 10px;
+}
+.jb-scan {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  border-bottom: 2px solid var(--volt);
+  background: linear-gradient(to bottom, transparent 70%, rgba(198, 239, 60, 0.16));
+  transform: translateY(-100%);
+  animation: jb-scan 2.4s var(--ease-in-out) infinite;
+}
+@keyframes jb-scan {
+  to { transform: translateY(0); }
+}
+
+/* Start state: how it works + sources, ruled, no cards */
+.jb-start {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 32px clamp(32px, 4vw, 64px);
+  margin-top: 16px;
+}
+.jb-start-title {
+  margin: 0 0 4px;
+  padding-top: 18px;
+  border-top: 1px solid var(--text);
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.jb-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: jbstep;
+}
+.jb-steps li {
+  counter-increment: jbstep;
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  padding: 16px 0;
+  border-bottom: 1px solid var(--jb-line);
+  font-size: 14.5px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+.jb-steps li::before {
+  content: counter(jbstep);
+  grid-row: 1 / span 2;
+  font-family: var(--font-display);
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  color: var(--text);
+}
+.jb-steps strong {
+  display: block;
+  margin-bottom: 2px;
+  font-family: var(--font-display);
+  font-size: 17px;
+  color: var(--text);
+}
+.jb-sources-list {
+  margin: 0;
+}
+.jb-sources-list > div {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--jb-line);
+}
+.jb-sources-list dt {
+  font-size: 14.5px;
+  font-weight: 700;
+}
+.jb-sources-list dd {
+  margin: 2px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.jb-where-note {
+  margin: 14px 0 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+/* Empty results */
+.jb-page .jb-none {
+  padding: 28px 0;
+  background: none;
+  border: 0;
+  border-top: 1px solid var(--text);
+  border-radius: 0;
+}
+.jb-page .jb-none strong {
+  font-family: var(--font-display);
+  font-size: 20px;
+  letter-spacing: -0.02em;
+}
+
+/* Recommended tab: the shared cards, flattened to match the ledger */
+.jb-page .jb-card {
+  box-shadow: none;
+  border-color: var(--jb-line);
+}
+.jb-page .jb-card:not(.jb-skel):hover {
+  border-color: var(--text);
+}
+
+/* ---- Responsive ---------------------------------------------------------- */
+@media (max-width: 1000px) {
+  .jb-start {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 760px) {
+  .jb-head {
+    gap: 0;
+  }
+  .jb-head-text {
+    padding-bottom: 14px;
+  }
+  .jb-tabs {
+    width: 100%;
+  }
+  .jb-tabs button {
+    flex: 1;
+    justify-content: center;
+    padding: 0 8px;
+    font-size: 14px;
+  }
+  .jb-q-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+  }
+  .jb-page .jb-input {
+    font-size: 32px;
+  }
+  .jb-page .jb-input:placeholder-shown {
+    min-height: calc(2 * 1.15em + 8px);
+  }
+  .jb-tabs button svg {
+    display: none;
+  }
+  .jb-q-line {
+    bottom: 70px;
+  }
+  .jb-go {
+    width: 100%;
+  }
+  .jl {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    padding: 18px 0 20px;
+  }
+  .jl::before {
+    inset: 0 -10px;
+  }
+  /* phones: title first, then one line of signals, then the rest */
+  .jl {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+  .jl-body {
+    display: contents;
+  }
+  .jl-head { order: 0; }
+  .jl-signals {
+    order: 1;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 14px;
+    margin-top: 8px;
+    padding: 0;
+  }
+  .jl-body > :not(.jl-head) { order: 2; }
+  .jl-head {
+    flex-wrap: wrap;
+    gap: 6px 10px;
+  }
+  .jl-title {
+    flex: 1 1 70%;
+  }
+  .jl-apply,
+  .jl-btn,
+  .jb-page .jf-savesearch,
+  .jb-page .jb-sort button,
+  .jb-page .jf-chip {
+    min-height: 44px;
+  }
+  .jl-foot {
+    gap: 6px;
+  }
+  .jl-apply,
+  .jl-btn {
+    flex: 1 1 auto;
+    justify-content: center;
+    padding: 0 12px;
+  }
+  .jl-via {
+    margin-left: 0;
+    width: 100%;
+    min-height: 32px;
+    display: inline-flex;
+    align-items: center;
+  }
+  .jb-total-n {
+    font-size: 44px;
+  }
+  .jb-page .jb-controls {
+    gap: 12px;
+  }
+  .jb-page .jf-actions {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jb-q-line::before,
+  .jb-q-line::after,
+  .jb-go,
+  .jb-go svg,
+  .jl::before,
+  .jl-title-btn,
+  .jl-apply,
+  .jl-btn,
+  .jb-tabs button {
+    transition: none;
+  }
+  .jb-q.busy .jb-q-line::after {
+    animation: none;
+    width: 100%;
+  }
+  .jb-scan {
+    display: none;
+  }
+  .jb-go:hover:not(:disabled) svg,
+  .jl-apply:active,
+  .jl-btn:active:not(:disabled),
+  .jb-go:active:not(:disabled) {
+    transform: none;
+  }
+}
+
+/* ---- Detail drawer (portalled, so not under .jb-page): the head reads as the
+   job's headline, ruled in ink, with pill actions matching the ledger. ------- */
+.jdp-panel .jdp-head {
+  border-bottom: 1px solid var(--text);
+}
+.jdp-panel .jdp-title {
+  font-size: clamp(22px, 2.2vw, 28px);
+  line-height: 1.12;
+  letter-spacing: -0.03em;
+}
+.jdp-panel .jdp-company {
+  margin-top: 4px;
+  font-size: 15px;
+  color: var(--text);
+}
+.jdp-panel .jdp-apply,
+.jdp-panel .jdp-save {
+  min-height: 44px;
+  border-radius: 999px;
+}
+.jdp-panel .jdp-apply {
+  padding: 0 22px;
+}
+.jdp-panel .jdp-save {
+  padding: 0 18px;
+}
+
+/* Narrow phones: the example query must fit the two visible lines, not be cut mid-word. */
+@media (max-width: 480px) {
+  .jb-page .jb-input {
+    font-size: clamp(22px, 7.2vw, 32px);
+    line-height: 1.15;
+  }
+}
+
+/* Touch layouts (tablet and phone): example chips are full-size tap targets. */
+@media (max-width: 1000px) {
+  .jb-page .jb-example {
+    min-height: 44px;
   }
 }

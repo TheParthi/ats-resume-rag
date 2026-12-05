@@ -16,3 +16,18 @@ def report():
 @pytest.mark.parametrize("field", BASELINE)
 def test_no_drop_in_extraction(report, field):
     assert report[field]["f1"] >= BASELINE[field] - 1e-9, report[field]
+
+
+# Phase 2: scans (text recognition) and real two-column layouts. Measured 4 Dec 2026: every field 1.0
+# on this set, and 99.4-100% of facts on an unseen set generated with another seed.
+HARD_BASELINE = {f: 1.0 for f in BASELINE}
+
+
+@pytest.fixture(scope="module")
+def hard_report():
+    return evaluate("hard")[0]
+
+
+@pytest.mark.parametrize("field", HARD_BASELINE)
+def test_no_drop_on_scans_and_columns(hard_report, field):
+    assert hard_report[field]["f1"] >= HARD_BASELINE[field] - 1e-9, hard_report[field]

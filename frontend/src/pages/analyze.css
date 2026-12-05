@@ -1,0 +1,1076 @@
+/* =========================================================================
+   ATS Score — "the reading". The result is a diagnostic set on the paper,
+   not a stack of cards: one oversized score with its ruler, six scores on a
+   shared scale, then every lost point with the line it came from.
+   Prefix: az-. Shared tokens and atoms: components/report/report.css.
+   ========================================================================= */
+
+/* ---- Shell: report beside the file it read ------------------------------- */
+.az-shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 340px);
+  gap: clamp(32px, 4.5vw, 72px);
+  align-items: start;
+}
+.az-main {
+  min-width: 0;
+  container-type: inline-size;
+  container-name: az;
+}
+.az-aside {
+  position: sticky;
+  top: calc(var(--nav-h) + 20px);
+  max-height: calc(100vh - 104px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: 3px; /* room for focus rings inside the scroll box */
+  margin: -3px;
+}
+
+/* ---- Run: job description + the one action ------------------------------- */
+.az-run {
+  display: grid;
+  gap: 14px;
+  margin-bottom: clamp(36px, 5vw, 56px);
+}
+.az-run > .jd-add {
+  justify-self: start;
+}
+.az-run-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+}
+.az .az-go {
+  width: auto;
+  min-width: 240px;
+  padding: 14px 26px;
+}
+.az-run-note {
+  margin: 0;
+  font-size: 14px;
+  color: var(--rp-quiet);
+}
+.az-banner {
+  margin: 0;
+}
+
+/* ---- The reading: score numeral, verdict, ruler -------------------------- */
+.az-hero {
+  padding-top: 4px;
+}
+.az-hero-grid {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 20px clamp(28px, 4vw, 56px);
+  align-items: end;
+}
+.az-numeral {
+  display: grid;
+  justify-items: start;
+}
+.az-num {
+  display: block;
+  overflow: hidden;
+  font-family: var(--rp-display);
+  font-size: clamp(120px, 14.5vw, 224px);
+  font-weight: 700;
+  line-height: 0.8;
+  letter-spacing: -0.07em;
+  font-variant-numeric: tabular-nums;
+  /* the mask the numeral rises out of; padding keeps descender room */
+  padding: 0.04em 0.06em 0.03em 0;
+  margin-left: -0.04em;
+}
+.az-num-in {
+  display: inline-grid;
+  justify-items: end; /* the units digit stays put while it counts */
+  animation: line-up 1s var(--ease-out) 80ms both;
+}
+.az-num-in > span {
+  grid-area: 1 / 1;
+}
+.az-num-ghost {
+  visibility: hidden;
+}
+.az-num-label {
+  margin-top: 14px;
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+.az-of {
+  font-weight: 500;
+  color: var(--rp-quiet);
+}
+.az-verdict {
+  padding-bottom: 6px;
+  animation: rise 0.8s var(--ease-out) 260ms both;
+}
+.az-verdict-line {
+  margin: 0 0 12px;
+  font-family: var(--rp-display);
+  font-size: clamp(24px, 2.7vw, 36px);
+  font-weight: 600;
+  line-height: 1.06;
+  letter-spacing: -0.035em;
+  max-width: 17ch;
+  text-wrap: balance;
+}
+.az-verdict-sub {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.55;
+  color: var(--rp-quiet);
+  max-width: 48ch;
+}
+.az-warnings {
+  list-style: none;
+  margin: 16px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.az-warnings li {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 10px 14px;
+  background: #fbf2df;
+  border-left: 3px solid var(--amber);
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: #4a3a12;
+}
+.az-warnings svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--rp-warn);
+}
+
+/* The ruler: the score placed on the same 0–100 scale the bands are drawn on. */
+.az-ruler {
+  --v: 0;
+  position: relative;
+  /* the sliding marker's box is as wide as the ruler; clip it, keep the marker's edge */
+  overflow: clip;
+  overflow-clip-margin: 12px;
+  margin-top: clamp(28px, 3.5vw, 40px);
+  padding-top: 14px;
+}
+.az-ruler-track {
+  position: relative;
+  display: block;
+  height: 10px;
+  background: var(--rp-track);
+  overflow: hidden;
+}
+/* band boundaries at 50 and 75, as notches in the track */
+.az-ruler-track::before,
+.az-ruler-track::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--bg);
+  z-index: 1;
+}
+.az-ruler-track::before { left: 50%; }
+.az-ruler-track::after { left: 75%; }
+.az-ruler-fill {
+  position: absolute;
+  inset: 0;
+  background: var(--text);
+  transform-origin: left center;
+  transform: scaleX(calc(var(--v) / 100));
+  animation: az-grow 1.1s var(--ease-out) 120ms both;
+}
+.az-ruler-mark {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 30px;
+  pointer-events: none;
+  transform: translateX(calc(var(--v) * 1%));
+  animation: az-slide 1.1s var(--ease-out) 120ms both;
+}
+.az-ruler-mark i {
+  position: absolute;
+  left: -7px;
+  top: 0;
+  width: 14px;
+  height: 30px;
+  background: var(--volt);
+  border: 1.5px solid var(--text);
+}
+.az-ruler-ticks {
+  position: relative;
+  display: block;
+  height: 22px;
+  margin-top: 10px;
+  font-size: 13px;
+  color: var(--rp-quiet);
+}
+.az-ruler-ticks b {
+  position: absolute;
+  left: calc(var(--t) * 1%);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.az-ruler-ticks .az-ruler-end {
+  left: auto;
+  right: 0;
+}
+.az-ruler-ticks b:not(:first-child):not(:last-child) {
+  padding-left: 6px;
+}
+@keyframes az-grow {
+  from { transform: scaleX(0); }
+}
+@keyframes az-slide {
+  from { transform: translateX(0); }
+}
+
+/* ---- Blocks below the reading -------------------------------------------- */
+.az-block {
+  margin-top: clamp(64px, 8vw, 104px);
+}
+.az-block-head {
+  margin-bottom: 22px;
+}
+.az-block-head h2 {
+  margin: 0 0 10px;
+  font-family: var(--rp-display);
+  font-size: clamp(28px, 3.1vw, 40px);
+  font-weight: 700;
+  line-height: 1.02;
+  letter-spacing: -0.04em;
+}
+.az-block-head p {
+  margin: 0;
+  font-size: 15.5px;
+  line-height: 1.55;
+  color: var(--rp-quiet);
+  max-width: 62ch;
+}
+.az-note {
+  font-size: 14.5px;
+  color: var(--rp-quiet);
+  margin: 18px 0 0;
+  max-width: 62ch;
+}
+
+/* ---- Six scores on one scale --------------------------------------------- */
+.az-dims {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--text);
+}
+.az-dim {
+  --v: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "name score"
+    "bar bar"
+    "detail detail"
+    "jump jump";
+  gap: 8px 16px;
+  align-items: baseline;
+  padding: 18px 0 16px;
+  border-bottom: 1px solid var(--rp-rule);
+}
+.az-dim-name {
+  grid-area: name;
+  font-size: 16.5px;
+  font-weight: 600;
+}
+.az-dim-score,
+.az-dim-na {
+  grid-area: score;
+  justify-self: end;
+}
+.az-dim-score {
+  font-family: var(--rp-display);
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+.az-dim-na {
+  text-align: right;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--rp-quiet);
+}
+.az-dim-bar {
+  grid-area: bar;
+  position: relative;
+  display: block;
+  height: 6px;
+  background: var(--rp-track);
+  overflow: hidden;
+  align-self: center;
+}
+.az-dim-bar::before,
+.az-dim-bar::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--bg);
+  z-index: 1;
+}
+.az-dim-bar::before { left: 50%; }
+.az-dim-bar::after { left: 75%; }
+.az-dim-bar i {
+  position: absolute;
+  inset: 0;
+  transform-origin: left center;
+  transform: scaleX(calc(var(--v) / 100));
+  animation: az-grow 1s var(--ease-out) both;
+  animation-delay: calc(360ms + var(--i, 0) * 80ms);
+}
+.az-dim[data-band="strong"] .az-dim-bar i { background: var(--text); }
+.az-dim[data-band="fair"] .az-dim-bar i { background: var(--rp-warn-fill); }
+.az-dim[data-band="weak"] .az-dim-bar i { background: var(--rp-lost-fill); }
+.az-dim[data-band="none"] .az-dim-bar {
+  background: repeating-linear-gradient(90deg, var(--rp-rule) 0 6px, transparent 6px 10px);
+}
+.az-dim[data-band="none"] .az-dim-bar::before,
+.az-dim[data-band="none"] .az-dim-bar::after {
+  display: none;
+}
+.az-dim-detail {
+  grid-area: detail;
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: var(--rp-quiet);
+}
+.az-dim-from {
+  color: var(--text);
+}
+.az-dim-jump {
+  grid-area: jump;
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
+  /* Padding widens the tap area; the negative margin keeps the text on its column edge. */
+  padding: 0 8px;
+  margin: 0 -8px -10px;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
+  text-decoration-color: var(--rp-lost-fill);
+}
+.az-dim-jump:hover {
+  text-decoration-color: var(--text);
+}
+/* The row above sits close; keep the ring tight so it never touches the score. */
+.az-dim-jump:focus-visible {
+  outline-offset: 0;
+}
+
+@container az (min-width: 620px) {
+  .az-dim {
+    grid-template-columns: minmax(150px, 0.8fr) minmax(0, 1.6fr) 104px;
+    grid-template-areas:
+      "name bar score"
+      "name detail jump";
+    gap: 6px 24px;
+    align-items: center;
+  }
+  .az-dim-name { align-self: start; }
+  .az-dim-detail { align-self: start; }
+  .az-dim-jump { justify-self: end; align-self: start; margin: -4px -8px -12px 0; white-space: nowrap; }
+}
+
+/* ---- Why points were lost ------------------------------------------------ */
+.az-loss-group {
+  margin-top: 28px;
+  padding-top: 18px;
+  border-top: 1px solid var(--text);
+  scroll-margin-top: calc(var(--nav-h) + 28px);
+}
+.az-loss-group:first-of-type {
+  margin-top: 0;
+}
+.az-loss-group:focus {
+  outline: none;
+}
+.az-loss-dim {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0 0 6px;
+  font-family: var(--rp-display);
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+.az-loss-dim-score {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.az-loss-dim-score[data-band="strong"] { color: var(--text); }
+.az-loss-dim-score[data-band="fair"] { color: var(--rp-warn); }
+.az-loss-dim-score[data-band="weak"] { color: var(--rp-lost); }
+.az-losses {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.az-loss {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 0 20px;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--rp-rule);
+}
+.az-loss:last-child {
+  border-bottom: 0;
+}
+.az-loss-amt {
+  font-family: var(--rp-display);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  white-space: nowrap;
+}
+.az-minus {
+  color: var(--rp-lost);
+}
+.az-loss-body {
+  min-width: 0;
+}
+.az-loss-reason {
+  margin: 2px 0 0;
+  font-size: 16.5px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.is-penalty .az-loss-reason::before {
+  content: "Penalty. ";
+  color: var(--rp-lost);
+}
+.az-quotes {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  border-left: 2px solid var(--text);
+}
+.az-quotes li + li {
+  border-top: 1px solid var(--rp-rule);
+}
+.az-quotes li,
+.az-req-quote {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin: 0;
+  padding: 9px 14px;
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: #34332b;
+}
+.az-quotes li span,
+.az-req-quote span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.az-quotes svg,
+.az-req-quote svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--rp-quiet);
+}
+.az-fix {
+  margin: 12px 0 0;
+  font-size: 15px;
+  line-height: 1.55;
+  color: #34332b;
+  max-width: 64ch;
+}
+.az-fix strong {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 1px 8px;
+  background: var(--volt);
+  color: var(--volt-ink);
+  font-size: 13px;
+  font-weight: 700;
+  border-radius: 3px;
+}
+
+/* Passed checks: available, not in the way. */
+.az-passed {
+  margin-top: 6px;
+}
+.az-passed summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--rp-pass);
+  cursor: pointer;
+  list-style: none;
+}
+.az-passed summary::-webkit-details-marker { display: none; }
+.az-passed summary::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-right: 1.7px solid currentColor;
+  border-bottom: 1.7px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform var(--dur-2) var(--ease-out);
+}
+.az-passed[open] summary::before {
+  transform: rotate(45deg);
+}
+.az-passed ul {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+  font-size: 14.5px;
+}
+.az-passed li {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+.az-passed li svg,
+.az-clean svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--rp-pass);
+}
+.az-clean {
+  list-style: none;
+  margin: 28px 0 0;
+  padding: 16px 0 0;
+  border-top: 1px solid var(--text);
+  display: grid;
+  gap: 10px;
+  font-size: 15px;
+}
+.az-clean li {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+
+/* ---- Job match ------------------------------------------------------------ */
+.az-match-top {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 20px clamp(28px, 4vw, 56px);
+  align-items: end;
+  padding-top: 20px;
+  border-top: 1px solid var(--text);
+}
+.az-match-num {
+  display: grid;
+}
+.az-match-fig {
+  display: block;
+  overflow: hidden;
+  padding: 0.04em 0 0.03em;
+  font-family: var(--rp-display);
+  font-size: clamp(88px, 9.5vw, 144px);
+  font-weight: 700;
+  line-height: 0.82;
+  letter-spacing: -0.065em;
+  font-variant-numeric: tabular-nums;
+}
+.az-match-fig small {
+  font-size: 0.38em;
+  letter-spacing: -0.02em;
+  margin-left: 0.04em;
+}
+.az-match-tally {
+  display: grid;
+  gap: 14px;
+  padding-bottom: 6px;
+}
+.az-pips-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  font-size: 16px;
+}
+.az-pips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.az-pips i {
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid var(--text);
+  background: transparent;
+}
+.az-pips i.on {
+  background: var(--text);
+  animation: rise 0.5s var(--ease-out) both;
+  animation-delay: calc(300ms + var(--i, 0) * 70ms);
+}
+.az-pips-text strong {
+  font-weight: 700;
+}
+.az-tally-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 14.5px;
+  color: var(--rp-quiet);
+}
+.az-req-group {
+  margin-top: 36px;
+}
+.az-req-group h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--text);
+  font-family: var(--rp-display);
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+.az-req-group h3 span {
+  font-family: Inter, system-ui, sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--rp-quiet);
+  letter-spacing: 0;
+}
+.az-reqs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.az-req {
+  display: grid;
+  grid-template-columns: 118px minmax(0, 1fr);
+  gap: 6px 20px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--rp-rule);
+}
+.az-req-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  align-self: start;
+  margin-top: 2px;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+.az-req-status svg { flex: none; }
+.az-req.is-matched .az-req-status { color: var(--rp-pass); }
+.az-req.is-partial .az-req-status { color: var(--rp-warn); }
+.az-req.is-missing .az-req-status { color: var(--rp-lost); }
+.az-req.is-unverified .az-req-status { color: var(--rp-quiet); }
+.az-req-body {
+  min-width: 0;
+}
+.az-req-name {
+  margin: 0;
+  font-size: 16.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.az-req-reason {
+  margin: 4px 0 0;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--rp-quiet);
+}
+.az-req-quote {
+  margin-top: 10px;
+  border-left: 2px solid var(--text);
+}
+
+/* ---- Wording suggestions -------------------------------------------------- */
+.az-sugs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--text);
+}
+.az-sugs li {
+  display: grid;
+  gap: 8px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--rp-rule);
+}
+.az-sug-line {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--rp-quiet);
+}
+.az-sug-line svg {
+  flex: none;
+  margin-top: 3px;
+}
+.az-sug-text {
+  font-size: 16px;
+  line-height: 1.55;
+  max-width: 68ch;
+}
+
+/* ---- How these scores work ------------------------------------------------ */
+.az-method {
+  margin-top: clamp(64px, 8vw, 104px);
+  border-top: 1px solid var(--text);
+  border-bottom: 1px solid var(--text);
+}
+.az-method summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "title icon"
+    "sub icon";
+  gap: 4px 20px;
+  align-items: center;
+  padding: 22px 0;
+  cursor: pointer;
+  list-style: none;
+}
+.az-method summary::-webkit-details-marker { display: none; }
+.az-method-title {
+  grid-area: title;
+  font-family: var(--rp-display);
+  font-size: clamp(22px, 2.2vw, 28px);
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1.1;
+}
+.az-method-sub {
+  grid-area: sub;
+  font-size: 14.5px;
+  color: var(--rp-quiet);
+}
+.az-method-icon {
+  grid-area: icon;
+  width: 44px;
+  height: 44px;
+  padding: 11px;
+  border: 1.5px solid var(--text);
+  border-radius: 50%;
+  transition: transform var(--dur-2) var(--ease-out), background var(--dur-2) var(--ease-out);
+}
+.az-method summary:hover .az-method-icon {
+  background: var(--volt);
+}
+.az-method[open] .az-method-icon {
+  transform: rotate(45deg);
+}
+.az-method-msg {
+  margin: 0 0 22px;
+  font-size: 14.5px;
+  color: var(--rp-quiet);
+}
+.az-method-body {
+  padding-bottom: 28px;
+}
+.az-method-how {
+  margin: 0 0 24px;
+  font-size: 16px;
+  line-height: 1.6;
+  max-width: 68ch;
+}
+.az-method-dims {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 28px 40px;
+}
+@container az (min-width: 620px) {
+  .az-method-dims { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.az-method-dim h3 {
+  margin: 0 0 6px;
+  font-size: 15px;
+  font-weight: 700;
+}
+.az-method-dim ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.az-method-dim li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--rp-rule);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.az-method-dim li strong {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+.az-method-dim li.is-penalty strong {
+  color: var(--rp-lost);
+}
+.az-method-meta {
+  margin: 10px 0 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--rp-quiet);
+}
+
+/* ---- Next steps ------------------------------------------------------------ */
+.az-next {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin-top: clamp(48px, 6vw, 72px);
+  border-top: 1px solid var(--text);
+}
+@container az (min-width: 620px) {
+  .az-next { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .az-next a + a { border-left: 1px solid var(--rp-rule); padding-left: 24px; }
+}
+.az-next a {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+  min-height: 88px;
+  padding: 18px 16px 18px 0;
+  border-bottom: 1px solid var(--rp-rule);
+  transition: background var(--dur-2) var(--ease-out);
+}
+.az-next a span {
+  display: grid;
+  gap: 2px;
+}
+.az-next strong {
+  font-family: var(--rp-display);
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.az-next small {
+  font-size: 14px;
+  color: var(--rp-quiet);
+}
+.az-next-arrow {
+  transition: transform var(--dur-2) var(--ease-out);
+}
+.az-next a:hover .az-next-arrow {
+  transform: translateX(4px);
+}
+
+/* ---- Before a score: the report's shape, empty ---------------------------- */
+.az-ghost {
+  margin-top: 0;
+}
+.az-ghost .az-dim-name {
+  color: var(--text);
+}
+.az-ghost-foot {
+  margin: 16px 0 0;
+  font-size: 14px;
+  color: var(--rp-quiet);
+  max-width: 62ch;
+}
+.az-start {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: clamp(36px, 6vw, 96px);
+  align-items: start;
+}
+.az-start .az-ghost {
+  container-type: inline-size;
+  container-name: az;
+}
+
+/* ---- My resumes, as the file the report was read from --------------------- */
+.az-aside .my-resumes {
+  margin: 0;
+  padding: 20px;
+  background: var(--rp-sheet);
+  border: 1px solid var(--rp-rule);
+  border-radius: 6px;
+  box-shadow: 0 24px 48px -36px rgba(22, 21, 15, 0.4);
+}
+.az-aside .mr-head h2 {
+  font-family: var(--rp-display);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+.az-aside .my-resumes > .meta {
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--rp-quiet);
+}
+.az-aside .mr-list {
+  flex-direction: column;
+  flex-wrap: nowrap;
+}
+.az-aside .mr-list li {
+  border-radius: 6px;
+}
+.az-aside .mr-list li.on {
+  box-shadow: inset 3px 0 0 var(--volt), inset 4px 0 0 var(--text);
+}
+.az-aside .mr-pick {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.az-aside .mr-fields {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  margin: 14px 0;
+  border-top: 1px solid var(--text);
+}
+.az-aside .mr-field {
+  padding: 8px 0 2px;
+  border-bottom-color: var(--rp-rule);
+}
+.az-aside .mr-field dt {
+  color: var(--rp-quiet);
+}
+.az-aside .mr-field dd {
+  font-size: 14.5px;
+}
+.az-aside .mr-field .btn {
+  min-height: 44px;
+}
+.az-aside .mr-edit {
+  color: var(--rp-quiet);
+}
+.az-aside .mr-foot {
+  margin-top: 14px;
+  flex-direction: column;
+  align-items: stretch;
+  border-top-color: var(--rp-rule);
+}
+.az-aside .mr-foot .meta {
+  margin: 0;
+  font-size: 13px;
+  color: var(--rp-quiet);
+}
+.az-aside .mr-foot > .btn,
+.az-aside .mr-sure .btn {
+  min-height: 44px;
+}
+.az-aside .mr-note {
+  color: var(--rp-warn);
+}
+
+/* ---- Responsive ------------------------------------------------------------ */
+@media (max-width: 1100px) {
+  .az-shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .az-aside {
+    position: static;
+    max-height: none;
+    overflow: visible;
+    padding: 0;
+    margin: clamp(56px, 8vw, 88px) 0 0;
+  }
+  .az-aside .mr-fields {
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    column-gap: 24px;
+  }
+}
+@media (max-width: 900px) {
+  .az-start {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 640px) {
+  .az-hero-grid,
+  .az-match-top {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+  }
+  .az-num {
+    font-size: clamp(112px, 38vw, 160px);
+  }
+  .az-verdict-line {
+    max-width: none;
+  }
+  .az-run-row {
+    display: grid;
+  }
+  .az .az-go {
+    width: 100%;
+    min-width: 0;
+  }
+  .az-loss {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+  .az-loss-amt {
+    font-size: 20px;
+  }
+  .az-req {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+  .az-ruler-ticks {
+    font-size: 12.5px;
+  }
+  .az-ruler-ticks .az-ruler-end {
+    display: none;
+  }
+  .az-aside .my-resumes {
+    padding: 16px;
+  }
+}
+
+/* ---- Reduced motion: placed, not animated ---------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  .az-num-in,
+  .az-verdict,
+  .az-ruler-fill,
+  .az-ruler-mark,
+  .az-dim-bar i,
+  .az-pips i.on {
+    animation: none;
+  }
+  .az-method-icon,
+  .az-next-arrow,
+  .az-next a,
+  .az-passed summary::before {
+    transition: none;
+  }
+}

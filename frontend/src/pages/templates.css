@@ -1,0 +1,793 @@
+/* =========================================================================
+   Templates: the showroom.
+   A rack of real A4 sheets beside one sheet lifted onto the desk. Choosing a
+   template lifts it off the rack and sets it down on the desk (or into the
+   dock on smaller screens). Page-scoped: every selector starts with .tp-.
+   ========================================================================= */
+
+.tp {
+  --tp-ink: var(--text);
+  --tp-muted: #5e5c52; /* 5.3:1 on the desk tone, darker than --muted for small text on paper */
+  --tp-desk: #e8e5da;
+  --tp-line: #d9d5c6;
+  --tp-pass: #187a44; /* 4.7:1 on paper */
+  --tp-sheet-shadow: 0 1px 2px rgba(22, 21, 15, 0.08), 0 18px 32px -22px rgba(22, 21, 15, 0.55);
+}
+
+/* ---- Head ------------------------------------------------------------- */
+.tp-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  align-items: end;
+  padding-bottom: 26px;
+  border-bottom: 1px solid var(--tp-ink);
+}
+.tp-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(44px, 6.2vw, 100px);
+  line-height: 0.9;
+  letter-spacing: -0.05em;
+}
+.tp-lede {
+  margin: 0;
+  max-width: 46ch;
+  font-size: 15.5px;
+  line-height: 1.6;
+  color: var(--tp-muted);
+  animation: rise 0.7s var(--ease-out) 260ms both;
+}
+@media (min-width: 900px) {
+  .tp-head {
+    grid-template-columns: minmax(0, 1fr) minmax(280px, 400px);
+    gap: 48px;
+  }
+  .tp-lede {
+    padding-bottom: 6px;
+  }
+}
+
+/* ---- Filter bar ------------------------------------------------------- */
+.tp-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  padding: 18px 0 28px;
+}
+.tp-cats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.tp-cat {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--tp-line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--tp-ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background var(--dur-1) var(--ease-out), border-color var(--dur-1) var(--ease-out), color var(--dur-1);
+}
+.tp-n {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--tp-muted);
+  font-variant-numeric: tabular-nums;
+}
+.tp-cat[aria-pressed="true"] {
+  background: var(--tp-ink);
+  border-color: var(--tp-ink);
+  color: #fff;
+}
+.tp-cat[aria-pressed="true"] .tp-n {
+  color: rgba(255, 255, 255, 0.66);
+}
+@media (hover: hover) and (pointer: fine) {
+  .tp-cat[aria-pressed="false"]:hover {
+    border-color: var(--tp-ink);
+  }
+}
+.tp-cat:active {
+  transform: scale(0.97);
+}
+
+.tp-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--tp-ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+/* Off: an outlined track with a dark knob (both well over 3:1 on paper). On: ink track, white knob. */
+.tp-switch-track {
+  position: relative;
+  width: 40px;
+  height: 24px;
+  flex: none;
+  border: 1.5px solid var(--tp-muted);
+  border-radius: 999px;
+  background: #fff;
+  transition: background var(--dur-2) var(--ease-out), border-color var(--dur-2) var(--ease-out);
+}
+.tp-switch-track > span {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: var(--tp-muted);
+  transition: transform var(--dur-2) var(--ease-out), background var(--dur-2);
+}
+.tp-switch[aria-checked="true"] .tp-switch-track {
+  border-color: var(--tp-ink);
+  background: var(--tp-ink);
+}
+.tp-switch[aria-checked="true"] .tp-switch-track > span {
+  transform: translateX(16px);
+  background: #fff;
+}
+
+/* ---- Body: desk + rack ------------------------------------------------- */
+.tp-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 40px;
+  align-items: start;
+}
+
+/* The desk: the selected sheet at a size you can actually read. */
+.tp-desk {
+  display: none;
+}
+@media (min-width: 1100px) {
+  .tp-body {
+    grid-template-columns: minmax(330px, 400px) minmax(0, 1fr);
+    gap: clamp(36px, 4vw, 64px);
+  }
+  .tp-desk {
+    display: grid;
+    gap: 22px;
+    position: sticky;
+    top: calc(var(--nav-h) + 20px);
+    z-index: 3; /* the lifted sheet travels over the rack */
+  }
+}
+.tp-tray {
+  display: grid;
+  place-items: center;
+  padding: 26px;
+  border-radius: 20px;
+  background: var(--tp-desk);
+}
+.tp-desk-sheet {
+  /* keep the whole page plus the facts inside the viewport */
+  width: min(100%, calc((100vh - 440px) * 0.7071));
+  min-width: 220px;
+  aspect-ratio: 794 / 1123;
+  overflow: hidden;
+  border-radius: 2px;
+  background: #fff;
+  box-shadow: 0 2px 4px rgba(22, 21, 15, 0.06), 0 34px 50px -30px rgba(22, 21, 15, 0.6);
+  transform-origin: 0 0;
+}
+.tp-desk-meta {
+  display: grid;
+  gap: 12px;
+}
+.tp-desk-meta .tp-use {
+  margin-top: 6px;
+}
+.tp-desk-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+.tp-desk-kicker {
+  margin: 0 0 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--tp-muted);
+}
+.tp-desk-name {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(36px, 3.3vw, 50px);
+  line-height: 0.95;
+  letter-spacing: -0.045em;
+}
+.tp-stepper {
+  display: flex;
+  gap: 6px;
+}
+.tp-icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border: 1px solid var(--tp-line);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--tp-ink);
+  cursor: pointer;
+  transition: border-color var(--dur-1) var(--ease-out), background var(--dur-1) var(--ease-out), transform var(--dur-1) var(--ease-out);
+}
+.tp-icon-btn:hover {
+  border-color: var(--tp-ink);
+}
+.tp-icon-btn:active {
+  transform: scale(0.94);
+}
+.tp-facts {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.5;
+}
+.tp-ats {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--tp-muted);
+}
+.tp-ats svg {
+  flex: none;
+  margin-top: 2px;
+}
+.tp-ats strong {
+  color: var(--tp-ink);
+}
+.tp-ats.is-safe svg,
+.tp-ats.is-safe strong {
+  color: var(--tp-pass);
+}
+
+/* The one volt call to action on the page. */
+.tp-use {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 50px;
+  padding: 0 22px;
+  border-radius: 12px;
+  background: var(--volt);
+  color: var(--volt-ink);
+  font-size: 15px;
+  font-weight: 700;
+  text-align: center;
+  transition: box-shadow var(--dur-2) var(--ease-out), transform var(--dur-1) var(--ease-out);
+}
+.tp-use:hover {
+  box-shadow: 0 0 0 1px var(--volt-ink);
+}
+.tp-use:active {
+  transform: scale(0.97);
+}
+.tp-use svg {
+  transition: transform var(--dur-2) var(--ease-out);
+}
+.tp-use:hover svg {
+  transform: translateX(3px);
+}
+
+/* ---- Rack -------------------------------------------------------------- */
+.tp-rack-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 16px;
+  margin: -10px 0 12px;
+}
+.tp-count {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--tp-muted);
+}
+.tp-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(196px, 1fr));
+  gap: 36px 26px;
+}
+.tp-item {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.tp-item:focus-visible {
+  outline: none;
+}
+.tp-item:focus-visible .tp-sleeve {
+  outline: 2px solid var(--tp-ink);
+  outline-offset: 3px;
+}
+
+/* The sleeve holds the sheet; its bottom edge hides the page's blank foot margin,
+   so a hover reads as pulling the sheet up out of the rack. */
+.tp-sleeve {
+  position: relative;
+  display: block;
+  aspect-ratio: 1 / 1.16;
+  padding: 9% 10% 0;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--tp-desk);
+  transition: background var(--dur-2) var(--ease-out);
+}
+.tp-sheet {
+  position: relative;
+  display: block;
+  aspect-ratio: 794 / 1123;
+  overflow: hidden;
+  border-radius: 2px;
+  background: #fff;
+  box-shadow: var(--tp-sheet-shadow);
+  transition: transform var(--dur-2) var(--ease-out), box-shadow var(--dur-2) var(--ease-out);
+}
+.tp-item[aria-pressed="true"] .tp-sleeve {
+  background: var(--tp-ink);
+}
+.tp-flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  font-size: 13px;
+  font-weight: 700;
+}
+@media (hover: hover) and (pointer: fine) {
+  .tp-item:hover .tp-sheet {
+    transform: translateY(-9px);
+    box-shadow: 0 1px 2px rgba(22, 21, 15, 0.08), 0 30px 40px -24px rgba(22, 21, 15, 0.6);
+  }
+}
+.tp-item:active .tp-sheet {
+  transform: translateY(-4px) scale(0.985);
+  transition-duration: 80ms;
+}
+
+.tp-cap {
+  display: grid;
+  gap: 2px;
+  padding: 12px 2px 0;
+}
+.tp-name-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.tp-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+.tp-kind {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 10px;
+  font-size: 13px;
+  color: var(--tp-muted);
+}
+.tp-cols {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+}
+
+/* Thumbnails render only near the viewport; until then a ruled blank sheet. */
+.tp-lazy {
+  position: absolute;
+  inset: 0;
+}
+.tp-lazy-in {
+  animation: tp-fade var(--dur-2) var(--ease-out) both;
+}
+@keyframes tp-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.tp-ghost {
+  padding: 13% 11%;
+}
+.tp-ghost i {
+  display: block;
+  height: 4px;
+  margin-bottom: 7%;
+  border-radius: 2px;
+  background: #ecebe4;
+}
+.tp-ghost i:first-child {
+  height: 9px;
+}
+/* page-break guides are for the editor, not a thumbnail */
+.tp-sheet .paper-break,
+.tp-desk-sheet .paper-break,
+.tp-dock-sheet .paper-break,
+.tp-viewer-sheet .paper-break {
+  display: none;
+}
+
+/* ---- Empty state (a filter combination with no results) ---------------- */
+.tp-empty {
+  max-width: 580px;
+  padding: 36px clamp(20px, 4vw, 40px);
+  border-radius: 20px;
+  background: var(--tp-desk);
+}
+.tp-empty h3 {
+  margin: 0 0 8px;
+  font-family: var(--font-display);
+  font-size: 26px;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+.tp-empty p {
+  margin: 0 0 20px;
+  color: var(--tp-muted);
+  line-height: 1.6;
+}
+.tp-empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.tp-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--tp-ink);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--tp-ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.tp-btn.ink {
+  background: var(--tp-ink);
+  color: #fff;
+}
+.tp-btn:active {
+  transform: scale(0.97);
+}
+
+/* ---- Dock: the desk, folded down, on tablet and phone ------------------ */
+.tp-dock {
+  display: none;
+}
+@media (max-width: 1099px) {
+  .tp {
+    padding-bottom: 92px;
+  }
+  .tp-dock {
+    position: fixed;
+    inset-inline: 12px;
+    bottom: 14px;
+    z-index: 45; /* under the tab bar's "More" sheet (54+) */
+    max-width: 560px;
+    margin-inline: auto;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 8px 8px 10px;
+    border-radius: 20px;
+    background: var(--tp-ink);
+    color: #ecebe3;
+    box-shadow: 0 22px 40px -22px rgba(22, 21, 15, 0.8);
+  }
+}
+@media (max-width: 1000px) {
+  .tp-dock {
+    bottom: calc(63px + 10px + env(safe-area-inset-bottom));
+  }
+  /* The footer is the last thing on the page: keep its bottom line clear of
+     tab bar (63) + gap (10) + dock (~68) + breathing room. */
+  body:has(.tp-dock) .footer {
+    padding-bottom: calc(158px + env(safe-area-inset-bottom));
+  }
+}
+@media (min-width: 1001px) and (max-width: 1099px) {
+  body:has(.tp-dock) .footer {
+    padding-bottom: 96px;
+  }
+}
+.tp-dock-thumb {
+  position: relative;
+  flex: none;
+  width: 44px;
+  height: 62px;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: #fff;
+  cursor: pointer;
+}
+.tp-dock-sheet {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 3px;
+  transform-origin: 0 0;
+}
+.tp-dock-zoom {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #fff;
+  color: var(--tp-ink);
+  box-shadow: 0 0 0 2px var(--tp-ink);
+}
+.tp-dock-thumb:focus-visible {
+  outline-color: var(--volt);
+}
+.tp-dock-text {
+  display: grid;
+  min-width: 0;
+  line-height: 1.2;
+}
+.tp-dock-text span {
+  font-size: 12.5px;
+  color: #a3a295;
+}
+.tp-dock-text strong {
+  font-family: var(--font-display);
+  font-size: 19px;
+  letter-spacing: -0.02em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tp-dock-use {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex: none;
+  min-height: 48px;
+  margin-left: auto;
+  padding: 0 18px;
+  border-radius: 12px;
+  background: var(--volt);
+  color: var(--volt-ink);
+  font-size: 15px;
+  font-weight: 700;
+}
+.tp-dock-use:focus-visible {
+  outline-color: var(--volt);
+}
+.tp-dock-use:active {
+  transform: scale(0.97);
+}
+
+/* ---- Viewer: the full page on a phone ---------------------------------- */
+.tp-viewer[open] {
+  display: grid;
+  place-items: center;
+  width: 100vw;
+  max-width: 100vw;
+  height: 100dvh;
+  max-height: 100dvh;
+  margin: 0;
+  padding: 12px;
+  border: 0;
+  background: transparent;
+}
+.tp-viewer::backdrop {
+  background: rgba(22, 21, 15, 0.8);
+}
+.tp-viewer-inner {
+  display: grid;
+  gap: 14px;
+  width: min(540px, 100%);
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  padding: 16px;
+  border-radius: 20px;
+  background: var(--bg);
+  color: var(--tp-ink);
+  animation: rise var(--dur-2) var(--ease-out) both;
+}
+.tp-viewer-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.tp-viewer-name {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 34px;
+  line-height: 0.95;
+  letter-spacing: -0.045em;
+}
+.tp-viewer-sheet {
+  aspect-ratio: 794 / 1123;
+  overflow: hidden;
+  border-radius: 2px;
+  background: #fff;
+  box-shadow: var(--tp-sheet-shadow);
+}
+.tp-viewer-ats {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--tp-muted);
+}
+.tp-viewer-ats strong {
+  color: var(--tp-ink);
+}
+.tp-viewer-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tp-viewer-foot .tp-use {
+  flex: 1;
+}
+
+/* ---- Phones ------------------------------------------------------------ */
+@media (max-width: 760px) {
+  .tp-lede-more {
+    display: none;
+  }
+  .tp-bar {
+    padding: 16px 0 22px;
+  }
+  /* categories become one swipeable row that runs to the screen edges */
+  .tp-cats {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin-inline: calc(-1 * clamp(20px, 5vw, 72px));
+    padding-inline: clamp(20px, 5vw, 72px);
+    scroll-padding-inline: clamp(20px, 5vw, 72px);
+    width: calc(100% + 2 * clamp(20px, 5vw, 72px));
+  }
+  .tp-cats::-webkit-scrollbar {
+    display: none;
+  }
+  .tp-cat {
+    flex: none;
+    min-height: 44px;
+  }
+  .tp-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 26px 14px;
+  }
+  .tp-name {
+    font-size: 16px;
+  }
+  .tp-kind {
+    font-size: 12.5px;
+  }
+  .tp-flag {
+    padding: 1px 7px;
+    font-size: 12px;
+  }
+}
+
+/* ---- Reduced motion: the designed still state --------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  .tp-lede,
+  .tp-lazy-in,
+  .tp-viewer-inner {
+    animation: none;
+  }
+  .tp-cat,
+  .tp-switch-track,
+  .tp-switch-track > span,
+  .tp-sleeve,
+  .tp-sheet,
+  .tp-icon-btn,
+  .tp-use,
+  .tp-use svg {
+    transition: none;
+  }
+  .tp-item:hover .tp-sheet,
+  .tp-item:active .tp-sheet,
+  .tp-use:hover svg,
+  .tp-use:active,
+  .tp-cat:active,
+  .tp-icon-btn:active,
+  .tp-dock-use:active,
+  .tp-btn:active {
+    transform: none;
+  }
+}
+
+/* ---- Tested ATS verdict (from builder/templateAts.json, a real PDF export test) ---- */
+.tp-verdict {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  justify-self: start;
+  margin-top: 4px;
+  padding: 2px 9px 2px 7px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+.tp-verdict svg {
+  flex: none;
+  margin: 0;
+}
+.tp-verdict.ats-safe {
+  background: #e3f3e8;
+  color: var(--tp-pass);
+}
+.tp-verdict.ats-caution {
+  background: #fbf0d9;
+  color: #7f4d00; /* 6.1:1 on its tint */
+}
+.tp-verdict.ats-risky {
+  background: #f8e0dc;
+  color: #a42c29;
+}
+.tp-verdict.none {
+  background: #ecebe3;
+  color: var(--tp-muted);
+}
+.tp-verdict-sub {
+  font-weight: 500;
+}
+.tp-ats-facts {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--tp-muted);
+}

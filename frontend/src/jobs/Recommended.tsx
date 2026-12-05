@@ -473,6 +473,7 @@ function Loading() {
         <span className="jb-spinner" aria-hidden="true" />
         Reading your resume and searching live job boards…
       </p>
+      <p className="jb-status-note">The first search of the day can take up to a minute. It's much faster after that.</p>
       <div className="jr-profile jr-profile-skel" aria-hidden="true">
         <div className="jb-bone w60" />
       </div>

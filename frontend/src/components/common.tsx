@@ -8,7 +8,9 @@ import { useUpload } from "./useUpload";
 export function PageHeader({ title, subtitle }: { title: string; subtitle?: string }) {
   return (
     <div className="page-head">
-      <h1>{title}</h1>
+      <h1>
+        <span className="ph-ln"><span>{title}</span></span>
+      </h1>
       {subtitle && <p>{subtitle}</p>}
     </div>
   );

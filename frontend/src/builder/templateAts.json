@@ -1,0 +1,570 @@
+{
+ "checkedAt": "2026-12-05T04:35:42.403Z",
+ "method": "Headless Chrome Page.printToPDF (A4, preferCSSPageSize) of the builder print sheet; PyMuPDF text re-read. Variants: short (1 page), long (3 jobs x 6 bullets, projects, certifications; 2 pages) in Design mode; long-ats = the long resume in ATS-friendly mode. Verdict uses the Design-mode runs.",
+ "templates": {
+  "harvard": {
+   "verdict": "ats-safe",
+   "readingOrderOk": true,
+   "allTextFound": true,
+   "columns": 1,
+   "checkedAt": "2026-12-05T04:35:42.403Z",
+   "notes": [],
+   "atsModeVerdict": "ats-safe"
+  },
+  "atlas": {
+   "verdict": "ats-safe",
+   "readingOrderOk": true,
+   "allTextFound": true,
+   "columns": 1,
+   "checkedAt": "2026-12-05T04:35:42.403Z",
+   "notes": [],
+   "atsModeVerdict": "ats-safe"
+  },
+  "standard": {
+   "verdict": "ats-safe",
+   "readingOrderOk": true,
+   "allTextFound": true,
+   "columns": 1,
+   "checkedAt": "2026-12-05T04:35:42.403Z",
+   "notes": [],
+   "atsModeVerdict": "ats-safe"
+  },
+  "cornell": {
+   "verdict": "ats-safe",
+   "readingOrderOk": true,
+   "allTextFound": true,
+   "columns": 1,
+   "checkedAt": "2026-12-05T04:35:42.403Z",
+   "notes": [],
+   "atsModeVerdict": "ats-safe"
+  },
+  "clarity": {
+   "verdict": "ats-safe",
+   "readingOrderOk": true,
+   "allTextFound": true,
+   "columns": 1,
+   "checkedAt": "2026-12-05T04:35:42.403Z",
+   "notes": [],
+   "atsModeVerdict": "ats-safe"
+  },
+  "precise": {
+   "verdict": "ats-safe",
+   "readingOrderOk": true,
+   "allTextFound": true,
+   "columns": 1,
+   "checkedAt": "2026-12-05T04:35:42.403Z",
+   "notes": [],
+   "atsModeVerdict": "ats-safe"
+  },
+  "northwind": {
+   "verdict": "ats-safe",
+   "readingOrderOk": true,
+   "allTextFound": true,
+   "columns": 1,
+   "checkedAt": "2026-12-05T04:35:42.403Z",
+   "notes": [],
+   "atsModeVerdict": "ats-safe"
+  },
+  "simplex": {
+   "verdict": "ats-safe",
+   "readingOrderOk": true,
+   "allTextFound": true,
+   "columns": 1,
+   "checkedAt": "2026-12-05T04:35:42.403Z",
+   "notes": [],
+   "atsModeVerdict": "ats-safe"
+  },
+  "ledger": {
+   "verdict": "ats-safe",
+   "readingOrderOk": true,
+   "allTextFound": true,
+   "columns": 1,
+   "checkedAt": "2026-12-05T04:35:42.403Z",
+   "notes": [],
+   "atsModeVerdict": "ats-safe"
+  },
+  "crest": {
+   "verdict": "ats-safe",
+   "readingOrderOk": true,
+   "allTextFound": true,
+   "columns": 1,
+   "checkedAt": "2026-12-05T04:35:42.403Z",
+   "notes": [],
+   "atsModeVerdict": "ats-safe"
+  },
+  "cascade": {
+   "verdict": "ats-safe",
+   "readingOrderOk": true,
+   "allTextFound": true,
+   "columns": 1,
+   "checkedAt": "2026-12-05T04:35:42.403Z",
+   "notes": [],
+   "atsModeVerdict": "ats-safe"
+  },
+  "meridian": {
+   "verdict": "ats-safe",
+   "readingOrderOk": true,
+   "allTextFound": true,
+   "columns": 1,
+   "checkedAt": "2026-12-05T04:35:42.403Z",
+   "notes": [],
+   "atsModeVerdict": "ats-safe"
+  },
+  "summit": {
+   "verdict": "ats-safe",
+   "readingOrderOk": true,
+   "allTextFound": true,
+   "columns": 1,
+   "checkedAt": "2026-12-05T04:35:42.403Z",
+   "notes": [],
+   "atsModeVerdict": "ats-safe"
+  },
+  "beacon": {
+   "verdict": "ats-safe",
+   "readingOrderOk": true,
+   "allTextFound": true,
+   "columns": 1,
+   "checkedAt": "2026-12-05T04:35:42.403Z",
+   "notes": [],
+   "atsModeVerdict": "ats-safe"
+  },
+  "oxford": {
+   "verdict": "ats-safe",
+   "readingOrderOk": true,
+   "allTextFound": true,
+   "columns": 1,
+   "checkedAt": "2026-12-05T04:35:42.403Z",
+   "notes": [],
+   "atsModeVerdict": "ats-safe"
+  },
+  "charter": {
+   "verdict": "ats-safe",
+   "readingOrderOk": true,
+   "allTextFound": true,
+   "columns": 1,
+   "checkedAt": "2026-12-05T04:35:42.403Z",
+   "notes": [],
+   "atsModeVerdict": "ats-safe"
+  },
+  "harbor": {
+   "verdict": "ats-safe",
+   "readingOrderOk": true,
+   "allTextFound": true,
+   "columns": 1,
+   "checkedAt": "2026-12-05T04:35:42.403Z",
+   "notes": [],
+   "atsModeVerdict": "ats-safe"
+  },
+  "granite": {
+   "verdict": "ats-safe",
+   "readingOrderOk": true,
+   "allTextFound": true,
+   "columns": 1,
+   "checkedAt": "2026-12-05T04:35:42.403Z",
+   "notes": [],
+   "atsModeVerdict": "ats-safe"
+  },
+  "nimbus": {
+   "verdict": "ats-safe",
+   "readingOrderOk": true,
+   "allTextFound": true,
+   "columns": 1,
+   "checkedAt": "2026-12-05T04:35:42.403Z",
+   "notes": [],
+   "atsModeVerdict": "ats-safe"
+  },
+  "vertex": {
+   "verdict": "ats-risky",
+   "readingOrderOk": false,
+   "allTextFound": true,
+   "columns": 2,
+   "checkedAt": "2026-12-05T04:35:42.403Z",
+   "notes": [
+    "short: some lines read under the wrong heading",
+    "long: sections read out of order top to bottom",
+    "long: two text columns",
+    "long: some lines read under the wrong heading"
+   ],
+   "atsModeVerdict": "ats-safe"
+  },
+  "pulse": {
+   "verdict": "ats-safe",
+   "readingOrderOk": true,
+   "allTextFound": true,
+   "columns": 1,
+   "checkedAt": "2026-12-05T04:35:42.403Z",
+   "notes": [],
+   "atsModeVerdict": "ats-safe"
+  },
+  "quartz": {
+   "verdict": "ats-safe",
+   "readingOrderOk": true,
+   "allTextFound": true,
+   "columns": 1,
+   "checkedAt": "2026-12-05T04:35:42.403Z",
+   "notes": [],
+   "atsModeVerdict": "ats-safe"
+  },
+  "horizon": {
+   "verdict": "ats-safe",
+   "readingOrderOk": true,
+   "allTextFound": true,
+   "columns": 1,
+   "checkedAt": "2026-12-05T04:35:42.403Z",
+   "notes": [],
+   "atsModeVerdict": "ats-safe"
+  },
+  "spark": {
+   "verdict": "ats-safe",
+   "readingOrderOk": true,
+   "allTextFound": true,
+   "columns": 1,
+   "checkedAt": "2026-12-05T04:35:42.403Z",
+   "notes": [],
+   "atsModeVerdict": "ats-safe"
+  },
+  "drift": {
+   "verdict": "ats-safe",
+   "readingOrderOk": true,
+   "allTextFound": true,
+   "columns": 1,
+   "checkedAt": "2026-12-05T04:35:42.403Z",
+   "notes": [],
+   "atsModeVerdict": "ats-safe"
+  },
+  "flux": {
+   "verdict": "ats-risky",
+   "readingOrderOk": false,
+   "allTextFound": true,
+   "columns": 2,
+   "checkedAt": "2026-12-05T04:35:42.403Z",
+   "notes": [
+    "short: some lines read under the wrong heading",
+    "long: sections read out of order top to bottom",
+    "long: two text columns",
+    "long: some lines read under the wrong heading"
+   ],
+   "atsModeVerdict": "ats-safe"
+  },
+  "mono": {
+   "verdict": "ats-safe",
+   "readingOrderOk": true,
+   "allTextFound": true,
+   "columns": 1,
+   "checkedAt": "2026-12-05T04:35:42.403Z",
+   "notes": [],
+   "atsModeVerdict": "ats-safe"
+  },
+  "blanc": {
+   "verdict": "ats-safe",
+   "readingOrderOk": true,
+   "allTextFound": true,
+   "columns": 1,
+   "checkedAt": "2026-12-05T04:35:42.403Z",
+   "notes": [],
+   "atsModeVerdict": "ats-safe"
+  },
+  "whisper": {
+   "verdict": "ats-safe",
+   "readingOrderOk": true,
+   "allTextFound": true,
+   "columns": 1,
+   "checkedAt": "2026-12-05T04:35:42.403Z",
+   "notes": [],
+   "atsModeVerdict": "ats-safe"
+  },
+  "linea": {
+   "verdict": "ats-safe",
+   "readingOrderOk": true,
+   "allTextFound": true,
+   "columns": 1,
+   "checkedAt": "2026-12-05T04:35:42.403Z",
+   "notes": [],
+   "atsModeVerdict": "ats-safe"
+  },
+  "paper": {
+   "verdict": "ats-safe",
+   "readingOrderOk": true,
+   "allTextFound": true,
+   "columns": 1,
+   "checkedAt": "2026-12-05T04:35:42.403Z",
+   "notes": [],
+   "atsModeVerdict": "ats-safe"
+  },
+  "haze": {
+   "verdict": "ats-safe",
+   "readingOrderOk": true,
+   "allTextFound": true,
+   "columns": 1,
+   "checkedAt": "2026-12-05T04:35:42.403Z",
+   "notes": [],
+   "atsModeVerdict": "ats-safe"
+  },
+  "circuit": {
+   "verdict": "ats-safe",
+   "readingOrderOk": true,
+   "allTextFound": true,
+   "columns": 1,
+   "checkedAt": "2026-12-05T04:35:42.403Z",
+   "notes": [],
+   "atsModeVerdict": "ats-safe"
+  },
+  "stack": {
+   "verdict": "ats-safe",
+   "readingOrderOk": true,
+   "allTextFound": true,
+   "columns": 1,
+   "checkedAt": "2026-12-05T04:35:42.403Z",
+   "notes": [],
+   "atsModeVerdict": "ats-safe"
+  },
+  "binary": {
+   "verdict": "ats-safe",
+   "readingOrderOk": true,
+   "allTextFound": true,
+   "columns": 1,
+   "checkedAt": "2026-12-05T04:35:42.403Z",
+   "notes": [],
+   "atsModeVerdict": "ats-safe"
+  },
+  "kernel": {
+   "verdict": "ats-safe",
+   "readingOrderOk": true,
+   "allTextFound": true,
+   "columns": 1,
+   "checkedAt": "2026-12-05T04:35:42.403Z",
+   "notes": [],
+   "atsModeVerdict": "ats-safe"
+  },
+  "terminal": {
+   "verdict": "ats-safe",
+   "readingOrderOk": true,
+   "allTextFound": true,
+   "columns": 1,
+   "checkedAt": "2026-12-05T04:35:42.403Z",
+   "notes": [],
+   "atsModeVerdict": "ats-safe"
+  },
+  "matrix": {
+   "verdict": "ats-safe",
+   "readingOrderOk": true,
+   "allTextFound": true,
+   "columns": 1,
+   "checkedAt": "2026-12-05T04:35:42.403Z",
+   "notes": [],
+   "atsModeVerdict": "ats-safe"
+  },
+  "vector": {
+   "verdict": "ats-safe",
+   "readingOrderOk": true,
+   "allTextFound": true,
+   "columns": 1,
+   "checkedAt": "2026-12-05T04:35:42.403Z",
+   "notes": [],
+   "atsModeVerdict": "ats-safe"
+  },
+  "node": {
+   "verdict": "ats-safe",
+   "readingOrderOk": true,
+   "allTextFound": true,
+   "columns": 1,
+   "checkedAt": "2026-12-05T04:35:42.403Z",
+   "notes": [],
+   "atsModeVerdict": "ats-safe"
+  },
+  "regent": {
+   "verdict": "ats-safe",
+   "readingOrderOk": true,
+   "allTextFound": true,
+   "columns": 1,
+   "checkedAt": "2026-12-05T04:35:42.403Z",
+   "notes": [],
+   "atsModeVerdict": "ats-safe"
+  },
+  "estate": {
+   "verdict": "ats-safe",
+   "readingOrderOk": true,
+   "allTextFound": true,
+   "columns": 1,
+   "checkedAt": "2026-12-05T04:35:42.403Z",
+   "notes": [],
+   "atsModeVerdict": "ats-safe"
+  },
+  "capitol": {
+   "verdict": "ats-safe",
+   "readingOrderOk": true,
+   "allTextFound": true,
+   "columns": 1,
+   "checkedAt": "2026-12-05T04:35:42.403Z",
+   "notes": [],
+   "atsModeVerdict": "ats-safe"
+  },
+  "sterling": {
+   "verdict": "ats-safe",
+   "readingOrderOk": true,
+   "allTextFound": true,
+   "columns": 1,
+   "checkedAt": "2026-12-05T04:35:42.403Z",
+   "notes": [],
+   "atsModeVerdict": "ats-safe"
+  },
+  "monarch": {
+   "verdict": "ats-safe",
+   "readingOrderOk": true,
+   "allTextFound": true,
+   "columns": 1,
+   "checkedAt": "2026-12-05T04:35:42.403Z",
+   "notes": [],
+   "atsModeVerdict": "ats-safe"
+  },
+  "baron": {
+   "verdict": "ats-safe",
+   "readingOrderOk": true,
+   "allTextFound": true,
+   "columns": 1,
+   "checkedAt": "2026-12-05T04:35:42.403Z",
+   "notes": [],
+   "atsModeVerdict": "ats-safe"
+  },
+  "dualis": {
+   "verdict": "ats-risky",
+   "readingOrderOk": false,
+   "allTextFound": true,
+   "columns": 2,
+   "checkedAt": "2026-12-05T04:35:42.403Z",
+   "notes": [
+    "short: some lines read under the wrong heading",
+    "long: sections read out of order top to bottom",
+    "long: two text columns",
+    "long: some lines read under the wrong heading"
+   ],
+   "atsModeVerdict": "ats-safe"
+  },
+  "splitline": {
+   "verdict": "ats-risky",
+   "readingOrderOk": false,
+   "allTextFound": true,
+   "columns": 2,
+   "checkedAt": "2026-12-05T04:35:42.403Z",
+   "notes": [
+    "short: some lines read under the wrong heading",
+    "long: sections read out of order top to bottom",
+    "long: two text columns",
+    "long: some lines read under the wrong heading"
+   ],
+   "atsModeVerdict": "ats-safe"
+  },
+  "column": {
+   "verdict": "ats-risky",
+   "readingOrderOk": false,
+   "allTextFound": true,
+   "columns": 2,
+   "checkedAt": "2026-12-05T04:35:42.403Z",
+   "notes": [
+    "short: some lines read under the wrong heading",
+    "long: sections read out of order top to bottom",
+    "long: two text columns",
+    "long: some lines read under the wrong heading"
+   ],
+   "atsModeVerdict": "ats-safe"
+  },
+  "panel": {
+   "verdict": "ats-risky",
+   "readingOrderOk": false,
+   "allTextFound": true,
+   "columns": 2,
+   "checkedAt": "2026-12-05T04:35:42.403Z",
+   "notes": [
+    "short: some lines read under the wrong heading",
+    "long: sections read out of order top to bottom",
+    "long: two text columns",
+    "long: some lines read under the wrong heading"
+   ],
+   "atsModeVerdict": "ats-safe"
+  },
+  "axis": {
+   "verdict": "ats-risky",
+   "readingOrderOk": false,
+   "allTextFound": true,
+   "columns": 2,
+   "checkedAt": "2026-12-05T04:35:42.403Z",
+   "notes": [
+    "short: some lines read under the wrong heading",
+    "long: sections read out of order top to bottom",
+    "long: two text columns",
+    "long: some lines read under the wrong heading"
+   ],
+   "atsModeVerdict": "ats-safe"
+  },
+  "frame": {
+   "verdict": "ats-risky",
+   "readingOrderOk": false,
+   "allTextFound": true,
+   "columns": 2,
+   "checkedAt": "2026-12-05T04:35:42.403Z",
+   "notes": [
+    "short: some lines read under the wrong heading",
+    "long: sections read out of order top to bottom",
+    "long: two text columns",
+    "long: some lines read under the wrong heading"
+   ],
+   "atsModeVerdict": "ats-safe"
+  },
+  "aurora": {
+   "verdict": "ats-risky",
+   "readingOrderOk": false,
+   "allTextFound": true,
+   "columns": 2,
+   "checkedAt": "2026-12-05T04:35:42.403Z",
+   "notes": [
+    "short: some lines read under the wrong heading",
+    "long: sections read out of order top to bottom",
+    "long: two text columns",
+    "long: some lines read under the wrong heading"
+   ],
+   "atsModeVerdict": "ats-safe"
+  },
+  "bloom": {
+   "verdict": "ats-risky",
+   "readingOrderOk": false,
+   "allTextFound": true,
+   "columns": 2,
+   "checkedAt": "2026-12-05T04:35:42.403Z",
+   "notes": [
+    "short: some lines read under the wrong heading",
+    "long: sections read out of order top to bottom",
+    "long: two text columns",
+    "long: some lines read under the wrong heading"
+   ],
+   "atsModeVerdict": "ats-safe"
+  },
+  "coral": {
+   "verdict": "ats-risky",
+   "readingOrderOk": false,
+   "allTextFound": true,
+   "columns": 2,
+   "checkedAt": "2026-12-05T04:35:42.403Z",
+   "notes": [
+    "short: some lines read under the wrong heading",
+    "long: sections read out of order top to bottom",
+    "long: two text columns",
+    "long: some lines read under the wrong heading"
+   ],
+   "atsModeVerdict": "ats-safe"
+  },
+  "verde": {
+   "verdict": "ats-risky",
+   "readingOrderOk": false,
+   "allTextFound": true,
+   "columns": 2,
+   "checkedAt": "2026-12-05T04:35:42.403Z",
+   "notes": [
+    "short: some lines read under the wrong heading",
+    "long: sections read out of order top to bottom",
+    "long: two text columns",
+    "long: some lines read under the wrong heading"
+   ],
+   "atsModeVerdict": "ats-safe"
+  }
+ }
+}

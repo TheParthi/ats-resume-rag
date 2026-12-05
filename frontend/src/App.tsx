@@ -14,6 +14,9 @@ const Interview = lazy(() => import("./pages/Interview"));
 const Templates = lazy(() => import("./pages/Templates"));
 const Builder = lazy(() => import("./pages/Builder"));
 const Tracker = lazy(() => import("./pages/Tracker"));
+const Journey = lazy(() => import("./journey/Journey"));
+// Dev-only: the journey with fixture responses, for building and screenshots. Not in production builds.
+const JourneyHarness = import.meta.env.DEV ? lazy(() => import("./journey/dev/Harness")) : null;
 
 export default function App() {
   return (
@@ -29,6 +32,9 @@ export default function App() {
         <Route path="templates" element={<Templates />} />
         <Route path="builder" element={<Builder />} />
         <Route path="tracker" element={<Tracker />} />
+        <Route path="start" element={<Journey />} />
+        <Route path="start/:step" element={<Journey />} />
+        {JourneyHarness && <Route path="__journey/:fixture/:step?" element={<JourneyHarness />} />}
       </Route>
     </Routes>
   );

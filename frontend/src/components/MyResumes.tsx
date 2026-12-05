@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useResume } from "../context/ResumeContext";
 import { CONTACT_FIELDS, contactValue, type ContactField } from "../resumeModel";
+import { IconX } from "./report/icons";
 
 const LABEL: Record<ContactField, string> = { name: "Name", email: "Email", phone: "Phone", location: "Location" };
 
@@ -40,7 +41,7 @@ export default function MyResumes() {
               {confirmOne === r.id ? (
                 <button type="button" className="mr-del sure" onClick={() => { removeResume(r.id); setConfirmOne(null); }}>Delete?</button>
               ) : (
-                <button type="button" className="mr-del" aria-label={`Delete ${r.label}`} onClick={() => setConfirmOne(r.id)}>×</button>
+                <button type="button" className="mr-del" aria-label={`Delete ${r.label}`} onClick={() => setConfirmOne(r.id)}><IconX width={16} height={16} /></button>
               )}
             </li>
           ))}
@@ -50,6 +51,9 @@ export default function MyResumes() {
       {doc && (
         <>
           <p className="meta">What we read from <strong>{doc.source.filename || "your resume"}</strong>. Correct anything that's wrong — your corrections are kept separately and the original stays as it was.</p>
+          {doc.warnings.filter((w) => w.code === "read_from_picture" || w.code === "unclear_scan").map((w) => (
+            <p key={w.code} className="mr-note">{w.message}</p>
+          ))}
           <dl className="mr-fields">
             {CONTACT_FIELDS.map((f) => {
               const { value, corrected } = contactValue(doc, f);
@@ -65,8 +69,9 @@ export default function MyResumes() {
                     </dd>
                   ) : (
                     <dd>
-                      {value || <em>Not found</em>}
+                      <span className="mr-val">{value || <em>Not found</em>}</span>
                       {corrected && <span className="mr-tag">corrected</span>}
+                      {!corrected && value && doc.source.method === "ocr" && <span className="mr-tag mr-check">please check</span>}
                       <button type="button" className="mr-edit" onClick={() => { setEditing(f); setDraft(value); setMsg(null); }}>Edit</button>
                     </dd>
                   )}

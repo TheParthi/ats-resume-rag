@@ -1,0 +1,6 @@
+{
+  "version": "w-2026.12-1",
+  "note": "Weights for combining the dimension scores into the two headline scores. Changing a number here needs a new version and a re-run of tests/corpus/calibrate.py.",
+  "ats_compatibility": {"ATS compatibility": 0.6, "Resume structure": 0.4},
+  "resume_quality": {"Content quality": 0.65, "Readability": 0.35}
+}

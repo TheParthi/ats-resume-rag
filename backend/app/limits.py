@@ -18,14 +18,14 @@ WINDOW = 600  # seconds (10 minutes)
 LIMITS = {"ai": (20, 600), "search": (60, 2000), "other": (90, None)}
 AI_PATHS = {"/jobs/summarize", "/jobs/recommend", "/match", "/score", "/keywords",
             "/cover-letter", "/interview", "/llm/ping", "/v2/scores", "/v2/matches",
-            "/v2/keywords", "/v2/cover-letters", "/v2/interviews"}
+            "/v2/keywords", "/v2/cover-letters", "/v2/interviews", "/v2/optimizations"}
 SEARCH_PATHS = {"/jobs/search", "/news"}
 FREE_PATHS = {"/", "/health"}
 
 
 def group_for(path: str) -> str | None:
     path = path.rstrip("/") or "/"
-    if path in FREE_PATHS:
+    if path in FREE_PATHS or path.startswith("/v2/optimizations/"):   # progress polling of a job already counted
         return None
     if path in AI_PATHS:
         return "ai"

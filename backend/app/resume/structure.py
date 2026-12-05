@@ -36,6 +36,7 @@ SECTIONS = {
               "contact", "contact information", "contact details", "strengths", "links", "additional information"],
 }
 _HEADING = {a: name for name, aliases in SECTIONS.items() for a in aliases}
+_HEADING_TIGHT = {a.replace(" ", ""): name for a, name in _HEADING.items()}   # "TECHNICALSKILLS" from a scan
 
 EMAIL = re.compile(r"(?<![\w.+-])[A-Za-z0-9][\w.+-]*@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+")
 _PHONE = re.compile(r"(?<![\w/.])\+?\(?\d[\d\s().\-]{7,17}\d(?![\w/])")
@@ -51,7 +52,7 @@ DEGREES = [
     (4, "Doctorate", r"ph\.?\s?d|doctorate|doctoral|d\.?phil"),
     (3, "Master's", r"m\.?\s?b\.?\s?a|m\.?\s?c\.?\s?a|m\.?\s?tech|m\.?\s?e\b|m\.?\s?sc|m\.?\s?com|m\.?\s?a\b|m\.?\s?s\b|"
                     r"pgdm|master(?:'?s)?|post[- ]?graduat\w*"),
-    (2, "Bachelor's", r"b\.?\s?tech|b\.?\s?e\b|b\.?\s?c\.?\s?a|b\.?\s?sc|b\.?\s?com|b\.?\s?b\.?\s?a|b\.?\s?a\b|b\.?\s?s\b|"
+    (2, "Bachelor's", r"b\.?\s?tech|b\.?\s?e\b|b\.?\s?c\.?\s?a|b\.?\s?sc|b\.?\s?com|b\.?\s?b\.?\s?a|b\.?\s?a\b|b\.?\s?s\b|b\.?\s?des\b|"
                       r"bachelor(?:'?s)?|graduat(?:e|ion)"),
     (1, "Diploma", r"diploma|polytechnic|iti\b"),
 ]
@@ -131,6 +132,8 @@ def _heading(text: str) -> tuple[str, str] | None:
         words = _norm(candidate)
         if words in _HEADING:
             return _HEADING[words], after
+        if words.replace(" ", "") in _HEADING_TIGHT and words.isalpha():
+            return _HEADING_TIGHT[words], after
         parts = [p for p in re.split(r" and ", words) if p]
         if 2 <= len(parts) <= 3 and all(p in _HEADING for p in parts) and candidate is raw:
             return _HEADING[parts[0]], after
@@ -177,6 +180,18 @@ _ROLE = re.compile(r"(?i)\b(engineer|developer|analyst|manager|intern|trainee|as
 _BULLET = re.compile(r"^\s*[•●▪◦*·\-–—]\s+")
 
 
+def _parts(text: str) -> list[str]:
+    header = RANGE.sub(" ", _SINCE.sub(" ", text))
+    parts = [p.strip(" ,.-–—()|") for p in re.split(r"\s{2,}|\s+[|–—-]\s+|,\s+|\s+\bat\b\s+|\s*\|\s*", header)]
+    return [p for p in parts if len(p) > 1]
+
+
+def _complete(text: str) -> bool:
+    """The date line already names a role and a company."""
+    parts = _parts(text)
+    return len(parts) >= 2 and any(_ROLE.search(p) for p in parts)
+
+
 def _jobs(lines: list[Line]) -> list[Job]:
     work = [l for l in lines if l.section == "experience" and not l.heading]
     out: list[Job] = []
@@ -187,6 +202,8 @@ def _jobs(lines: list[Line]) -> list[Job]:
             continue
         first = i                                          # role/company lines just above the dates
         floor = starts[-1] + 1 if starts else 0
+        if _complete(l.text):                              # "Role, Company  Jan 2020 - ..." needs nothing above;
+            floor = i                                      # the line above is a wrapped bullet or OCR lost its "•"
         while first > floor and i - first < 2 and not _BULLET.match(work[first - 1].text) \
                 and len(work[first - 1].text.split()) <= 9 and not work[first - 1].text.rstrip().endswith((".", ";")) \
                 and work[first - 1].n == work[first].n - 1 and not date_range(work[first - 1].text) \

@@ -2,6 +2,16 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useResume } from "../context/ResumeContext";
 import Pager from "../components/Pager";
+import { IconSearch } from "../components/icons";
+import {
+  IconClose,
+  IconComment,
+  IconExternal,
+  IconFilter,
+  IconPin,
+  IconRefresh,
+  IconUp,
+} from "../components/jobs/extraIcons";
 import { usePaged } from "../components/usePaged";
 import "./pulse.css";
 
@@ -317,22 +327,20 @@ export default function Pulse() {
     if (editing) inputRef.current?.focus();
   }, [editing]);
 
-  // Drawer (narrow screens): focus it, close on Escape or when the window widens.
+  // Filters drawer (sources + every filter, at any width): focus it, close on
+  // Escape, and hand focus back to the button that opened it.
+  const drawerBtn = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!drawerOpen) return;
     drawerRef.current?.focus();
-    const mq = window.matchMedia("(min-width: 1100px)");
-    const onWide = () => {
-      if (mq.matches) setDrawerOpen(false);
-    };
+    const opener = drawerBtn.current;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setDrawerOpen(false);
     };
-    mq.addEventListener("change", onWide);
     window.addEventListener("keydown", onKey);
     return () => {
-      mq.removeEventListener("change", onWide);
       window.removeEventListener("keydown", onKey);
+      opener?.focus();
     };
   }, [drawerOpen]);
 
@@ -443,26 +451,18 @@ export default function Pulse() {
   const showFeed = !loading && !failed && data !== null;
   const convoQuery = conversationQuery(location, filters);
 
-  // Rendered twice (sidebar on wide screens, drawer on narrow) — ids get a suffix.
-  const filterPanel = (where: "side" | "drawer") => (
+  // The full filter panel lives in the drawer (any width). Search, type, time and
+  // "local" are also in the toolbar on wide screens; categories are the section nav.
+  const filterPanel = (
     <div className="pl-filters">
-      <div className="pl-f-head">
-        <span className="pl-f-title">Filters</span>
-        {chips.length > 0 && (
-          <button type="button" className="pl-link-btn" onClick={clearAll}>
-            Clear all
-          </button>
-        )}
-      </div>
-
       <div className="pl-f-section">
-        <label htmlFor={`pl-search-${where}`} className="pl-f-label">
-          Search
+        <label htmlFor="pl-search-drawer" className="pl-f-label">
+          Search stories
         </label>
         <input
-          id={`pl-search-${where}`}
+          id="pl-search-drawer"
           type="search"
-          className="pl-f-search"
+          className="pl-input"
           placeholder="Title or snippet…"
           value={filters.q}
           maxLength={80}
@@ -476,7 +476,7 @@ export default function Pulse() {
           <label key={o.key} className="pl-f-opt">
             <input
               type="radio"
-              name={`pl-type-${where}`}
+              name="pl-type-drawer"
               checked={filters.type === o.key}
               onChange={() => update({ type: o.key })}
             />
@@ -492,7 +492,7 @@ export default function Pulse() {
           <label key={o.key} className="pl-f-opt">
             <input
               type="radio"
-              name={`pl-time-${where}`}
+              name="pl-time-drawer"
               checked={filters.time === o.key}
               onChange={() => update({ time: o.key })}
             />
@@ -503,7 +503,7 @@ export default function Pulse() {
       </fieldset>
 
       <div className="pl-f-section">
-        <label className="pl-f-opt pl-f-toggle">
+        <label className="pl-f-opt">
           <input
             type="checkbox"
             checked={filters.local}
@@ -513,21 +513,6 @@ export default function Pulse() {
           <span className="pl-f-count">{facet.local}</span>
         </label>
       </div>
-
-      <fieldset className="pl-f-section">
-        <legend className="pl-f-label">Category</legend>
-        {CATEGORY_KEYS.map((c) => (
-          <label key={c.key} className="pl-f-opt">
-            <input
-              type="checkbox"
-              checked={filters.cats.includes(c.key)}
-              onChange={() => update({ cats: toggle(filters.cats, c.key) })}
-            />
-            <span>{c.label}</span>
-            <span className="pl-f-count">{facet.cats[c.key]}</span>
-          </label>
-        ))}
-      </fieldset>
 
       <fieldset className="pl-f-section">
         <legend className="pl-f-label">Source</legend>
@@ -547,286 +532,403 @@ export default function Pulse() {
             ))}
           </div>
         ))}
+        {facet.feeds.length === 0 && <p className="pl-f-none">Sources appear once stories load.</p>}
       </fieldset>
     </div>
   );
 
+  const dateline = new Date(now).toLocaleDateString("en-IN", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+  // Page 1 is the front page: a lead story, three seconds, then the river.
+  const front = paged.page === 1 && paged.shown.length > 0;
+  const lead = front ? paged.shown[0] : null;
+  const seconds = front ? paged.shown.slice(1, 4) : [];
+  const river = front ? paged.shown.slice(4) : paged.shown;
+  const hasBrief = !!data?.brief && data.brief.bullets.length > 0;
+
   return (
     <div className="pl-page">
-      <header className="page-head pl-head">
-        <div>
-          <h1>Pulse</h1>
-          <p>Live job-market and tech news, plus what developers are discussing — tap any story to read it at the source.</p>
-        </div>
-        <div className="pl-live">
-          <span className="pl-live-dot" aria-hidden="true" />
-          <span>
-            Live
-            {data?.generated_at && <> · updated {relTime(data.generated_at, now)}</>}
-          </span>
-          <button
-            type="button"
-            className="btn pl-refresh"
-            onClick={() => setReload((r) => ({ n: r.n + 1, refresh: true }))}
-            disabled={loading}
-          >
-            {loading ? "Loading…" : "Refresh"}
-          </button>
-        </div>
-      </header>
-
-      <section className="pl-loc" aria-label="Location">
-        {editing ? (
-          <form className="pl-loc-form" onSubmit={chooseLocation}>
-            <label htmlFor="pl-loc-input" className="pl-loc-label">
-              City or country
-            </label>
-            <input
-              id="pl-loc-input"
-              ref={inputRef}
-              className="pl-loc-input"
-              list="pl-loc-suggestions"
-              value={draft}
-              maxLength={60}
-              autoComplete="off"
-              placeholder="e.g. Chennai, Bengaluru, London, Worldwide"
-              onChange={(e) => setDraft(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Escape") setEditing(false);
-              }}
-            />
-            <datalist id="pl-loc-suggestions">
-              {SUGGESTIONS.map((s) => (
-                <option key={s} value={s} />
-              ))}
-            </datalist>
-            <button type="submit" className="btn pl-loc-go">
-              Show news
-            </button>
-            <button type="button" className="btn btn-ghost" onClick={() => setEditing(false)}>
-              Cancel
-            </button>
-          </form>
-        ) : (
-          <p className="pl-loc-line">
-            Showing news for <strong>{location}</strong>
-            {locationSource === "resume" && <span className="pl-loc-hint"> (from your resume)</span>}
-            {" · "}
+      {/* ---- Masthead --------------------------------------------------- */}
+      <header className="page-head pl-mast">
+        <div className="pl-mast-top">
+          <h1>
+            <span className="ph-ln"><span>Pulse</span></span>
+          </h1>
+          <div className="pl-live">
+            <span className={"pl-live-dot" + (loading ? " busy" : "")} aria-hidden="true" />
+            <span className="pl-live-text">
+              {loading ? "Updating…" : "Live"}
+              {!loading && data?.generated_at && <> · updated {relTime(data.generated_at, now)}</>}
+            </span>
             <button
               type="button"
-              className="pl-link-btn"
-              onClick={() => {
-                setDraft(location);
-                setEditing(true);
-              }}
+              className="pl-btn pl-refresh"
+              onClick={() => setReload((r) => ({ n: r.n + 1, refresh: true }))}
+              disabled={loading}
             >
-              change
+              <IconRefresh width={16} height={16} className={loading ? "pl-spin" : undefined} />
+              <span className="pl-refresh-text">Refresh</span>
             </button>
-          </p>
-        )}
-      </section>
+          </div>
+        </div>
 
-      {failed && (
-        <div className="banner error pl-error" role="alert">
-          <span>{error ?? data?.error ?? "Could not load news right now."}</span>
-          <button
-            type="button"
-            className="btn pl-retry"
-            onClick={() => setReload((r) => ({ n: r.n + 1, refresh: false }))}
-          >
-            Retry
+        <section className="pl-edition" aria-label="Location">
+          {editing ? (
+            <form className="pl-loc-form" onSubmit={chooseLocation}>
+              <label htmlFor="pl-loc-input" className="pl-loc-label">
+                City or country
+              </label>
+              <input
+                id="pl-loc-input"
+                ref={inputRef}
+                className="pl-input pl-loc-input"
+                list="pl-loc-suggestions"
+                value={draft}
+                maxLength={60}
+                autoComplete="off"
+                placeholder="e.g. Chennai, Bengaluru, London, Worldwide"
+                onChange={(e) => setDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") setEditing(false);
+                }}
+              />
+              <datalist id="pl-loc-suggestions">
+                {SUGGESTIONS.map((s) => (
+                  <option key={s} value={s} />
+                ))}
+              </datalist>
+              <button type="submit" className="pl-btn pl-btn-ink">
+                Show news
+              </button>
+              <button type="button" className="pl-btn pl-btn-quiet" onClick={() => setEditing(false)}>
+                Cancel
+              </button>
+            </form>
+          ) : (
+            <p className="pl-dateline">
+              <span className="pl-edition-name">The {location} edition</span>
+              <span className="pl-dateline-date">{dateline}</span>
+              {locationSource === "resume" && <span className="pl-loc-hint">Location from your resume</span>}
+              <button
+                type="button"
+                className="pl-textbtn"
+                onClick={() => {
+                  setDraft(location);
+                  setEditing(true);
+                }}
+              >
+                <IconPin width={15} height={15} /> Change location
+              </button>
+            </p>
+          )}
+        </section>
+        <p className="pl-standfirst">
+          Job-market and tech news, plus what developers are discussing. Every story opens at its source.
+        </p>
+      </header>
+
+      {/* ---- Sections (categories) -------------------------------------- */}
+      <nav className="pl-sections" aria-label="Sections">
+        <button
+          type="button"
+          className={"pl-section" + (filters.cats.length === 0 ? " on" : "")}
+          aria-pressed={filters.cats.length === 0}
+          onClick={() => update({ cats: [] })}
+        >
+          All sections
+        </button>
+        {CATEGORY_KEYS.map((c) => {
+          const on = filters.cats.includes(c.key);
+          const n = facet.cats[c.key] ?? 0;
+          return (
+            <button
+              key={c.key}
+              type="button"
+              className={"pl-section" + (on ? " on" : "")}
+              aria-pressed={on}
+              onClick={() => update({ cats: toggle(filters.cats, c.key) })}
+              disabled={!on && n === 0 && !loading}
+            >
+              {c.label}
+              {!loading && <span className="pl-section-n">{n}</span>}
+            </button>
+          );
+        })}
+      </nav>
+
+      {/* ---- Toolbar ---------------------------------------------------- */}
+      <div className="pl-toolbar">
+        <div className="pl-search">
+          <IconSearch width={17} height={17} />
+          <label htmlFor="pl-search-bar" className="pl-sr">
+            Search stories
+          </label>
+          <input
+            id="pl-search-bar"
+            type="search"
+            className="pl-search-input"
+            placeholder="Search"
+            value={filters.q}
+            maxLength={80}
+            onChange={(e) => update({ q: e.target.value })}
+          />
+        </div>
+        <button
+          type="button"
+          ref={drawerBtn}
+          className="pl-btn pl-open-filters"
+          aria-haspopup="dialog"
+          aria-expanded={drawerOpen}
+          onClick={() => setDrawerOpen(true)}
+        >
+          <IconFilter width={16} height={16} />
+          Filters
+          {chips.length > 0 && <span className="pl-badge">{chips.length}</span>}
+        </button>
+        <p className="pl-status" aria-live="polite">
+          {loading
+            ? "Loading stories…"
+            : showFeed && chips.length > 0
+              ? `${visible.length} of ${items.length} ${items.length === 1 ? "story" : "stories"}`
+              : ""}
+        </p>
+      </div>
+
+      {chips.length > 0 && (
+        <div className="pl-chips-row" aria-label="Active filters">
+          {chips.map((c) => (
+            <button
+              key={c.label}
+              type="button"
+              className="pl-active-chip"
+              onClick={c.clear}
+              aria-label={`Remove filter ${c.label}`}
+            >
+              {c.label} <IconClose width={14} height={14} />
+            </button>
+          ))}
+          <button type="button" className="pl-textbtn" onClick={clearAll}>
+            Clear all
           </button>
         </div>
       )}
 
-      {showFeed && data.brief && data.brief.bullets.length > 0 && (
-        <section className="card pl-brief" aria-labelledby="pl-brief-title">
-          <h2 id="pl-brief-title">Today&apos;s brief</h2>
-          <p className="pl-brief-note">AI summary of today&apos;s headlines — tap a source to read the original.</p>
-          <ul className="pl-brief-list">
-            {data.brief.bullets.map((b, bi) => (
-              <li key={bi}>
-                <span>{b.text}</span>{" "}
-                <span className="pl-refs">
-                  {b.item_ids.map((id) => {
-                    const it = byId.get(id);
-                    if (!it) return null;
-                    const n = briefRefs.indexOf(id) + 1;
-                    return (
-                      <a
-                        key={id}
-                        className="pl-ref"
-                        href={it.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        title={`${it.title} — ${it.source}`}
-                        aria-label={`Source ${n}: ${it.title} (${it.source})`}
-                      >
-                        {n}
-                      </a>
-                    );
-                  })}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
+      {drawerOpen && (
+        <div className="pl-drawer-backdrop" onClick={() => setDrawerOpen(false)} aria-hidden="true" />
       )}
+      {drawerOpen && (
+        <aside
+          className="pl-drawer"
+          aria-labelledby="pl-drawer-title"
+          role="dialog"
+          aria-modal="true"
+          tabIndex={-1}
+          ref={drawerRef}
+        >
+          <div className="pl-drawer-head">
+            <h2 id="pl-drawer-title">Filters</h2>
+            {chips.length > 0 && (
+              <button type="button" className="pl-textbtn" onClick={clearAll}>
+                Clear all
+              </button>
+            )}
+            <button type="button" className="pl-icon-btn" onClick={() => setDrawerOpen(false)} aria-label="Close filters">
+              <IconClose width={20} height={20} />
+            </button>
+          </div>
+          <div className="pl-drawer-body">{filterPanel}</div>
+          <div className="pl-drawer-foot">
+            <button type="button" className="pl-btn pl-btn-ink pl-drawer-done" onClick={() => setDrawerOpen(false)}>
+              Show {visible.length} {visible.length === 1 ? "story" : "stories"}
+            </button>
+          </div>
+        </aside>
+      )}
+
+      {failed && (
+        <div className="pl-error" role="alert">
+          <p>
+            <strong>Stories didn&apos;t load.</strong> {error ?? data?.error ?? "Could not load news right now."}
+          </p>
+          <button
+            type="button"
+            className="pl-btn pl-btn-ink"
+            onClick={() => setReload((r) => ({ n: r.n + 1, refresh: false }))}
+          >
+            Try again
+          </button>
+        </div>
+      )}
+
+      <div className="pl-main" ref={listTop}>
+        {/* ---- Loading: the front page set in grey ---------------------- */}
+        {loading && (
+          <div className="pl-skel" aria-hidden="true">
+            <div className="pl-front">
+              <div className="pl-lead">
+                <div className="pl-sk pl-sk-kicker" />
+                <div className="pl-sk pl-sk-h1" />
+                <div className="pl-sk pl-sk-h1 short" />
+                <div className="pl-sk pl-sk-line" />
+                <div className="pl-sk pl-sk-line short" />
+              </div>
+              <div className="pl-brief">
+                <div className="pl-sk pl-sk-kicker" />
+                <div className="pl-sk pl-sk-line" />
+                <div className="pl-sk pl-sk-line" />
+                <div className="pl-sk pl-sk-line short" />
+                <div className="pl-sk pl-sk-line" />
+              </div>
+            </div>
+            <div className="pl-river">
+              {[0, 1, 2, 3, 4, 5].map((i) => (
+                <div key={i} className="pl-story">
+                  <div className="pl-sk pl-sk-kicker" />
+                  <div className="pl-sk pl-sk-h3" />
+                  <div className="pl-sk pl-sk-line short" />
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* ---- The front page ------------------------------------------- */}
+        {showFeed && (lead || (front && hasBrief)) && (
+          <section className={"pl-front" + (hasBrief ? "" : " no-brief")} aria-label="Top stories">
+            {lead && <LeadStory item={lead} now={now} />}
+
+            {hasBrief && data.brief && (
+              <aside className="pl-brief" aria-labelledby="pl-brief-title">
+                <h2 id="pl-brief-title" className="pl-brief-title">
+                  Today&apos;s brief
+                </h2>
+                <p className="pl-brief-note">AI summary of today&apos;s headlines. Numbers open the source.</p>
+                <ul className="pl-brief-list">
+                  {data.brief.bullets.map((b, bi) => (
+                    <li key={bi}>
+                      <span>{b.text}</span>{" "}
+                      <span className="pl-refs">
+                        {b.item_ids.map((id) => {
+                          const it = byId.get(id);
+                          if (!it) return null;
+                          const n = briefRefs.indexOf(id) + 1;
+                          return (
+                            <a
+                              key={id}
+                              className="pl-ref"
+                              href={it.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              title={`${it.title} — ${it.source}`}
+                              aria-label={`Source ${n}: ${it.title} (${it.source})`}
+                            >
+                              {n}
+                            </a>
+                          );
+                        })}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </aside>
+            )}
+
+            {seconds.length > 0 && (
+              <div className="pl-seconds">
+                {seconds.map((it) => (
+                  <Story key={it.id} item={it} now={now} level="second" />
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+
+        {showFeed && river.length > 0 && (
+          <section className="pl-river" aria-label={front ? "More stories" : "Stories"}>
+            {river.map((it) => (
+              <Story key={it.id} item={it} now={now} level="river" />
+            ))}
+          </section>
+        )}
+
+        {showFeed && (
+          <Pager page={paged.page} pages={paged.pages} onChange={paged.setPage} top={listTop} label="News pages" />
+        )}
+
+        {showFeed && visible.length === 0 && (
+          <div className="pl-empty">
+            {filters.local && facet.local === 0 ? (
+              <>
+                <p className="pl-empty-title">
+                  No local stories for {location} right now.
+                </p>
+                <p className="pl-empty-hint">
+                  Pick a city (for example Chennai or Bengaluru) to see local hiring news.
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="pl-empty-title">No stories match these filters.</p>
+                <p className="pl-empty-hint">Remove a filter or try a shorter search.</p>
+              </>
+            )}
+            {chips.length > 0 && (
+              <button type="button" className="pl-btn pl-btn-ink" onClick={clearAll}>
+                Clear all filters
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* ---- Continue the conversation ---------------------------------- */}
+      <section className="pl-convo" aria-labelledby="pl-convo-title">
+        <h2 id="pl-convo-title" className="pl-convo-title">
+          {filters.type === "discussion" ? "More live threads on" : "Continue the conversation"}
+          <span className="pl-convo-q">{convoQuery}</span>
+        </h2>
+        <div className="pl-convo-links">
+          {conversationLinks(convoQuery).map((l) => (
+            <a key={l.label} href={l.href} target="_blank" rel="noopener noreferrer" className="pl-convo-link">
+              {l.label} <IconExternal width={14} height={14} />
+            </a>
+          ))}
+        </div>
+      </section>
 
       {data && data.sources.length > 0 && (
         <details className="pl-srcbox">
-        <summary>News from {data.sources.filter((s) => s.ok).length} sources</summary>
-        <p className="pl-sources">
-          {data.sources.map((s) =>
-            s.name === "Reddit" && !s.ok && (s.error ?? "").startsWith("Connect Reddit") ? (
-              <a
-                key={s.name}
-                className="pl-src pl-src-connect"
-                href="https://www.reddit.com/prefs/apps"
-                target="_blank"
-                rel="noopener noreferrer"
-                title="Create a free Reddit 'script' app, then put REDDIT_CLIENT_ID and REDDIT_CLIENT_SECRET in backend/.env"
-              >
-                {s.error}
-              </a>
-            ) : (
-              <span
-                key={s.name}
-                className={"pl-src" + (s.ok ? "" : " failed")}
-                title={s.ok ? `${s.count} stories shown` : `Unavailable: ${s.error ?? "failed"}`}
-              >
-                {s.name} {s.ok && <strong>{s.count}</strong>}
-              </span>
-            ),
-          )}
-        </p>
+          <summary>News from {data.sources.filter((s) => s.ok).length} sources</summary>
+          <p className="pl-sources">
+            {data.sources.map((s) =>
+              s.name === "Reddit" && !s.ok && (s.error ?? "").startsWith("Connect Reddit") ? (
+                <a
+                  key={s.name}
+                  className="pl-src pl-src-connect"
+                  href="https://www.reddit.com/prefs/apps"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title="Create a free Reddit 'script' app, then put REDDIT_CLIENT_ID and REDDIT_CLIENT_SECRET in backend/.env"
+                >
+                  {s.error}
+                </a>
+              ) : (
+                <span
+                  key={s.name}
+                  className={"pl-src" + (s.ok ? "" : " failed")}
+                  title={s.ok ? `${s.count} stories shown` : `Unavailable: ${s.error ?? "failed"}`}
+                >
+                  {s.name} {s.ok && <strong>{s.count}</strong>}
+                </span>
+              ),
+            )}
+          </p>
         </details>
       )}
-
-      <section className="pl-convo" aria-label="Continue the conversation">
-        <span className="pl-convo-label">
-          {filters.type === "discussion" ? "More live threads on" : "Continue the conversation"}:{" "}
-          <strong>{convoQuery}</strong>
-        </span>
-        <span className="pl-convo-links">
-          {conversationLinks(convoQuery).map((l) => (
-            <a key={l.label} href={l.href} target="_blank" rel="noopener noreferrer" className="pl-convo-link">
-              {l.label} ↗
-            </a>
-          ))}
-        </span>
-      </section>
-
-      <div className="pl-layout">
-        <aside className="pl-side" aria-label="Filters">
-          {filterPanel("side")}
-        </aside>
-
-        {drawerOpen && (
-          <div className="pl-drawer-backdrop" onClick={() => setDrawerOpen(false)} aria-hidden="true" />
-        )}
-        {drawerOpen && (
-          <aside
-            className="pl-drawer"
-            aria-label="Filters"
-            role="dialog"
-            aria-modal="true"
-            tabIndex={-1}
-            ref={drawerRef}
-          >
-            {filterPanel("drawer")}
-            <button type="button" className="btn btn-primary pl-drawer-done" onClick={() => setDrawerOpen(false)}>
-              Show {visible.length} {visible.length === 1 ? "story" : "stories"}
-            </button>
-          </aside>
-        )}
-
-        <div className="pl-main" ref={listTop}>
-          <div className="pl-bar">
-            <button
-              type="button"
-              className="btn pl-open-filters"
-              aria-expanded={drawerOpen}
-              onClick={() => setDrawerOpen(true)}
-            >
-              Filters{chips.length > 0 ? ` (${chips.length})` : ""}
-            </button>
-            <p className="pl-status" aria-live="polite">
-              {loading
-                ? "Loading stories…"
-                : showFeed
-                  ? `${visible.length} of ${items.length} ${items.length === 1 ? "story" : "stories"}`
-                  : ""}
-            </p>
-          </div>
-
-          {chips.length > 0 && (
-            <div className="pl-chips-row" aria-label="Active filters">
-              {chips.map((c) => (
-                <button
-                  key={c.label}
-                  type="button"
-                  className="pl-active-chip"
-                  onClick={c.clear}
-                  aria-label={`Remove filter ${c.label}`}
-                >
-                  {c.label} <span aria-hidden="true">×</span>
-                </button>
-              ))}
-              <button type="button" className="pl-link-btn" onClick={clearAll}>
-                Clear all
-              </button>
-            </div>
-          )}
-
-          {loading && (
-            <div className="pl-grid" aria-hidden="true">
-              {[0, 1, 2, 3, 4, 5].map((i) => (
-                <article key={i} className="pl-card pl-skeleton">
-                  <div className="pl-sk pl-sk-chip" />
-                  <div className="pl-sk" />
-                  <div className="pl-sk pl-sk-short" />
-                  <div className="pl-sk pl-sk-meta" />
-                </article>
-              ))}
-            </div>
-          )}
-
-          {showFeed && visible.length > 0 && (
-            <div className="pl-grid">
-              {paged.shown.map((it) => (
-                <PulseCard key={it.id} item={it} now={now} />
-              ))}
-            </div>
-          )}
-
-          {showFeed && (
-            <Pager page={paged.page} pages={paged.pages} onChange={paged.setPage} top={listTop} label="News pages" />
-          )}
-
-          {showFeed && visible.length === 0 && (
-            <div className="pl-empty">
-              {filters.local && facet.local === 0 ? (
-                <>
-                  <p>
-                    No local stories for <strong>{location}</strong> right now.
-                  </p>
-                  <p className="pl-empty-hint">
-                    Pick a city (for example Chennai or Bengaluru) to see local hiring news.
-                  </p>
-                </>
-              ) : (
-                <p>No stories match these filters.</p>
-              )}
-              {chips.length > 0 && (
-                <button type="button" className="btn pl-empty-clear" onClick={clearAll}>
-                  Clear all filters
-                </button>
-              )}
-            </div>
-          )}
-        </div>
-      </div>
 
       <p className="pl-credit">
         Headlines and short snippets come from each publisher&apos;s public RSS feed, Google News,
@@ -838,68 +940,108 @@ export default function Pulse() {
   );
 }
 
-function PulseCard({ item, now }: { item: NewsItem; now: number }) {
-  const [imgOk, setImgOk] = useState(true);
-  const showImg = !!item.image && imgOk;
-  const when = relTime(item.published_at, now);
-  const isDiscussion = item.kind === "discussion";
-
+/** Kicker above a headline: the section, plus Local / Discussion markers. */
+function Kicker({ item }: { item: NewsItem }) {
   return (
-    <article className={"pl-card" + (showImg ? " has-img" : "")}>
-      {showImg && (
-        <img
-          className="pl-thumb"
-          src={item.image ?? undefined}
-          alt=""
-          loading="lazy"
-          referrerPolicy="no-referrer"
-          onError={() => setImgOk(false)}
-        />
+    <p className="pl-kicker">
+      <span>{item.category}</span>
+      {item.local && (
+        <span className="pl-k-local">
+          <IconPin width={13} height={13} /> Local
+        </span>
       )}
-      <div className="pl-body">
-        <div className="pl-chips">
-          <span className="pl-chip">{item.category}</span>
-          {item.local && <span className="pl-chip pl-chip-local">Local</span>}
-          {isDiscussion && <span className="pl-chip pl-chip-disc">Discussion</span>}
-        </div>
+      {item.kind === "discussion" && (
+        <span className="pl-k-disc">
+          <IconComment width={13} height={13} /> Discussion
+        </span>
+      )}
+    </p>
+  );
+}
 
+function Byline({ item, now }: { item: NewsItem; now: number }) {
+  const when = relTime(item.published_at, now);
+  return (
+    <p className="pl-meta">
+      <a className="pl-source" href={item.source_url} target="_blank" rel="noopener noreferrer">
+        {item.source}
+      </a>
+      {item.author && <span className="pl-author">by {item.author}</span>}
+      {when && (
+        <time dateTime={item.published_at} className="pl-time">
+          {when}
+        </time>
+      )}
+    </p>
+  );
+}
+
+function Discussion({ item }: { item: NewsItem }) {
+  if (item.kind !== "discussion") return null;
+  return (
+    <p className="pl-disc">
+      <span className="pl-disc-stat">
+        <IconUp width={15} height={15} /> {item.points ?? 0} <span className="pl-sr">points</span>
+      </span>
+      <span className="pl-disc-stat">
+        <IconComment width={15} height={15} /> {item.comments ?? 0} <span className="pl-sr">comments</span>
+      </span>
+      {item.discussion_url && (
+        <a className="pl-join" href={item.discussion_url} target="_blank" rel="noopener noreferrer">
+          Join discussion <IconExternal width={13} height={13} />
+        </a>
+      )}
+    </p>
+  );
+}
+
+function StoryImage({ src, className }: { src: string | null; className: string }) {
+  const [ok, setOk] = useState(true);
+  if (!src || !ok) return null;
+  return (
+    <img
+      className={className}
+      src={src}
+      alt=""
+      loading="lazy"
+      referrerPolicy="no-referrer"
+      onError={() => setOk(false)}
+    />
+  );
+}
+
+function LeadStory({ item, now }: { item: NewsItem; now: number }) {
+  return (
+    <article className={"pl-lead" + (item.image ? " has-img" : "")}>
+      <StoryImage src={item.image} className="pl-lead-img" />
+      <Kicker item={item} />
+      <h2 className="pl-lead-title">
+        <a href={item.url} target="_blank" rel="noopener noreferrer">
+          {item.title}
+        </a>
+      </h2>
+      {item.snippet && <p className="pl-lead-dek">{item.snippet}</p>}
+      <Byline item={item} now={now} />
+      <Discussion item={item} />
+    </article>
+  );
+}
+
+function Story({ item, now, level }: { item: NewsItem; now: number; level: "second" | "river" }) {
+  return (
+    <article className={`pl-story pl-${level}`}>
+      <div className="pl-story-text">
+        <Kicker item={item} />
         <h3 className="pl-title">
           <a href={item.url} target="_blank" rel="noopener noreferrer">
             {item.title}
           </a>
         </h3>
         {item.snippet && <p className="pl-snippet">{item.snippet}</p>}
-
-        <div className="pl-meta">
-          <a className="pl-source" href={item.source_url} target="_blank" rel="noopener noreferrer">
-            {item.source}
-          </a>
-          {item.author && <span className="pl-author">by {item.author}</span>}
-          {when && (
-            <time dateTime={item.published_at} className="pl-time">
-              {when}
-            </time>
-          )}
-        </div>
-
-        {isDiscussion && (
-          <div className="pl-disc">
-            <span className="pl-disc-stats">
-              {item.points ?? 0} points · {item.comments ?? 0} comments
-            </span>
-            {item.discussion_url && (
-              <a
-                className="pl-join"
-                href={item.discussion_url}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Join discussion ↗
-              </a>
-            )}
-          </div>
-        )}
+        <Byline item={item} now={now} />
+        <Discussion item={item} />
       </div>
+      <StoryImage src={item.image} className="pl-thumb" />
     </article>
   );
 }

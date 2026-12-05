@@ -166,6 +166,7 @@ class JobRecommendRequest(BaseModel):
     resume_text: str = Field(max_length=RESUME_MAX)
     location: str | None = None
     refresh: bool = False
+    stage: str | None = Field(default=None, max_length=30)   # the person's answer to the stage question
 
 
 @app.post("/jobs/recommend")
@@ -175,7 +176,9 @@ def jobs_recommend(req: JobRecommendRequest):
     search per title, then strong / good / stretch buckets by skill fit. Cached 24 h per
     resume + location (refresh=true bypasses). Always 200; problems come back as ok=false.
     """
-    return recommend(req.resume_text, req.location, req.refresh)
+    from .recommend_stage import arrange
+    out = recommend(req.resume_text, req.location, req.refresh)
+    return arrange(out, req.resume_text, req.stage) if out.get("ok") else {**out, "sections": []}
 
 
 class JobStatusItem(BaseModel):

@@ -80,3 +80,42 @@ def test_invented_quotes_are_dropped(monkeypatch):
     r = score_resume(GOOD)
     assert len(r["suggestions"]) == 1 and "Power BI" in r["suggestions"][0]
     assert r["ats_score"] == score_resume(GOOD, use_llm=False)["ats_score"]
+
+
+# --- Phase 3 acceptance ---------------------------------------------------------------
+NONSENSE = "I know about a degree and have no experience or technical skills. Employment history is none. " * 30 + " a@b.co 2019-2023"
+
+
+def test_audit_nonsense_scores_under_20():
+    """Audit: 76 before. Phase 3 target: under 20."""
+    assert score_resume(NONSENSE, use_llm=False)["ats_score"] < 20
+
+
+def test_every_lost_point_has_reason_text_and_fix():
+    for text, kw in ((GOOD, {"warnings": ["two_columns", "hidden_text"], "pages": 4}), (NONSENSE, {})):
+        for c in score_resume(text, use_llm=False, **kw)["categories"]:
+            for check in c["checks"]:
+                if not check["ok"]:
+                    assert check["reason"] and check["fix"] and check["evidence"], (c["name"], check)
+
+
+def test_penalties_only_take_away():
+    clean = scores(GOOD, warnings=[])["ATS compatibility"]
+    assert scores(GOOD, warnings=["two_columns"])["ATS compatibility"] < clean
+    assert scores(GOOD, warnings=["read_from_picture"])["ATS compatibility"] < clean
+    # the absence of problems is not a reward: nonsense gets nothing from "no hidden text"
+    by = {c["name"]: c for c in score_resume(NONSENSE, use_llm=False)["categories"]}
+    assert all(k["earned"] == 0 for k in by["ATS compatibility"]["checks"] if k["kind"] == "penalty")
+
+
+def test_published_method_matches_the_code():
+    used = {}
+    for text, kw in ((GOOD, {"warnings": [], "pages": 1}),):
+        for c in score_resume(text, use_llm=False, **kw)["categories"]:
+            used[c["name"]] = sorted(k["points"] for k in c["checks"] if k["kind"] == "points")
+    for name, spec in scoring.METHOD["dimensions"].items():
+        published = sorted(p for p, _ in spec["points"])
+        assert set(used.get(name, [])) <= set(published), (name, used.get(name), published)
+    pen = sorted(-k["points"] for c in score_resume(GOOD, use_llm=False, warnings=[])["categories"]
+                 for k in c["checks"] if k["kind"] == "penalty")
+    assert pen == sorted(p for p, _ in scoring.METHOD["dimensions"]["ATS compatibility"]["penalties"])

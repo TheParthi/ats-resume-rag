@@ -1,0 +1,548 @@
+/* =========================================================================
+   Interview Prep — "the study deck". One question at a time, set large, with
+   the tip hidden until you've answered out loud. The whole set sits beside it
+   as an index, and a quiet progress rule counts what you've practised.
+   Prefix: iv-. Shared tokens and atoms: components/report/report.css.
+   ========================================================================= */
+
+/* ---- Controls --------------------------------------------------------------- */
+.iv-run {
+  display: grid;
+  gap: 14px;
+  margin-bottom: clamp(40px, 6vw, 64px);
+}
+.iv-run > .jd-add {
+  justify-self: start;
+}
+.iv-run .banner {
+  margin: 0;
+}
+.iv-run-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+}
+.iv .iv-go {
+  width: auto;
+  min-width: 240px;
+  padding: 14px 26px;
+}
+.iv-run-note {
+  margin: 0;
+  font-size: 14px;
+  color: var(--rp-quiet);
+}
+
+/* ---- Toolbar: filters + progress ------------------------------------------ */
+.iv-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 28px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--text);
+}
+.iv-filters {
+  display: inline-flex;
+  padding: 3px;
+  background: var(--accent-soft);
+  border-radius: 999px;
+}
+.iv-filters button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  font: inherit;
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--rp-quiet);
+  cursor: pointer;
+  transition: background var(--dur-2) var(--ease-out), color var(--dur-1) var(--ease-out);
+}
+.iv-filters button span {
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  font-weight: 600;
+}
+.iv-filters button:hover {
+  color: var(--text);
+}
+.iv-filters button.on {
+  background: var(--text);
+  color: #fff;
+}
+.iv-filters button.on span {
+  color: var(--volt);
+}
+.iv-progress {
+  --p: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 14.5px;
+  color: var(--rp-quiet);
+}
+.iv-progress strong {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.iv-progress-bar {
+  position: relative;
+  display: block;
+  width: 140px;
+  height: 6px;
+  background: var(--rp-track);
+  overflow: hidden;
+}
+.iv-progress-bar i {
+  position: absolute;
+  inset: 0;
+  background: var(--text);
+  transform-origin: left center;
+  transform: scaleX(var(--p));
+  transition: transform 0.6s var(--ease-out);
+}
+
+/* ---- Card + index ----------------------------------------------------------- */
+.iv-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 360px);
+  gap: clamp(28px, 4vw, 64px);
+  align-items: start;
+  margin-top: clamp(28px, 4vw, 44px);
+}
+.iv-card {
+  min-width: 0;
+  display: grid;
+  gap: 0;
+  padding: clamp(24px, 4vw, 48px);
+  background: var(--rp-sheet);
+  border: 1px solid var(--rp-rule);
+  border-radius: 6px;
+  box-shadow: 0 30px 60px -48px rgba(22, 21, 15, 0.5);
+}
+.iv-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin: 0 0 clamp(18px, 2.4vw, 28px);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--rp-quiet);
+  font-variant-numeric: tabular-nums;
+}
+.iv-type,
+.iv-ix-type {
+  text-transform: capitalize;
+}
+.iv-type {
+  padding: 3px 10px;
+  border: 1px solid var(--text);
+  border-radius: 999px;
+  color: var(--text);
+  font-size: 13px;
+}
+.iv-q {
+  margin: 0;
+  overflow: hidden;
+  padding-bottom: 0.08em;
+  font-family: var(--rp-display);
+  font-size: clamp(23px, 2.5vw, 34px);
+  font-weight: 600;
+  line-height: 1.16;
+  letter-spacing: -0.035em;
+  text-wrap: pretty;
+}
+.iv-q > span {
+  display: block;
+  animation: iv-q-in 0.7s var(--ease-out) both;
+}
+@keyframes iv-q-in {
+  from { opacity: 0; transform: translateY(0.6em); }
+}
+
+.iv-tip-area {
+  margin-top: clamp(28px, 3.5vw, 40px);
+  padding-top: 20px;
+  border-top: 1px solid var(--rp-rule);
+}
+.iv-reveal {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 20px;
+  border: 1.5px solid var(--text);
+  border-radius: 999px;
+  background: var(--rp-sheet);
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background var(--dur-2) var(--ease-out);
+}
+.iv-reveal:hover {
+  background: var(--volt);
+}
+.iv-reveal:active {
+  transform: scale(0.97);
+}
+.iv-reveal.on {
+  background: var(--accent-soft);
+}
+.iv-tip {
+  margin-top: 16px;
+  padding: 16px 20px;
+  background: #f7f6ef;
+  border-left: 3px solid var(--volt);
+  box-shadow: inset 1px 0 0 var(--text);
+  animation: rise 0.5s var(--ease-out) both;
+}
+.iv-tip[hidden] {
+  display: none;
+}
+.iv-tip p {
+  margin: 0;
+  font-size: 16.5px;
+  line-height: 1.65;
+  color: #2c2b23;
+  max-width: 64ch;
+}
+.iv-hint {
+  margin: 12px 0 0;
+  font-size: 14px;
+  color: var(--rp-quiet);
+}
+
+.iv-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-top: clamp(28px, 3.5vw, 40px);
+}
+.iv-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+  cursor: pointer;
+}
+.iv-mark-box {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1.5px solid var(--text);
+  border-radius: 4px;
+  color: transparent;
+  transition: background var(--dur-2) var(--ease-out), color var(--dur-1);
+}
+.iv-mark.on .iv-mark-box {
+  background: var(--text);
+  color: var(--volt);
+}
+.iv-mark:hover .iv-mark-box {
+  background: var(--accent-soft);
+}
+.iv-mark.on:hover .iv-mark-box {
+  background: var(--text);
+}
+.iv-nav {
+  display: flex;
+  gap: 8px;
+}
+.iv-nav .btn {
+  min-height: 44px;
+  border-radius: 999px;
+  border-color: #b9b6a8;
+}
+.iv-nav .iv-next {
+  background: var(--text);
+  border-color: var(--text);
+  color: #fff;
+  padding-right: 14px;
+}
+.iv-nav .iv-next:hover:not(:disabled) {
+  background: var(--volt);
+  border-color: var(--volt);
+  color: var(--volt-ink);
+}
+.iv-nav .iv-prev {
+  padding-left: 12px;
+}
+
+/* The index: the whole set, numbered because it is an ordered set. */
+.iv-index {
+  position: sticky;
+  top: calc(var(--nav-h) + 20px);
+  max-height: calc(100vh - 108px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  padding: 3px;
+  margin: -3px;
+}
+.iv-index ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--text);
+}
+.iv-index li {
+  border-bottom: 1px solid var(--rp-rule);
+}
+.iv-index button {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: start;
+  width: 100%;
+  min-height: 56px;
+  padding: 12px 10px 12px 12px;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  color: var(--text);
+  cursor: pointer;
+  transition: background var(--dur-1) var(--ease-out);
+}
+.iv-index button:hover {
+  background: rgba(22, 21, 15, 0.04);
+}
+.iv-index button.on {
+  background: var(--rp-sheet);
+  box-shadow: inset 3px 0 0 var(--text);
+}
+.iv-ix-num {
+  font-family: var(--rp-display);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.iv-ix-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.iv-ix-type {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--rp-quiet);
+}
+.iv-ix-q {
+  font-size: 14px;
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.iv-ix-done {
+  color: var(--rp-pass);
+  margin-top: 2px;
+}
+.iv-index button.done .iv-ix-q {
+  color: var(--rp-quiet);
+}
+
+.iv-empty {
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+  padding: 40px 0;
+}
+.iv-empty p {
+  margin: 0;
+  font-family: var(--rp-display);
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+.iv-empty span {
+  font-size: 15px;
+  color: var(--rp-quiet);
+}
+.iv-empty .btn {
+  min-height: 44px;
+}
+
+/* ---- Before a set: how to practise ----------------------------------------- */
+.iv-how {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(32px, 5vw, 80px);
+}
+.iv-how h2 {
+  margin: 0 0 18px;
+  font-family: var(--rp-display);
+  font-size: clamp(26px, 2.8vw, 36px);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1.04;
+}
+.iv-steps {
+  list-style: none;
+  counter-reset: iv-step;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--text);
+}
+.iv-steps li {
+  counter-increment: iv-step;
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  column-gap: 12px;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--rp-rule);
+}
+.iv-steps li::before {
+  content: counter(iv-step);
+  grid-row: span 2;
+  font-family: var(--rp-display);
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+.iv-steps strong,
+.iv-types dt {
+  font-size: 16.5px;
+  font-weight: 600;
+}
+.iv-steps span,
+.iv-types dd {
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--rp-quiet);
+}
+.iv-types {
+  margin: 0;
+  border-top: 1px solid var(--text);
+}
+.iv-types div {
+  padding: 18px 0;
+  border-bottom: 1px solid var(--rp-rule);
+}
+.iv-types dd {
+  margin: 2px 0 0;
+}
+.iv-start {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  gap: clamp(36px, 6vw, 96px);
+  align-items: start;
+}
+.iv-start .iv-how {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 40px;
+}
+
+/* ---- Responsive -------------------------------------------------------------- */
+@media (max-width: 1000px) {
+  .iv-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .iv-index {
+    position: static;
+    max-height: none;
+    overflow: visible;
+    padding: 0;
+    margin: 0;
+  }
+  .iv-start {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 720px) {
+  .iv-how {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 640px) {
+  .iv-run-row {
+    display: grid;
+  }
+  .iv .iv-go {
+    width: 100%;
+    min-width: 0;
+  }
+  .iv-toolbar {
+    display: grid;
+  }
+  .iv-filters {
+    display: flex;
+  }
+  .iv-filters button {
+    flex: 1 1 0;
+    justify-content: center;
+    padding: 0 10px;
+  }
+  .iv-progress-bar {
+    flex: 1;
+    width: auto;
+  }
+  .iv-card {
+    padding: 22px 18px 20px;
+    border-radius: 4px;
+  }
+  .iv-reveal {
+    width: 100%;
+    justify-content: center;
+  }
+  .iv-foot {
+    display: grid;
+  }
+  .iv-nav {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .iv-nav .iv-prev span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .iv-nav .iv-prev {
+    width: 48px;
+    padding: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .iv-q > span,
+  .iv-tip {
+    animation: none;
+  }
+  .iv-progress-bar i,
+  .iv-filters button,
+  .iv-reveal,
+  .iv-mark-box,
+  .iv-index button {
+    transition: none;
+  }
+  .iv-reveal:active {
+    transform: none;
+  }
+}

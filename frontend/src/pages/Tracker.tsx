@@ -1,6 +1,25 @@
-import { useEffect, useEffectEvent, useMemo, useRef, useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type DragEvent,
+  type FormEvent,
+} from "react";
+import { Link } from "react-router-dom";
 import { PageHeader } from "../components/common";
-import { IconList, IconDashboard, IconCheck } from "../components/icons";
+import { IconList, IconDashboard, IconArrow } from "../components/icons";
+import {
+  IconClock,
+  IconClose,
+  IconExternal,
+  IconGrip,
+  IconPlus,
+  IconRefresh,
+  IconTrash,
+} from "../components/jobs/extraIcons";
 import { checkJobStatus, type PostingStatus } from "../jobsApi";
 import { DAY, formatExact, isOlderThan, shortAgo } from "../jobs/freshness";
 import "./tracker.css";
@@ -21,6 +40,20 @@ interface Job {
 }
 
 const STAGES: JobStatus[] = ["Saved", "Applied", "Interview", "Offer", "Rejected"];
+/** The one-tap "move forward" step from each stage (none after Offer / Rejected). */
+const NEXT: Partial<Record<JobStatus, JobStatus>> = {
+  Saved: "Applied",
+  Applied: "Interview",
+  Interview: "Offer",
+};
+/** What each column means, in the user's words. */
+const STAGE_HINT: Record<JobStatus, string> = {
+  Saved: "Not sent yet",
+  Applied: "Waiting to hear",
+  Interview: "In conversation",
+  Offer: "You got it",
+  Rejected: "Closed for now",
+};
 const STORAGE_KEY = "resume-ai:jobs"; // unchanged, so existing entries carry over
 const FOLLOW_UP_DAYS = 10;
 
@@ -109,6 +142,9 @@ const newId = () =>
 export default function Tracker() {
   const [jobs, setJobs] = useState<Job[]>(loadJobs);
   const [view, setView] = useState<"board" | "list">("board");
+  // The add form stays open while the pipeline is empty; afterwards it folds
+  // into one button so the board sits right under the numbers.
+  const [composeOpen, setComposeOpen] = useState(() => jobs.length === 0);
 
   // form
   const [company, setCompany] = useState("");
@@ -226,60 +262,183 @@ export default function Tracker() {
   }
 
   function changeStatus(id: string, s: JobStatus) {
+    const cur = jobs.find((j) => j.id === id);
+    if (cur && cur.status === s) return;
     setJobs((prev) =>
       prev.map((j) =>
         j.id === id ? { ...j, status: s, updatedAt: new Date().toISOString() } : j,
       ),
     );
+    // The moved card settles into its new column (see .tr-landed).
+    setLanded(id);
+    window.clearTimeout(landedTimer.current);
+    landedTimer.current = window.setTimeout(() => setLanded(null), 900);
+  }
+
+  // ---- Drag a card to another stage (mouse / pen; touch uses the buttons) ----
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [overStage, setOverStage] = useState<JobStatus | null>(null);
+  const [landed, setLanded] = useState<string | null>(null);
+  const landedTimer = useRef(0);
+  useEffect(() => () => window.clearTimeout(landedTimer.current), []);
+
+  function onDragStart(e: DragEvent<HTMLElement>, id: string) {
+    e.dataTransfer.effectAllowed = "move";
+    e.dataTransfer.setData("text/plain", id);
+    setDragId(id);
+  }
+  function onDragEnd() {
+    setDragId(null);
+    setOverStage(null);
+  }
+  function onColDragOver(e: DragEvent<HTMLElement>, s: JobStatus) {
+    if (!dragId) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+    if (overStage !== s) setOverStage(s);
+  }
+  function onColDrop(e: DragEvent<HTMLElement>, s: JobStatus) {
+    e.preventDefault();
+    const id = dragId ?? e.dataTransfer.getData("text/plain");
+    if (id) changeStatus(id, s);
+    onDragEnd();
   }
 
   function deleteJob(id: string) {
     setJobs((prev) => prev.filter((j) => j.id !== id));
   }
 
+  const total = jobs.length;
+  // Pipeline bar: each stage's share of all entries, placed edge to edge.
+  const segments = useMemo(
+    () =>
+      STAGES.map((s, i) => ({
+        stage: s,
+        share: total ? counts[s] / total : 0,
+        left: total ? STAGES.slice(0, i).reduce((sum, p) => sum + counts[p], 0) / total : 0,
+      })),
+    [counts, total],
+  );
+
   return (
-    <>
+    <div className="tr-page">
       <PageHeader
         title="Job Tracker"
         subtitle="Every application in one pipeline. Saved privately in this browser — update a status and it saves instantly."
       />
 
-      {/* ---- Pipeline summary (real counts from your entries) ---------- */}
-      <div className="trk-stats">
-        {STAGES.map((s) => (
-          <div className={`trk-stat trk-${s.toLowerCase()}`} key={s}>
-            <span className="trk-stat-num">{counts[s]}</span>
-            <span className="trk-stat-label">{s}</span>
+      {/* ---- Pipeline: where every application stands ------------------- */}
+      <section className="tr-pipe" aria-labelledby="tr-pipe-title">
+        <h2 id="tr-pipe-title" className="tr-sr">Pipeline summary</h2>
+        <dl className="tr-nums">
+          {STAGES.map((s) => (
+            <div key={s} className={`tr-num tr-s-${s.toLowerCase()}` + (counts[s] > 0 ? " has" : "")}>
+              <dt>
+                <span className="tr-dot" aria-hidden="true" />
+                {s}
+              </dt>
+              <dd>{counts[s]}</dd>
+            </div>
+          ))}
+          <div className="tr-num tr-rate">
+            <dt title="Interviews and offers, out of everything you applied to">Response rate</dt>
+            <dd>{responseRate === null ? "—" : `${responseRate}%`}</dd>
           </div>
-        ))}
-        <div className="trk-stat trk-meta">
-          <span className="trk-stat-num">{responseRate === null ? "—" : `${responseRate}%`}</span>
-          <span className="trk-stat-label">Response rate</span>
+        </dl>
+        <div className={"tr-bar" + (total ? "" : " tr-bar-empty")} aria-hidden="true">
+          {segments.map((g) => (
+            <span
+              key={g.stage}
+              className={`tr-seg tr-s-${g.stage.toLowerCase()}`}
+              style={{ "--l": g.left * 100, "--w": g.share } as CSSProperties}
+            />
+          ))}
         </div>
-      </div>
+        <p className="tr-bar-cap">
+          {total === 0
+            ? "Your pipeline fills in as you add applications."
+            : `${total} ${total === 1 ? "application" : "applications"}${active > 0 ? ` · ${active} active` : ""}${
+                responseRate === null ? "" : ` · interviews and offers from ${responseRate}% of what you applied to`
+              }`}
+        </p>
+      </section>
+
       {followUps > 0 && (
-        <div className="banner info" style={{ marginTop: 12 }}>
-          <strong>{followUps}</strong> application{followUps > 1 ? "s have" : " has"} had no
-          update for {FOLLOW_UP_DAYS}+ days — a short, polite follow-up email often gets a reply.
-        </div>
+        <p className="tr-follow-note" role="status">
+          <IconClock width={18} height={18} />
+          <span>
+            <strong>
+              {followUps} application{followUps > 1 ? "s have" : " has"} had no update for {FOLLOW_UP_DAYS}+ days.
+            </strong>{" "}
+            A short, polite follow-up email often gets a reply.
+          </span>
+        </p>
       )}
 
-      {/* ---- Compact add form ------------------------------------------ */}
-      <form className="card trk-form" onSubmit={addJob}>
-        <h2>Add an application</h2>
-        {error && <div className="banner error">⚠ {error}</div>}
-        <div className="trk-form-grid">
-          <div className="field">
+
+      {/* ---- Board / list ---------------------------------------------- */}
+      <div className="tr-bar-head">
+        <h2 className="tr-title">
+          Your applications <span className="tr-count">{jobs.length}</span>
+        </h2>
+        <div className="tr-tools">
+          {jobs.length > 0 && (
+            <button type="button" className={"tr-add-toggle" + (composeOpen ? " on" : "")}
+              aria-expanded={composeOpen} aria-controls="tr-compose"
+              onClick={() => setComposeOpen((v) => !v)}>
+              <IconPlus width={16} height={16} /> Add application
+            </button>
+          )}
+          {closedCount > 0 && (
+            <label className="tr-hide">
+              <input type="checkbox" checked={hideClosed} onChange={(e) => setHideClosed(e.target.checked)} />
+              Hide closed postings
+            </label>
+          )}
+          <div className="tr-views" role="group" aria-label="View">
+            <button type="button" className={view === "board" ? "on" : ""}
+              aria-pressed={view === "board"} onClick={() => setView("board")}>
+              <IconDashboard width={15} height={15} /> Board
+            </button>
+            <button type="button" className={view === "list" ? "on" : ""}
+              aria-pressed={view === "list"} onClick={() => setView("list")}>
+              <IconList width={15} height={15} /> List
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* ---- Add an application ---------------------------------------- */}
+      {(composeOpen || jobs.length === 0) && (
+      <form id="tr-compose" className="tr-compose" onSubmit={addJob} noValidate>
+        <div className="tr-compose-head">
+          <h3 className="tr-compose-title">Add an application</h3>
+          {jobs.length > 0 && (
+            <button type="button" className="tr-icon-btn" onClick={() => setComposeOpen(false)}
+              aria-label="Close the add form" title="Close">
+              <IconClose width={18} height={18} />
+            </button>
+          )}
+        </div>
+        {error && (
+          <p className="tr-error" role="alert">
+            {error}
+          </p>
+        )}
+        <div className="tr-compose-grid">
+          <div className="tr-field tr-f-company">
             <label htmlFor="jt-company">Company</label>
-            <input id="jt-company" type="text" placeholder="e.g. Zoho"
+            <input id="jt-company" type="text" placeholder="e.g. Zoho" autoComplete="organization"
+              aria-invalid={!!error && !company.trim()}
               value={company} onChange={(e) => setCompany(e.target.value)} />
           </div>
-          <div className="field">
+          <div className="tr-field tr-f-role">
             <label htmlFor="jt-role">Role</label>
             <input id="jt-role" type="text" placeholder="e.g. Frontend Engineer"
+              aria-invalid={!!error && !role.trim()}
               value={role} onChange={(e) => setRole(e.target.value)} />
           </div>
-          <div className="field">
+          <div className="tr-field">
             <label htmlFor="jt-status">Status</label>
             <select id="jt-status" value={status}
               onChange={(e) => setStatus(e.target.value as JobStatus)}>
@@ -288,120 +447,155 @@ export default function Tracker() {
               ))}
             </select>
           </div>
-          <div className="field">
+          <div className="tr-field">
             <label htmlFor="jt-date">Date</label>
             <input id="jt-date" type="date" value={date} max={today()}
               onChange={(e) => setDate(e.target.value)} />
           </div>
-          <div className="field trk-span2">
+          <div className="tr-field tr-f-link">
             <label htmlFor="jt-link">Job link</label>
-            <input id="jt-link" type="url" placeholder="https://…"
+            <input id="jt-link" type="url" placeholder="https://…" inputMode="url"
               value={link} onChange={(e) => setLink(e.target.value)} />
           </div>
-          <div className="field trk-span2">
+          <div className="tr-field tr-f-notes">
             <label htmlFor="jt-notes">Notes</label>
-            <input id="jt-notes" type="text" placeholder="Referral, recruiter name, salary range…"
+            <input id="jt-notes" type="text" placeholder="Referral, salary…"
               value={notes} onChange={(e) => setNotes(e.target.value)} />
           </div>
+          <button type="submit" className="tr-add">
+            Add application
+          </button>
         </div>
-        <button type="submit" className="btn btn-primary trk-add">Add application</button>
       </form>
-
-      {/* ---- Board / list ---------------------------------------------- */}
-      <div className="trk-bar">
-        <h2 className="trk-title">
-          Your applications <span className="trk-count">{jobs.length}</span>
-          {active > 0 && <span className="trk-active">{active} active</span>}
-        </h2>
-        <div className="trk-tools">
-        {closedCount > 0 && (
-          <label className="trk-hide">
-            <input type="checkbox" checked={hideClosed} onChange={(e) => setHideClosed(e.target.checked)} />
-            Hide closed postings
-          </label>
-        )}
-        <div className="seg" role="group" aria-label="View">
-          <button type="button" className={view === "board" ? "on" : ""}
-            aria-pressed={view === "board"} onClick={() => setView("board")}>
-            <IconDashboard width={14} height={14} /> Board
-          </button>
-          <button type="button" className={view === "list" ? "on" : ""}
-            aria-pressed={view === "list"} onClick={() => setView("list")}>
-            <IconList width={14} height={14} /> List
-          </button>
-        </div>
-        </div>
-      </div>
+      )}
 
       {hideClosed && closedCount > 0 && (
-        <p className="trk-hidden-note" role="status">
-          {closedCount} closed {closedCount === 1 ? "posting" : "postings"} hidden ·{" "}
-          <button type="button" className="trk-showclosed" onClick={() => setHideClosed(false)}>
+        <p className="tr-hidden-note" role="status">
+          {closedCount} closed {closedCount === 1 ? "posting" : "postings"} hidden.{" "}
+          <button type="button" className="tr-textbtn" onClick={() => setHideClosed(false)}>
             Show them
           </button>
         </p>
       )}
 
       {jobs.length === 0 ? (
-        <div className="card empty">
-          No applications yet. Add your first one above — it appears in the pipeline instantly.
+        <div className="tr-empty">
+          <div className="tr-empty-cols" aria-hidden="true">
+            {STAGES.map((s) => (
+              <span key={s} className={`tr-s-${s.toLowerCase()}`}>
+                <i className="tr-dot" /> {s}
+              </span>
+            ))}
+          </div>
+          <p className="tr-empty-title">No applications yet.</p>
+          <p className="tr-empty-sub">
+            Add your first one above, or save a job from{" "}
+            <Link to="/jobs" className="tr-inline-link">Job Search</Link> — it lands in the pipeline instantly.
+          </p>
         </div>
       ) : view === "board" ? (
-        <div className="trk-board">
-          {STAGES.map((s) => {
-            const col = shown.filter((j) => j.status === s);
-            return (
-              <section className={`trk-col trk-${s.toLowerCase()}`} key={s}>
-                <header className="trk-col-head">
-                  <span className="trk-dot" /> {s}
-                  <span className="trk-col-count">{col.length}</span>
-                </header>
-                {col.length === 0 ? (
-                  <p className="trk-col-empty">Nothing here</p>
-                ) : (
-                  col.map((j) => (
-                    <JobCard key={j.id} job={j} onStatus={changeStatus} onDelete={deleteJob}
-                      open={statusProps(j)} />
-                  ))
-                )}
-              </section>
-            );
-          })}
-        </div>
+        <>
+          <p className="tr-board-hint">Drag a card to another stage, or use the button on the card to move it forward.</p>
+          <nav className="tr-jump" aria-label="Jump to stage">
+            {STAGES.map((s) => (
+              <button key={s} type="button" className={`tr-s-${s.toLowerCase()}`}
+                onClick={() =>
+                  document.getElementById(`tr-col-${s}`)?.closest("section")?.scrollIntoView({
+                    behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+                    block: "nearest",
+                    inline: "start",
+                  })
+                }>
+                <span className="tr-dot" aria-hidden="true" /> {s} <b>{shown.filter((j) => j.status === s).length}</b>
+              </button>
+            ))}
+          </nav>
+          <div className={"tr-board" + (dragId ? " dragging" : "")}>
+            {STAGES.map((s) => {
+              const col = shown.filter((j) => j.status === s);
+              return (
+                <section
+                  className={`tr-col tr-s-${s.toLowerCase()}` + (overStage === s ? " over" : "")}
+                  key={s}
+                  aria-labelledby={`tr-col-${s}`}
+                  onDragOver={(e) => onColDragOver(e, s)}
+                  onDragLeave={(e) => {
+                    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOverStage(null);
+                  }}
+                  onDrop={(e) => onColDrop(e, s)}
+                >
+                  <header className="tr-col-head">
+                    <h3 id={`tr-col-${s}`}>
+                      <span className="tr-dot" aria-hidden="true" />
+                      {s}
+                    </h3>
+                    <span className="tr-col-n" aria-label={`${col.length} in ${s}`}>{col.length}</span>
+                    <p className="tr-col-hint">{STAGE_HINT[s]}</p>
+                  </header>
+                  <div className="tr-col-body">
+                    {col.length === 0 ? (
+                      <p className="tr-col-empty">{dragId ? `Drop here to mark as ${s}` : "Nothing here yet"}</p>
+                    ) : (
+                      col.map((j) => (
+                        <TrackerCard
+                          key={j.id}
+                          job={j}
+                          onStatus={changeStatus}
+                          onDelete={deleteJob}
+                          open={statusProps(j)}
+                          dragging={dragId === j.id}
+                          landed={landed === j.id}
+                          onDragStart={(e) => onDragStart(e, j.id)}
+                          onDragEnd={onDragEnd}
+                        />
+                      ))
+                    )}
+                  </div>
+                </section>
+              );
+            })}
+          </div>
+        </>
       ) : (
-        <div className="card trk-table-wrap">
-          <table>
+        <div className="tr-table-wrap">
+          <table className="tr-table">
             <thead>
               <tr>
-                <th>Company</th>
-                <th>Role</th>
-                <th>Status</th>
-                <th>Date</th>
-                <th>Link</th>
-                <th></th>
+                <th scope="col">Company</th>
+                <th scope="col">Role</th>
+                <th scope="col">Status</th>
+                <th scope="col">Date</th>
+                <th scope="col">Link</th>
+                <th scope="col"><span className="tr-sr">Actions</span></th>
               </tr>
             </thead>
             <tbody>
               {shown.map((j) => (
-                <tr key={j.id} className={isClosed(j) ? "trk-row-closed" : undefined}>
-                  <td><strong>{j.company}</strong></td>
+                <tr key={j.id} className={(isClosed(j) ? "tr-row-closed" : "") + (landed === j.id ? " tr-landed" : "")}>
+                  <td className="tr-td-company">{j.company}</td>
                   <td>{j.role}</td>
                   <td>
                     <StatusSelect job={j} onStatus={changeStatus} />
-                    {needsFollowUp(j) && <span className="trk-follow">Follow up</span>}
+                    {needsFollowUp(j) && <span className="tr-follow">Follow up</span>}
                   </td>
-                  <td>{j.date || "—"} <span className="trk-ago">{ago(daysSince(j.date))}</span></td>
+                  <td className="tr-td-date">
+                    {j.date || "—"} <span className="tr-ago">{ago(daysSince(j.date))}</span>
+                  </td>
                   <td>
                     {j.link ? (
-                      <>
-                        <a href={j.link} target="_blank" rel="noopener noreferrer" className="trk-link">Open ↗</a>
+                      <div className="tr-td-link">
+                        <a href={j.link} target="_blank" rel="noopener noreferrer" className="tr-link">
+                          Open <IconExternal width={14} height={14} />
+                        </a>
                         {isWebLink(j.link) && <OpenStatus {...statusProps(j)} label={`${j.company} ${j.role}`} />}
-                      </>
+                      </div>
                     ) : "—"}
                   </td>
-                  <td style={{ textAlign: "right" }}>
-                    <button className="btn btn-ghost" onClick={() => deleteJob(j.id)}
-                      aria-label={`Delete ${j.company} ${j.role}`}>Delete</button>
+                  <td className="tr-td-actions">
+                    <button type="button" className="tr-icon-btn" onClick={() => deleteJob(j.id)}
+                      aria-label={`Delete ${j.company} ${j.role}`} title="Delete">
+                      <IconTrash width={17} height={17} />
+                    </button>
                   </td>
                 </tr>
               ))}
@@ -410,11 +604,11 @@ export default function Tracker() {
         </div>
       )}
 
-      <p className="trk-note">
-        <IconCheck width={14} height={14} /> Job sites like LinkedIn, Naukri and Indeed don't offer a
-        public way to read your application status, so statuses here are updated by you.
+      <p className="tr-note">
+        Job sites like LinkedIn, Naukri and Indeed don't offer a public way to read your application
+        status, so statuses here are updated by you.
       </p>
-    </>
+    </div>
   );
 }
 
@@ -427,7 +621,7 @@ function StatusSelect({
 }) {
   return (
     <select
-      className={`trk-status trk-${job.status.toLowerCase()}`}
+      className={`tr-status tr-s-${job.status.toLowerCase()}`}
       value={job.status}
       onChange={(e) => onStatus(job.id, e.target.value as JobStatus)}
       aria-label={`Status for ${job.company}`}
@@ -441,7 +635,7 @@ function StatusSelect({
 
 type OpenProps = { entry: StatusEntry | undefined; checking: boolean; onRecheck: () => void };
 
-/** "Open ✓ · checked 2 hr ago" / "Closed — no longer listed" / "Couldn't verify", plus a Re-check button. */
+/** "Open · checked 2 hr ago" / "Closed — no longer listed" / "Couldn't verify", plus a Re-check button. */
 function OpenStatus({ entry, checking, onRecheck, label }: OpenProps & { label: string }) {
   let text: string;
   let tone: string;
@@ -453,7 +647,7 @@ function OpenStatus({ entry, checking, onRecheck, label }: OpenProps & { label: 
     tone = "unknown";
   } else if (entry.status === "open") {
     const ago = shortAgo(entry.checked_at);
-    text = `Open ✓${ago ? ` · checked ${ago}` : ""}`;
+    text = `Still open${ago ? ` · checked ${ago}` : ""}`;
     tone = "open";
   } else if (entry.status === "closed") {
     text = "Closed — no longer listed";
@@ -466,61 +660,97 @@ function OpenStatus({ entry, checking, onRecheck, label }: OpenProps & { label: 
   const tip =
     entry && !checking ? [entry.reason, when ? `Checked ${when}` : ""].filter(Boolean).join(" · ") : "";
   return (
-    <span className="trk-open">
-      <span className={`trk-open-label ${tone}`} title={tip || undefined}>
+    <span className="tr-open">
+      <span className={`tr-open-label ${tone}`} title={tip || undefined}>
+        <span className="tr-open-dot" aria-hidden="true" />
         {text}
-        {tip && <span className="trk-sr"> ({tip})</span>}
+        {tip && <span className="tr-sr"> ({tip})</span>}
       </span>
       <button
         type="button"
-        className="trk-recheck"
+        className="tr-recheck"
         onClick={onRecheck}
         disabled={checking}
         aria-label={`Re-check if ${label} is still open`}
         title="Re-check now"
       >
-        <span aria-hidden="true">↻</span>
+        <IconRefresh width={15} height={15} />
       </button>
     </span>
   );
 }
 
-function JobCard({
+function TrackerCard({
   job,
   onStatus,
   onDelete,
   open,
+  dragging,
+  landed,
+  onDragStart,
+  onDragEnd,
 }: {
   job: Job;
   onStatus: (id: string, s: JobStatus) => void;
   onDelete: (id: string) => void;
   open: OpenProps;
+  dragging: boolean;
+  landed: boolean;
+  onDragStart: (e: DragEvent<HTMLElement>) => void;
+  onDragEnd: () => void;
 }) {
   const since = daysSince(job.date);
   const closed = open.entry?.status === "closed";
+  const next = NEXT[job.status];
+  const follow = needsFollowUp(job);
   return (
-    <article className={"trk-card" + (closed ? " trk-card-closed" : "")}>
-      <div className="trk-card-top">
-        <strong className="trk-company">{job.company}</strong>
-        <button className="trk-x" onClick={() => onDelete(job.id)}
-          aria-label={`Delete ${job.company} ${job.role}`}>×</button>
+    <article
+      className={
+        "tr-card" +
+        (closed ? " tr-card-closed" : "") +
+        (dragging ? " is-dragging" : "") +
+        (landed ? " tr-landed" : "") +
+        (follow ? " tr-card-follow" : "")
+      }
+      draggable
+      onDragStart={onDragStart}
+      onDragEnd={onDragEnd}
+    >
+      <div className="tr-card-top">
+        <IconGrip className="tr-grip" width={16} height={16} />
+        <h4 className="tr-company">{job.company}</h4>
+        <button type="button" className="tr-icon-btn tr-del" onClick={() => onDelete(job.id)}
+          aria-label={`Delete ${job.company} ${job.role}`} title="Delete">
+          <IconTrash width={16} height={16} />
+        </button>
       </div>
-      <div className="trk-role">{job.role}</div>
-      <div className="trk-when">
+      <p className="tr-role">{job.role}</p>
+      <p className="tr-when">
         {job.status === "Saved" ? "Saved" : "Applied"} {ago(since)}
-        {needsFollowUp(job) && <span className="trk-follow">Follow up</span>}
-      </div>
-      {job.notes && <p className="trk-notes">{job.notes}</p>}
+        {follow && (
+          <span className="tr-follow">
+            <IconClock width={13} height={13} /> Follow up
+          </span>
+        )}
+      </p>
+      {job.notes && <p className="tr-notes">{job.notes}</p>}
       {job.link && isWebLink(job.link) && (
-        <div className="trk-open-row">
+        <div className="tr-open-row">
           <OpenStatus {...open} label={`${job.company} ${job.role}`} />
         </div>
       )}
-      <div className="trk-card-foot">
+      <div className="tr-card-foot">
+        {next ? (
+          <button type="button" className="tr-advance" onClick={() => onStatus(job.id, next)}
+            aria-label={`Move ${job.company} ${job.role} to ${next}`}>
+            Move to {next} <IconArrow width={15} height={15} />
+          </button>
+        ) : null}
         <StatusSelect job={job} onStatus={onStatus} />
         {job.link && (
-          <a href={job.link} target="_blank" rel="noopener noreferrer" className="trk-link">
-            Open ↗
+          <a href={job.link} target="_blank" rel="noopener noreferrer" className="tr-icon-btn tr-ext"
+            aria-label={`Open the ${job.company} posting (new tab)`} title="Open posting">
+            <IconExternal width={16} height={16} />
           </a>
         )}
       </div>

@@ -1,0 +1,296 @@
+/* =========================================================================
+   Shared layer for the four tool pages (ATS Score, Keywords, Cover Letter,
+   Interview). Page CSS lives in pages/analyze.css, keywords.css,
+   cover-letter.css and interview.css. Prefix: rp-.
+   Tokens come from index.css; the few values added here are scoped to these
+   pages and exist only to pass contrast on the paper background.
+   ========================================================================= */
+
+.az,
+.kw-page,
+.cl,
+.iv,
+.rp-working {
+  /* #706e62 (--muted) is 4.49:1 on paper, just under AA; this one is 5.8:1. */
+  --rp-quiet: #5f5d52;
+  /* A hairline that is visible on paper (--border disappears on #f2f0e8). */
+  --rp-rule: #d9d5c6;
+  --rp-sheet: #ffffff;
+  --rp-track: #e4e0d2;
+  /* Status text colours that pass 4.5:1 on paper and white; fills stay brand. */
+  --rp-pass: #17773f;
+  --rp-warn: #8a5a00;
+  --rp-lost: #b3261e;
+  --rp-pass-fill: var(--green);
+  --rp-warn-fill: var(--amber);
+  --rp-lost-fill: var(--red);
+  --rp-display: var(--font-display);
+}
+
+/* Screen-reader-only text. */
+.az-sr,
+.kw-sr,
+.cl-sr,
+.iv-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* A result the page scrolls to after a run (see useRevealOnRun). */
+.rp-target {
+  scroll-margin-top: calc(var(--nav-h) + 16px);
+}
+.rp-target:focus {
+  outline: none;
+}
+
+/* ---- Working: a big percentage and a reading rule ------------------------ */
+.rp-working {
+  --rp-p: 0;
+  padding: clamp(28px, 4vw, 44px) 0 clamp(32px, 4vw, 48px);
+  border-top: 1px solid var(--text);
+  animation: rise 0.6s var(--ease-out) both;
+}
+.rp-working-top {
+  display: flex;
+  align-items: flex-end;
+  gap: clamp(18px, 3vw, 32px);
+}
+.rp-working-num {
+  font-family: var(--rp-display);
+  font-size: clamp(64px, 8vw, 112px);
+  font-weight: 700;
+  line-height: 0.82;
+  letter-spacing: -0.06em;
+  font-variant-numeric: tabular-nums;
+  min-width: 2.2ch;
+}
+.rp-working-num small {
+  font-size: 0.36em;
+  letter-spacing: -0.02em;
+  margin-left: 0.06em;
+}
+.rp-working-text {
+  display: grid;
+  gap: 4px;
+  padding-bottom: 4px;
+}
+.rp-working-text strong {
+  font-family: var(--rp-display);
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+.rp-working-text span {
+  font-size: 15px;
+  color: var(--rp-quiet);
+}
+.rp-working-rule {
+  display: block;
+  position: relative;
+  height: 4px;
+  margin-top: clamp(20px, 3vw, 28px);
+  background: var(--rp-track);
+  overflow: hidden;
+}
+.rp-working-rule i {
+  position: absolute;
+  inset: 0;
+  background: var(--text);
+  transform: translateX(calc((var(--rp-p) - 1) * 100%));
+  transition: transform 0.3s linear;
+}
+.rp-working-rule i::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: 14px;
+  background: var(--volt);
+}
+
+/* ---- Start: no resume yet ------------------------------------------------ */
+.rp-start-lead {
+  font-family: var(--rp-display);
+  font-size: clamp(22px, 2.4vw, 30px);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.12;
+  margin: 0 0 20px;
+  max-width: 22ch;
+  text-wrap: balance;
+}
+.rp-start-note {
+  margin: -8px 0 24px;
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--rp-quiet);
+  max-width: 44ch;
+}
+.rp-start-note strong {
+  color: var(--text);
+  font-weight: 600;
+}
+/* UploadCard from common.tsx, set as a drop zone rather than a card. */
+.rp-start .card {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+  margin: 0;
+}
+.rp-start .card h2 {
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--rp-quiet);
+  margin: 0 0 10px;
+}
+.rp-start .upload {
+  min-height: 168px;
+  flex-direction: column;
+  gap: 6px;
+  background: var(--rp-sheet);
+  border: 1.5px dashed #8f8d80;
+  border-radius: 8px;
+  color: var(--text);
+  font-size: 16.5px;
+  font-weight: 600;
+  text-align: center;
+  transition: border-color var(--dur-2) var(--ease-out), background var(--dur-2) var(--ease-out);
+}
+.rp-start .upload::before {
+  content: "";
+  width: 36px;
+  height: 36px;
+  margin-bottom: 6px;
+  background: var(--volt);
+  border: 1.5px solid var(--text);
+  border-radius: 50%;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2316150f' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 16V6'/%3E%3Cpath d='m7.5 10.5 4.5-4.5 4.5 4.5'/%3E%3C/svg%3E");
+  background-size: 22px;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+.rp-start .upload:hover {
+  border-color: var(--text);
+  background: #fbfaf5;
+  color: var(--text);
+}
+.rp-start .upload + .meta {
+  color: var(--rp-quiet);
+}
+
+/* ---- The job description field, shared by all four pages ----------------- */
+:is(.az, .kw-page, .cl, .iv) .jd-add {
+  min-height: 48px;
+  text-align: left;
+  margin: 0;
+  background: var(--rp-sheet);
+  border-color: #b9b6a8;
+  color: var(--text);
+  border-radius: 8px;
+}
+:is(.az, .kw-page, .cl, .iv) .jd-add:hover {
+  border-color: var(--text);
+}
+:is(.az, .kw-page, .cl, .iv) .jd-add-tag {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--rp-quiet);
+  background: var(--accent-soft);
+}
+:is(.az-run, .kw-run, .cl-controls, .iv-run) > .card {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+  margin: 0;
+}
+:is(.az-run, .kw-run, .cl-controls, .iv-run) > .card h2 {
+  font-size: 14.5px;
+  font-weight: 600;
+  margin: 0;
+}
+:is(.az-run, .kw-run, .cl-controls, .iv-run) > .card .card-head-row {
+  margin-bottom: 8px;
+}
+:is(.az-run, .kw-run, .cl-controls, .iv-run) > .card .optional {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 12px;
+  color: var(--rp-quiet);
+  background: var(--accent-soft);
+  margin-left: 10px;
+}
+:is(.az-run, .kw-run, .cl-controls, .iv-run) > .card .jd-collapse {
+  min-height: 44px;
+  padding: 0 8px;
+  color: var(--rp-quiet);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+:is(.az-run, .kw-run, .cl-controls, .iv-run) > .card .jd-collapse:hover {
+  color: var(--rp-lost);
+}
+:is(.az-run, .kw-run, .cl-controls, .iv-run) > .card textarea {
+  background: var(--rp-sheet);
+  border-color: #b9b6a8;
+  border-radius: 8px;
+  font-size: 15px;
+  line-height: 1.55;
+  padding: 14px 16px;
+  min-height: 132px;
+}
+
+/* Errors on these pages: an icon, never a glyph. */
+:is(.az, .kw-page, .cl, .iv) .banner.error {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  color: #6e1a14;
+  background: #fbeae8;
+  border: 0;
+  border-left: 3px solid var(--rp-lost);
+  border-radius: 0;
+  line-height: 1.5;
+}
+:is(.az, .kw-page, .cl, .iv) .banner.error svg {
+  color: var(--rp-lost);
+}
+:is(.az, .kw-page, .cl, .iv) .banner.error svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.rp-err-note {
+  color: #4a4940;
+}
+
+/* The primary action on these pages sizes to its words on wide screens. */
+:is(.az, .kw-page, .cl, .iv) .btn-primary {
+  min-height: 52px;
+  border-radius: 10px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rp-working {
+    animation: none;
+  }
+  .rp-working-rule i {
+    transition: none;
+  }
+  .rp-start .upload {
+    transition: none;
+  }
+}

@@ -1,10 +1,11 @@
-import { lazy, Suspense } from "react";
-import { Link } from "react-router-dom";
+import { lazy, Suspense, type ChangeEvent, type CSSProperties } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { UploadCard } from "../components/common";
 import MyResumes from "../components/MyResumes";
 import { useResume } from "../context/ResumeContext";
 import { Reveal, CountUp } from "../components/Reveal";
 import InView from "../components/InView";
+import ScanStage from "../components/ScanStage";
 import Stories from "../components/Stories";
 import {
   IconGauge,
@@ -38,126 +39,65 @@ const WHY = [
   { Icon: IconBolt, title: "Tailored in one click", desc: "Generate a matching cover letter and likely interview questions for any role you're targeting." },
 ];
 
-const MARQUEE = [
-  "ATS Score", "Keyword Match", "56 Templates", "Cover Letters",
-  "Interview Prep", "Resume Builder", "Job Tracker", "100% Free",
-];
 
 export default function Dashboard() {
-  const { resume } = useResume();
+  const { resume, parsing, uploadFile } = useResume();
+  const navigate = useNavigate();
+  // The hero button uploads directly and starts the guided journey (/start), which shows the
+  // upload's progress and moves on to the analysis when it's read.
+  function onPick(e: ChangeEvent<HTMLInputElement>) {
+    const f = e.target.files?.[0];
+    e.target.value = "";
+    if (!f) return;
+    uploadFile(f);
+    navigate("/start/upload");
+  }
   return (
     <>
       {/* ---------------------------------------------------------- HERO */}
-      <section className="hero">
-        <div className="hero-glow" aria-hidden="true" />
-        <div className="hero-lines" aria-hidden="true" />
-        <div className="hero-inner">
-          <div className="hero-copy">
-            <span className="hero-badge">
-              <IconSparkle width={15} height={15} /> Free · AI-powered · zero cost
-            </span>
-            <h1 className="hero-title">
-              Land more offers<br />
-              with an <span className="hero-serif">AI résumé</span> engine
-            </h1>
-            <p className="hero-sub">
-              Instantly score your resume against any role, close keyword gaps,
-              and build an ATS-friendly resume from 56 professional templates —
-              all in one place.
+      <section className="hx" aria-labelledby="hx-title">
+        <p className="hx-kicker hero-rise" style={{ "--d": "0ms" } as CSSProperties}>
+          Free resume checker and job search for India
+        </p>
+        <h1 id="hx-title" className="hx-title">
+          <span className="ln"><span style={{ "--i": 0 } as CSSProperties}>Get read.</span></span>
+          <span className="ln"><span style={{ "--i": 1 } as CSSProperties}>Get <span className="hero-serif">shortlisted.</span></span></span>
+          <span className="ln"><span style={{ "--i": 2 } as CSSProperties}>Get landed.</span></span>
+        </h1>
+        <div className="hx-foot hero-rise" style={{ "--d": "560ms" } as CSSProperties}>
+          <div>
+            <p className="hx-sub">
+              See your resume the way an applicant tracking system reads it, fix what it
+              misses, and apply to live jobs. Free, start to finish.
             </p>
             <div className="hero-cta">
-              <a href="#start" className="btn-cta volt">
-                Upload your resume <IconArrow width={17} height={17} />
-              </a>
-              <Link to="/templates" className="btn-cta ghost">
-                Browse templates
+              <label className="btn-cta volt hx-upload">
+                <input type="file" accept=".pdf,.docx,.txt" onChange={onPick} disabled={parsing} />
+                {parsing ? "Reading your resume…" : "Upload your resume"} <IconArrow width={17} height={17} />
+              </label>
+              <Link to="/jobs" className="btn-cta ghost">
+                Search jobs
               </Link>
             </div>
-            <div className="hero-trust">
-              <span><IconCheck width={15} height={15} /> No sign-up</span>
-              <span><IconShield width={15} height={15} /> We don’t keep your file</span>
-            </div>
           </div>
-
-          {/* floating resume mock */}
-          <div className="hero-mock" aria-hidden="true">
-            <div className="mock-card mock-score float-a">
-              <div className="mock-ring">
-                <svg viewBox="0 0 80 80" width="78" height="78">
-                  <circle cx="40" cy="40" r="34" className="mk-track" />
-                  <circle cx="40" cy="40" r="34" className="mk-val" />
-                </svg>
-                <div className="mock-ring-num">
-                  <strong>92</strong>
-                  <small>Excellent</small>
-                </div>
-              </div>
-              <div className="mock-score-body">
-                <span className="mk-line w80" />
-                <span className="mk-line w60" />
-                <span className="mk-bar"><i style={{ width: "88%" }} /></span>
-                <span className="mk-bar"><i style={{ width: "74%" }} /></span>
-              </div>
-            </div>
-
-            <div className="mock-card mock-doc float-b">
-              <div className="mock-doc-head">
-                <span className="mk-avatar" />
-                <span>
-                  <span className="mk-line w70" />
-                  <span className="mk-line w40 soft" />
-                </span>
-              </div>
-              <span className="mk-line full" />
-              <span className="mk-line full" />
-              <span className="mk-line w80" />
-              <div className="mock-chips">
-                <span>React</span><span>TypeScript</span><span>Node</span>
-              </div>
-            </div>
-
-            <div className="mock-pill float-c">
-              <IconCheck width={14} height={14} /> Keyword match
-            </div>
-            <div className="mock-pill alt float-a">
-              <IconCheck width={14} height={14} /> ATS ready
-            </div>
-          </div>
+          <ul className="hx-trust">
+            <li><IconCheck width={15} height={15} /> No sign-up</li>
+            <li><IconShield width={15} height={15} /> We don’t keep your file</li>
+            <li><IconBolt width={15} height={15} /> Scored in under 10 seconds</li>
+          </ul>
         </div>
       </section>
 
-      {/* ------------------------------------------------------- MARQUEE */}
-      <div className="marquee" aria-hidden="true">
-        <div className="marquee-track">
-          {[...MARQUEE, ...MARQUEE].map((m, i) => (
-            <span className="marquee-item" key={i}>
-              {m} <span className="marquee-dot">✦</span>
-            </span>
-          ))}
-        </div>
-      </div>
+      {/* ----------------------------------------- SCROLL MOMENT: THE SCAN */}
+      <ScanStage />
 
-      {/* --------------------------------------------------------- STATS */}
-      <Reveal>
-        <div className="stats">
-          <div className="stat">
-            <div className="stat-num"><CountUp to={56} /></div>
-            <div className="stat-label">ATS-friendly templates</div>
-          </div>
-          <div className="stat">
-            <div className="stat-num"><CountUp to={7} /></div>
-            <div className="stat-label">AI-powered tools</div>
-          </div>
-          <div className="stat">
-            <div className="stat-num"><CountUp to={100} suffix="%" /></div>
-            <div className="stat-label">Free — no card needed</div>
-          </div>
-          <div className="stat">
-            <div className="stat-num">&lt;10s</div>
-            <div className="stat-label">To score a resume</div>
-          </div>
-        </div>
-      </Reveal>
+      {/* --------------------------------------------------------- FACTS */}
+      <dl className="facts">
+        <div><dt>ATS-friendly templates</dt><dd><CountUp to={56} /></dd></div>
+        <div><dt>Tools, one resume</dt><dd><CountUp to={7} /></dd></div>
+        <div><dt>Free, no card needed</dt><dd><CountUp to={100} suffix="%" /></dd></div>
+        <div><dt>To score a resume</dt><dd>&lt;10s</dd></div>
+      </dl>
 
       {/* ------------------------------------------------------- UPLOAD */}
       <section id="start" className="section">
@@ -194,20 +134,18 @@ export default function Dashboard() {
 
       {/* ------------------------------------------------- DARK FEATURE BAND */}
       <section className="band-dark">
-        <div className="band-lines" aria-hidden="true" />
         <div className="band-inner">
           <div className="section-head">
             <span className="eyebrow lime">Why it works</span>
             <h2 className="band-title">
               Everything a strong<br />
-              application <span className="band-serif">needs</span>
+              application needs
             </h2>
           </div>
           <div className="band-grid">
             {WHY.map((f, i) => (
               <Reveal key={f.title} delay={i * 90}>
                 <div className="band-feat">
-                  <span className="band-num">0{i + 1}</span>
                   <span className="band-ico"><f.Icon width={22} height={22} /></span>
                   <h3>{f.title}</h3>
                   <p>{f.desc}</p>
@@ -258,7 +196,7 @@ export default function Dashboard() {
       {/* ------------------------------------------- CAREER STORIES (daily) */}
       <section className="section">
         <div className="section-head">
-          <span className="eyebrow">Fresh every day · never repeated</span>
+          <span className="eyebrow">New every day</span>
           <h2 className="section-title">Job market pulse</h2>
           <p className="section-sub">
             What people are saying about hiring, layoffs and interviews right now —

@@ -109,6 +109,7 @@ export class UploadError extends Error {
 
 // ---- Resume-only ATS score (no JD needed) ----------------------------------
 export interface Check {
+  kind?: "points" | "penalty";
   points: number;
   earned: number;
   ok: boolean;
@@ -301,3 +302,16 @@ export const letterDoc = (doc: ResumeDocument | null | undefined, text: string, 
   either<CoverLetterResult>(doc, "/cover-letters", { job: jd.trim() ? { text: jd } : null, tone }, () => coverLetter(text, jd, tone));
 export const interviewDoc = (doc: ResumeDocument | null | undefined, text: string, jd: string) =>
   either<InterviewResult>(doc, "/interviews", { job: jd.trim() ? { text: jd } : null }, () => interviewPrep(text, jd));
+
+// GET /v2/scores/method — the published scoring formula (points, penalties, what isn't scored).
+export interface ScoreMethod {
+  version: string;
+  how: string;
+  dimensions: Record<string, { points: [number, string][]; penalties?: [number, string][]; cap?: string; needs?: string }>;
+  not_scored: string[];
+}
+export async function getScoreMethod(): Promise<ScoreMethod> {
+  const res = await fetch(`${API_BASE}/v2/scores/method`);
+  if (!res.ok) throw new Error(await readError(res));
+  return res.json();
+}

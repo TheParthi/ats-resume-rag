@@ -22,6 +22,10 @@
 /* ---- Document base ------------------------------------------------------ */
 .resume {
   --k: 1;
+  /* --r-size: the user's base-size choice relative to the template (Design panel). Type and
+     spacing use --kz = fit factor x size; the page margins use --k alone. */
+  --r-size: 1;
+  --kz: calc(var(--k) * var(--r-size));
   --r-accent: #1f3a5a;
   --r-accent-soft: #e5eaf0;
   --r-ink: #15171c;
@@ -34,7 +38,7 @@
   --r-gap: 18px;
   background: #ffffff;
   color: var(--r-text);
-  font-size: calc(var(--k) * var(--r-fs));
+  font-size: calc(var(--kz) * var(--r-fs));
   line-height: 1.5;
   padding: calc(var(--k) * var(--r-pad-y)) var(--r-pad-x);
   width: 100%;
@@ -42,9 +46,16 @@
   -webkit-font-smoothing: antialiased;
   -webkit-print-color-adjust: exact;
   print-color-adjust: exact;
+  /* long names, URLs and company names wrap instead of running off the page */
+  overflow-wrap: anywhere;
 }
 .resume * {
   box-sizing: border-box;
+}
+.resume .r-exp-head > :first-child,
+.resume .r-contact > span,
+.resume .r-sklabel {
+  min-width: 0;
 }
 
 /* Typefaces */
@@ -61,11 +72,11 @@
 
 /* ---- Header ------------------------------------------------------------- */
 .resume .r-head {
-  margin-bottom: calc(var(--k) * 4px);
+  margin-bottom: calc(var(--kz) * 4px);
 }
 .resume .r-name {
   margin: 0;
-  font-size: calc(var(--k) * 30px);
+  font-size: calc(var(--kz) * 30px);
   font-weight: 700;
   letter-spacing: -0.5px;
   line-height: 1.1;
@@ -76,16 +87,16 @@
   letter-spacing: -0.2px;
 }
 .resume .r-title {
-  margin: calc(var(--k) * 6px) 0 0;
-  font-size: calc(var(--k) * 14px);
+  margin: calc(var(--kz) * 6px) 0 0;
+  font-size: calc(var(--kz) * 14px);
   font-weight: 500;
   color: var(--r-accent);
 }
 .resume .r-contact {
   display: flex;
   flex-wrap: wrap;
-  margin: calc(var(--k) * 10px) 0 0;
-  font-size: calc(var(--k) * 11.5px);
+  margin: calc(var(--kz) * 10px) 0 0;
+  font-size: calc(var(--kz) * 11.5px);
   color: var(--r-muted);
 }
 .resume .r-sep {
@@ -95,21 +106,21 @@
 
 /* ---- Sections ----------------------------------------------------------- */
 .resume .r-section {
-  margin-top: calc(var(--k) * var(--r-gap));
+  margin-top: calc(var(--kz) * var(--r-gap));
 }
 /* Default heading: Title case, accent colour, hairline rule */
 .resume .r-sec-title {
-  margin: 0 0 calc(var(--k) * 9px);
-  padding-bottom: calc(var(--k) * 5px);
+  margin: 0 0 calc(var(--kz) * 9px);
+  padding-bottom: calc(var(--kz) * 5px);
   border-bottom: 1px solid var(--r-line);
-  font-size: calc(var(--k) * 14px);
+  font-size: calc(var(--kz) * 14px);
   font-weight: 650;
   letter-spacing: 0.01em;
   color: var(--r-accent);
 }
 /* Classic heading: small uppercase, letter-spaced, black */
 .resume.upper .r-sec-title {
-  font-size: calc(var(--k) * 11.5px);
+  font-size: calc(var(--kz) * 11.5px);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.14em;
@@ -119,6 +130,11 @@
 .resume.has-rule .r-sec-title {
   border-bottom: 1.5px solid var(--r-accent);
 }
+/* Plain variant (Design panel): no line under headings */
+.resume.no-rule .r-sec-title {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
 
 .resume .r-summary {
   margin: 0;
@@ -126,7 +142,7 @@
 
 /* ---- Experience --------------------------------------------------------- */
 .resume .r-exp {
-  margin-bottom: calc(var(--k) * 12px);
+  margin-bottom: calc(var(--kz) * 12px);
   break-inside: avoid;
 }
 .resume .r-exp:last-child {
@@ -139,32 +155,32 @@
   gap: 14px;
 }
 .resume .r-exp-role {
-  font-size: calc(var(--k) * 13.5px);
+  font-size: calc(var(--kz) * 13.5px);
   font-weight: 700;
   color: var(--r-ink);
 }
 .resume .r-exp-dates {
   flex: none;
-  font-size: calc(var(--k) * 11.5px);
+  font-size: calc(var(--kz) * 11.5px);
   color: var(--r-muted);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 .resume .r-exp-company {
-  margin-top: calc(var(--k) * 1px);
-  font-size: calc(var(--k) * 12.5px);
+  margin-top: calc(var(--kz) * 1px);
+  font-size: calc(var(--kz) * 12.5px);
   font-weight: 600;
   color: var(--r-accent);
 }
 .resume .r-bullets {
-  margin: calc(var(--k) * 5px) 0 0;
+  margin: calc(var(--kz) * 5px) 0 0;
   padding-left: 16px;
 }
 .resume .r-section > .r-bullets:first-of-type {
   margin-top: 0;
 }
 .resume .r-bullets li {
-  margin: calc(var(--k) * 2.5px) 0;
+  margin: calc(var(--kz) * 2.5px) 0;
   padding-left: 2px;
 }
 .resume .r-bullets li::marker {
@@ -173,18 +189,18 @@
 
 /* ---- Education ---------------------------------------------------------- */
 .resume .r-edu {
-  margin-bottom: calc(var(--k) * 8px);
+  margin-bottom: calc(var(--kz) * 8px);
 }
 .resume .r-edu:last-child {
   margin-bottom: 0;
 }
 .resume .r-edu-degree {
-  font-size: calc(var(--k) * 13px);
+  font-size: calc(var(--kz) * 13px);
   font-weight: 700;
   color: var(--r-ink);
 }
 .resume .r-edu-school {
-  margin-top: calc(var(--k) * 1px);
+  margin-top: calc(var(--kz) * 1px);
   color: var(--r-text);
 }
 
@@ -192,7 +208,7 @@
 .resume .r-skills {
   display: flex;
   flex-direction: column;
-  gap: calc(var(--k) * 5px);
+  gap: calc(var(--kz) * 5px);
 }
 .resume .r-skgroup {
   display: flex;
@@ -202,7 +218,7 @@
 .resume .r-sklabel {
   flex: none;
   width: 132px;
-  font-size: calc(var(--k) * 12px);
+  font-size: calc(var(--kz) * 12px);
   font-weight: 700;
   color: var(--r-ink);
 }
@@ -214,7 +230,7 @@
 .resume .sk-bars .r-skgroup {
   flex-direction: column;
   align-items: stretch;
-  gap: calc(var(--k) * 5px);
+  gap: calc(var(--kz) * 5px);
 }
 .resume .sk-chips .r-sklabel,
 .resume .sk-bars .r-sklabel {
@@ -222,31 +238,31 @@
 }
 .resume .sk-chips,
 .resume .sk-bars {
-  gap: calc(var(--k) * 9px);
+  gap: calc(var(--kz) * 9px);
 }
 .resume .r-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: calc(var(--k) * 5px);
+  gap: calc(var(--kz) * 5px);
 }
 .resume .r-chip {
   border: 1px solid var(--r-line);
   background: #f6f7f8;
   color: var(--r-text);
   border-radius: 4px;
-  padding: calc(var(--k) * 2px) 8px;
-  font-size: calc(var(--k) * 11.5px);
+  padding: calc(var(--kz) * 2px) 8px;
+  font-size: calc(var(--kz) * 11.5px);
   font-weight: 500;
 }
 .resume .r-skillgrid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: calc(var(--k) * 3px) 14px;
+  gap: calc(var(--kz) * 3px) 14px;
 }
 .resume .r-skillgrid-item {
   position: relative;
   padding-left: 11px;
-  font-size: calc(var(--k) * 12px);
+  font-size: calc(var(--kz) * 12px);
 }
 .resume .r-skillgrid-item::before {
   content: "";
@@ -264,10 +280,10 @@
   list-style: none;
   margin: 0;
   padding: 0;
-  font-size: calc(var(--k) * 11.5px);
+  font-size: calc(var(--kz) * 11.5px);
 }
 .resume .r-contact-list li {
-  margin: calc(var(--k) * 4px) 0;
+  margin: calc(var(--kz) * 4px) 0;
   word-break: break-word;
 }
 
@@ -286,24 +302,24 @@
   line-height: 1.42;
 }
 .dens-compact .r-name {
-  font-size: calc(var(--k) * 26px);
+  font-size: calc(var(--kz) * 26px);
 }
 .dens-compact .r-exp {
-  margin-bottom: calc(var(--k) * 9px);
+  margin-bottom: calc(var(--kz) * 9px);
 }
 .dens-compact .r-bullets li {
-  margin: calc(var(--k) * 1.5px) 0;
+  margin: calc(var(--kz) * 1.5px) 0;
 }
 
 /* ---- Layout: single (base) ---------------------------------------------- */
 .lay-single .r-head {
-  padding-bottom: calc(var(--k) * 4px);
+  padding-bottom: calc(var(--kz) * 4px);
 }
 
 /* ---- Layout: centered --------------------------------------------------- */
 .lay-centered .r-head {
   text-align: center;
-  padding-bottom: calc(var(--k) * 6px);
+  padding-bottom: calc(var(--kz) * 6px);
 }
 .lay-centered .r-contact {
   justify-content: center;
@@ -313,7 +329,7 @@
 .lay-banner .r-head {
   background: var(--r-accent);
   margin: calc(-1 * var(--k) * var(--r-pad-y)) calc(-1 * var(--r-pad-x)) calc(var(--k) * 6px);
-  padding: calc(var(--k) * 34px) var(--r-pad-x) calc(var(--k) * 28px);
+  padding: calc(var(--kz) * 34px) var(--r-pad-x) calc(var(--kz) * 28px);
 }
 .lay-banner .r-name {
   color: #fff;
@@ -331,7 +347,7 @@
 /* ---- Layout: compact ---------------------------------------------------- */
 .lay-compact .r-head {
   border-bottom: 2px solid var(--r-ink);
-  padding-bottom: calc(var(--k) * 10px);
+  padding-bottom: calc(var(--kz) * 10px);
 }
 
 /* ---- Layout: timeline (experience on a rail) ---------------------------- */
@@ -356,7 +372,7 @@
   position: absolute;
   left: 6px;
   top: calc(0.4em + 10px);
-  bottom: calc(-1 * var(--k) * 14px);
+  bottom: calc(-1 * var(--kz) * 14px);
   width: 1.5px;
   background: var(--r-line);
 }
@@ -395,13 +411,13 @@
   order: 1;
 }
 .r-aside {
-  padding: calc(var(--k) * 22px) 24px calc(var(--k) * 32px);
+  padding: calc(var(--kz) * 22px) 24px calc(var(--kz) * 32px);
 }
 .lay-sidebar-left .r-main {
-  padding: calc(var(--k) * 22px) var(--r-pad-x) calc(var(--k) * 32px) 30px;
+  padding: calc(var(--kz) * 22px) var(--r-pad-x) calc(var(--kz) * 32px) 30px;
 }
 .lay-sidebar-right .r-main {
-  padding: calc(var(--k) * 22px) 30px calc(var(--k) * 32px) var(--r-pad-x);
+  padding: calc(var(--kz) * 22px) 30px calc(var(--kz) * 32px) var(--r-pad-x);
 }
 .r-aside .r-section:first-child,
 .r-main .r-section:first-child {
@@ -411,7 +427,7 @@
 .r-aside .r-skgroup {
   flex-direction: column;
   align-items: stretch;
-  gap: calc(var(--k) * 4px);
+  gap: calc(var(--kz) * 4px);
 }
 .r-aside .r-sklabel {
   width: auto;
@@ -468,7 +484,7 @@
 }
 .builder-preview {
   position: sticky;
-  top: 84px;
+  top: calc(var(--nav-h) + 20px);
 }
 
 /* Preview toolbar: label + fit status + Fit page / Fit width */

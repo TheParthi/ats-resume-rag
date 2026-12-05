@@ -386,3 +386,22 @@
     animation: none;
   }
 }
+
+/* Touch layouts: filter tabs are full-size targets, small credit links get a
+   taller invisible hit area, and no label drops under 12px. */
+@media (max-width: 1000px) {
+  .st-tab {
+    min-height: 44px;
+    padding-inline: 14px;
+  }
+  .st-tip-label,
+  .st-badge,
+  .st-tab-count {
+    font-size: 0.75rem;
+  }
+  .st-author::after {
+    content: "";
+    position: absolute;
+    inset: -12px -4px;
+  }
+}

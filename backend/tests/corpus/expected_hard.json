@@ -1,0 +1,1131 @@
+{
+ "h00-software-fresher-scan-clear.pdf": {
+  "name": "Kavya Reddy",
+  "email": "",
+  "phone": "+91 98603 20430",
+  "city": "Bengaluru",
+  "jobs": [],
+  "skills": [
+   "AWS",
+   "PostgreSQL",
+   "React"
+  ],
+  "degree_level": 2,
+  "sections": [
+   "education",
+   "projects",
+   "skills",
+   "summary"
+  ],
+  "field": "software",
+  "level": "fresher",
+  "layout": "scan-clear"
+ },
+ "h01-data-junior-scan-noisy.pdf": {
+  "name": "Arjun Gupta",
+  "email": "arjun.gupta41@example.com",
+  "phone": "+91 96697 88031",
+  "city": "Bengaluru",
+  "jobs": [
+   {
+    "company": "Coral Finance A",
+    "start": "2024-02",
+    "end": null
+   }
+  ],
+  "skills": [
+   "Pandas",
+   "Power BI",
+   "SQL"
+  ],
+  "degree_level": 2,
+  "sections": [
+   "education",
+   "experience",
+   "projects",
+   "skills",
+   "summary"
+  ],
+  "field": "data",
+  "level": "junior",
+  "layout": "scan-noisy"
+ },
+ "h02-marketing-mid-pdf-2col.pdf": {
+  "name": "Meera Pillai",
+  "email": "meera.pillai42@example.com",
+  "phone": "+91 94907 79836",
+  "city": "Hyderabad",
+  "jobs": [
+   {
+    "company": "Pioneer Pharma A",
+    "start": "2023-09",
+    "end": null
+   },
+   {
+    "company": "Brightwave Tech B",
+    "start": "2021-12",
+    "end": "2023-08"
+   }
+  ],
+  "skills": [
+   "Canva",
+   "Google Analytics",
+   "HubSpot",
+   "SEO"
+  ],
+  "degree_level": 2,
+  "sections": [
+   "education",
+   "experience",
+   "projects",
+   "skills",
+   "summary"
+  ],
+  "field": "marketing",
+  "level": "mid",
+  "layout": "pdf-2col"
+ },
+ "h03-finance-senior-scan-clear.pdf": {
+  "name": "Rahul Nair",
+  "email": "rahul.nair43@example.com",
+  "phone": "+91 94582 35841",
+  "city": "Mumbai",
+  "jobs": [
+   {
+    "company": "Orbit Health A",
+    "start": "2025-12",
+    "end": null
+   },
+   {
+    "company": "Nimbus Labs B",
+    "start": "2024-09",
+    "end": "2025-11"
+   },
+   {
+    "company": "Nimbus Labs C",
+    "start": "2021-06",
+    "end": "2024-08"
+   }
+  ],
+  "skills": [
+   "Excel",
+   "GST",
+   "SAP",
+   "Tally"
+  ],
+  "degree_level": 3,
+  "sections": [
+   "education",
+   "experience",
+   "projects",
+   "skills",
+   "summary"
+  ],
+  "field": "finance",
+  "level": "senior",
+  "layout": "scan-clear"
+ },
+ "h04-healthcare-fresher-scan-noisy.pdf": {
+  "name": "Divya Khan",
+  "email": "divya.khan44@example.com",
+  "phone": "+91 94181 75421",
+  "city": "Kochi",
+  "jobs": [],
+  "skills": [
+   "Clinical trials",
+   "EMR",
+   "Patient care"
+  ],
+  "degree_level": 3,
+  "sections": [
+   "education",
+   "projects",
+   "skills",
+   "summary"
+  ],
+  "field": "healthcare",
+  "level": "fresher",
+  "layout": "scan-noisy"
+ },
+ "h05-mechanical-junior-pdf-2col.pdf": {
+  "name": "Karthik Sharma",
+  "email": "karthik.sharma45@example.com",
+  "phone": "+91 97416 28644",
+  "city": "Chennai",
+  "jobs": [
+   {
+    "company": "Kite Media A",
+    "start": "2023-04",
+    "end": null
+   }
+  ],
+  "skills": [
+   "ANSYS",
+   "AutoCAD",
+   "SolidWorks"
+  ],
+  "degree_level": 2,
+  "sections": [
+   "education",
+   "experience",
+   "projects",
+   "skills",
+   "summary"
+  ],
+  "field": "mechanical",
+  "level": "junior",
+  "layout": "pdf-2col"
+ },
+ "h06-hr-mid-scan-clear.pdf": {
+  "name": "Ananya Rao",
+  "email": "ananya.rao46@example.com",
+  "phone": "+91 96810 76854",
+  "city": "Pune",
+  "jobs": [
+   {
+    "company": "Brightwave Tech A",
+    "start": "2025-01",
+    "end": null
+   },
+   {
+    "company": "Brightwave Tech B",
+    "start": "2022-07",
+    "end": "2025-01"
+   }
+  ],
+  "skills": [
+   "Excel",
+   "LinkedIn Recruiter",
+   "Workday"
+  ],
+  "degree_level": 1,
+  "sections": [
+   "education",
+   "experience",
+   "projects",
+   "skills",
+   "summary"
+  ],
+  "field": "hr",
+  "level": "mid",
+  "layout": "scan-clear"
+ },
+ "h07-teaching-senior-scan-noisy.pdf": {
+  "name": "Vikram Menon",
+  "email": "vikram.menon47@example.com",
+  "phone": "+91 98648 31213",
+  "city": "Bengaluru",
+  "jobs": [
+   {
+    "company": "Nimbus Labs A",
+    "start": "2025-03",
+    "end": null
+   },
+   {
+    "company": "Pioneer Pharma B",
+    "start": "2023-11",
+    "end": "2025-02"
+   },
+   {
+    "company": "Kite Media C",
+    "start": "2021-06",
+    "end": "2023-10"
+   }
+  ],
+  "skills": [
+   "Curriculum design",
+   "Google Classroom"
+  ],
+  "degree_level": 3,
+  "sections": [
+   "education",
+   "experience",
+   "projects",
+   "skills",
+   "summary"
+  ],
+  "field": "teaching",
+  "level": "senior",
+  "layout": "scan-noisy"
+ },
+ "h08-software-fresher-pdf-2col.pdf": {
+  "name": "Sneha Raman",
+  "email": "sneha.raman48@example.com",
+  "phone": "+91 99227 52682",
+  "city": "Bengaluru",
+  "jobs": [],
+  "skills": [
+   "Java",
+   "PostgreSQL",
+   "Python"
+  ],
+  "degree_level": 2,
+  "sections": [
+   "education",
+   "projects",
+   "skills",
+   "summary"
+  ],
+  "field": "software",
+  "level": "fresher",
+  "layout": "pdf-2col"
+ },
+ "h09-data-junior-scan-clear.pdf": {
+  "name": "Rohan Das",
+  "email": "",
+  "phone": "+91 98139 65030",
+  "city": "Coimbatore",
+  "jobs": [
+   {
+    "company": "Delta Motors A",
+    "start": "2023-04",
+    "end": null
+   }
+  ],
+  "skills": [
+   "Excel",
+   "Pandas",
+   "Python",
+   "Tableau"
+  ],
+  "degree_level": 4,
+  "sections": [
+   "education",
+   "experience",
+   "projects",
+   "skills",
+   "summary"
+  ],
+  "field": "data",
+  "level": "junior",
+  "layout": "scan-clear"
+ },
+ "h10-marketing-mid-scan-noisy.pdf": {
+  "name": "Priya Iyer",
+  "email": "priya.iyer50@example.com",
+  "phone": "",
+  "city": "Kochi",
+  "jobs": [
+   {
+    "company": "Brightwave Tech A",
+    "start": "2024-12",
+    "end": null
+   },
+   {
+    "company": "Delta Motors B",
+    "start": "2022-09",
+    "end": "2024-11"
+   }
+  ],
+  "skills": [
+   "Canva",
+   "Google Analytics",
+   "HubSpot",
+   "SEO"
+  ],
+  "degree_level": 2,
+  "sections": [
+   "education",
+   "experience",
+   "projects",
+   "skills",
+   "summary"
+  ],
+  "field": "marketing",
+  "level": "mid",
+  "layout": "scan-noisy"
+ },
+ "h11-finance-senior-pdf-2col.pdf": {
+  "name": "Aditya Fernandes",
+  "email": "aditya.fernandes51@example.com",
+  "phone": "+91 94728 88080",
+  "city": "Bengaluru",
+  "jobs": [
+   {
+    "company": "Acme Retail A",
+    "start": "2023-10",
+    "end": null
+   },
+   {
+    "company": "Pioneer Pharma B",
+    "start": "2022-12",
+    "end": "2023-09"
+   },
+   {
+    "company": "Lotus Schools C",
+    "start": "2021-07",
+    "end": "2022-11"
+   }
+  ],
+  "skills": [
+   "Excel",
+   "GST",
+   "SAP",
+   "Tally"
+  ],
+  "degree_level": 2,
+  "sections": [
+   "education",
+   "experience",
+   "projects",
+   "skills",
+   "summary"
+  ],
+  "field": "finance",
+  "level": "senior",
+  "layout": "pdf-2col"
+ },
+ "h12-healthcare-fresher-scan-clear.pdf": {
+  "name": "Lakshmi Reddy",
+  "email": "lakshmi.reddy52@example.com",
+  "phone": "+91 92575 88735",
+  "city": "Pune",
+  "jobs": [],
+  "skills": [
+   "Clinical trials",
+   "EMR",
+   "Patient care"
+  ],
+  "degree_level": 2,
+  "sections": [
+   "education",
+   "projects",
+   "skills",
+   "summary"
+  ],
+  "field": "healthcare",
+  "level": "fresher",
+  "layout": "scan-clear"
+ },
+ "h13-mechanical-junior-scan-noisy.pdf": {
+  "name": "Nikhil Gupta",
+  "email": "nikhil.gupta53@example.com",
+  "phone": "+91 94749 42587",
+  "city": "Bengaluru",
+  "jobs": [
+   {
+    "company": "Lotus Schools A",
+    "start": "2025-04",
+    "end": null
+   }
+  ],
+  "skills": [
+   "ANSYS",
+   "AutoCAD",
+   "SolidWorks"
+  ],
+  "degree_level": 3,
+  "sections": [
+   "education",
+   "experience",
+   "projects",
+   "skills",
+   "summary"
+  ],
+  "field": "mechanical",
+  "level": "junior",
+  "layout": "scan-noisy"
+ },
+ "h14-hr-mid-pdf-2col.pdf": {
+  "name": "Fatima Pillai",
+  "email": "fatima.pillai54@example.com",
+  "phone": "+91 94106 41099",
+  "city": "Coimbatore",
+  "jobs": [
+   {
+    "company": "Brightwave Tech A",
+    "start": "2024-07",
+    "end": null
+   },
+   {
+    "company": "Delta Motors B",
+    "start": "2023-07",
+    "end": "2024-06"
+   }
+  ],
+  "skills": [
+   "Excel",
+   "LinkedIn Recruiter",
+   "Workday"
+  ],
+  "degree_level": 3,
+  "sections": [
+   "education",
+   "experience",
+   "projects",
+   "skills",
+   "summary"
+  ],
+  "field": "hr",
+  "level": "mid",
+  "layout": "pdf-2col"
+ },
+ "h15-teaching-senior-scan-clear.pdf": {
+  "name": "Joseph Nair",
+  "email": "joseph.nair55@example.com",
+  "phone": "+91 94531 29266",
+  "city": "Pune",
+  "jobs": [
+   {
+    "company": "Acme Retail A",
+    "start": "2024-08",
+    "end": null
+   },
+   {
+    "company": "Pioneer Pharma B",
+    "start": "2023-11",
+    "end": "2024-07"
+   },
+   {
+    "company": "Nimbus Labs C",
+    "start": "2020-03",
+    "end": "2023-10"
+   }
+  ],
+  "skills": [
+   "Curriculum design",
+   "Google Classroom"
+  ],
+  "degree_level": 2,
+  "sections": [
+   "education",
+   "experience",
+   "projects",
+   "skills",
+   "summary"
+  ],
+  "field": "teaching",
+  "level": "senior",
+  "layout": "scan-clear"
+ },
+ "h16-software-fresher-scan-noisy.pdf": {
+  "name": "Harini Khan",
+  "email": "harini.khan56@example.com",
+  "phone": "+91 98807 35710",
+  "city": "Chennai",
+  "jobs": [],
+  "skills": [
+   "AWS",
+   "Docker",
+   "Java",
+   "React"
+  ],
+  "degree_level": 1,
+  "sections": [
+   "education",
+   "projects",
+   "skills",
+   "summary"
+  ],
+  "field": "software",
+  "level": "fresher",
+  "layout": "scan-noisy"
+ },
+ "h17-data-junior-pdf-2col.pdf": {
+  "name": "Suresh Sharma",
+  "email": "suresh.sharma57@example.com",
+  "phone": "+91 91559 51225",
+  "city": "Pune",
+  "jobs": [
+   {
+    "company": "Kite Media A",
+    "start": "2023-12",
+    "end": null
+   }
+  ],
+  "skills": [
+   "Excel",
+   "Power BI",
+   "SQL",
+   "Tableau"
+  ],
+  "degree_level": 3,
+  "sections": [
+   "education",
+   "experience",
+   "projects",
+   "skills",
+   "summary"
+  ],
+  "field": "data",
+  "level": "junior",
+  "layout": "pdf-2col"
+ },
+ "h18-marketing-mid-scan-clear.pdf": {
+  "name": "Aisha Rao",
+  "email": "",
+  "phone": "+91 95056 47485",
+  "city": "Bengaluru",
+  "jobs": [
+   {
+    "company": "Brightwave Tech A",
+    "start": "2023-06",
+    "end": null
+   },
+   {
+    "company": "Pioneer Pharma B",
+    "start": "2020-09",
+    "end": "2023-05"
+   }
+  ],
+  "skills": [
+   "Canva",
+   "Google Analytics",
+   "HubSpot",
+   "SEO"
+  ],
+  "degree_level": 2,
+  "sections": [
+   "education",
+   "experience",
+   "projects",
+   "skills",
+   "summary"
+  ],
+  "field": "marketing",
+  "level": "mid",
+  "layout": "scan-clear"
+ },
+ "h19-finance-senior-scan-noisy.pdf": {
+  "name": "Manoj Menon",
+  "email": "manoj.menon59@example.com",
+  "phone": "+91 93410 51621",
+  "city": "Kochi",
+  "jobs": [
+   {
+    "company": "Orbit Health A",
+    "start": "2024-06",
+    "end": null
+   },
+   {
+    "company": "Brightwave Tech B",
+    "start": "2022-03",
+    "end": "2024-05"
+   },
+   {
+    "company": "Kite Media C",
+    "start": "2020-08",
+    "end": "2022-02"
+   }
+  ],
+  "skills": [
+   "Excel",
+   "GST",
+   "SAP",
+   "Tally"
+  ],
+  "degree_level": 4,
+  "sections": [
+   "education",
+   "experience",
+   "projects",
+   "skills",
+   "summary"
+  ],
+  "field": "finance",
+  "level": "senior",
+  "layout": "scan-noisy"
+ },
+ "h20-healthcare-fresher-pdf-2col.pdf": {
+  "name": "Kavya Raman",
+  "email": "kavya.raman60@example.com",
+  "phone": "+91 98759 62165",
+  "city": "Bengaluru",
+  "jobs": [],
+  "skills": [
+   "Clinical trials",
+   "EMR",
+   "Patient care"
+  ],
+  "degree_level": 2,
+  "sections": [
+   "education",
+   "projects",
+   "skills",
+   "summary"
+  ],
+  "field": "healthcare",
+  "level": "fresher",
+  "layout": "pdf-2col"
+ },
+ "h21-mechanical-junior-scan-clear.pdf": {
+  "name": "Arjun Das",
+  "email": "arjun.das61@example.com",
+  "phone": "",
+  "city": "Bengaluru",
+  "jobs": [
+   {
+    "company": "Coral Finance A",
+    "start": "2023-10",
+    "end": null
+   }
+  ],
+  "skills": [
+   "ANSYS",
+   "AutoCAD",
+   "SolidWorks"
+  ],
+  "degree_level": 2,
+  "sections": [
+   "education",
+   "experience",
+   "projects",
+   "skills",
+   "summary"
+  ],
+  "field": "mechanical",
+  "level": "junior",
+  "layout": "scan-clear"
+ },
+ "h22-hr-mid-scan-noisy.pdf": {
+  "name": "Meera Iyer",
+  "email": "meera.iyer62@example.com",
+  "phone": "+91 93119 85507",
+  "city": "Bengaluru",
+  "jobs": [
+   {
+    "company": "Delta Motors A",
+    "start": "2023-08",
+    "end": null
+   },
+   {
+    "company": "Kite Media B",
+    "start": "2021-07",
+    "end": "2023-07"
+   }
+  ],
+  "skills": [
+   "Excel",
+   "LinkedIn Recruiter",
+   "Workday"
+  ],
+  "degree_level": 2,
+  "sections": [
+   "education",
+   "experience",
+   "projects",
+   "skills",
+   "summary"
+  ],
+  "field": "hr",
+  "level": "mid",
+  "layout": "scan-noisy"
+ },
+ "h23-teaching-senior-pdf-2col.pdf": {
+  "name": "Rahul Fernandes",
+  "email": "rahul.fernandes63@example.com",
+  "phone": "+91 97330 44790",
+  "city": "Bengaluru",
+  "jobs": [
+   {
+    "company": "Coral Finance A",
+    "start": "2025-10",
+    "end": null
+   },
+   {
+    "company": "Lotus Schools B",
+    "start": "2024-10",
+    "end": "2025-09"
+   },
+   {
+    "company": "Nimbus Labs C",
+    "start": "2021-08",
+    "end": "2024-09"
+   }
+  ],
+  "skills": [
+   "Curriculum design",
+   "Google Classroom"
+  ],
+  "degree_level": 3,
+  "sections": [
+   "education",
+   "experience",
+   "projects",
+   "skills",
+   "summary"
+  ],
+  "field": "teaching",
+  "level": "senior",
+  "layout": "pdf-2col"
+ },
+ "h24-software-fresher-scan-clear.pdf": {
+  "name": "Divya Reddy",
+  "email": "divya.reddy64@example.com",
+  "phone": "+91 95126 16572",
+  "city": "Hyderabad",
+  "jobs": [],
+  "skills": [
+   "Docker",
+   "Java",
+   "PostgreSQL",
+   "React"
+  ],
+  "degree_level": 3,
+  "sections": [
+   "education",
+   "projects",
+   "skills",
+   "summary"
+  ],
+  "field": "software",
+  "level": "fresher",
+  "layout": "scan-clear"
+ },
+ "h25-data-junior-scan-noisy.pdf": {
+  "name": "Karthik Gupta",
+  "email": "karthik.gupta65@example.com",
+  "phone": "+91 92960 24535",
+  "city": "Bengaluru",
+  "jobs": [
+   {
+    "company": "Brightwave Tech A",
+    "start": "2023-01",
+    "end": null
+   }
+  ],
+  "skills": [
+   "Excel",
+   "Pandas",
+   "Power BI",
+   "SQL",
+   "Tableau"
+  ],
+  "degree_level": 2,
+  "sections": [
+   "education",
+   "experience",
+   "projects",
+   "skills",
+   "summary"
+  ],
+  "field": "data",
+  "level": "junior",
+  "layout": "scan-noisy"
+ },
+ "h26-marketing-mid-pdf-2col.pdf": {
+  "name": "Ananya Pillai",
+  "email": "ananya.pillai66@example.com",
+  "phone": "+91 98315 45055",
+  "city": "Hyderabad",
+  "jobs": [
+   {
+    "company": "Coral Finance A",
+    "start": "2023-08",
+    "end": null
+   },
+   {
+    "company": "Coral Finance B",
+    "start": "2022-08",
+    "end": "2023-07"
+   }
+  ],
+  "skills": [
+   "Canva",
+   "Google Analytics",
+   "SEO"
+  ],
+  "degree_level": 1,
+  "sections": [
+   "education",
+   "experience",
+   "projects",
+   "skills",
+   "summary"
+  ],
+  "field": "marketing",
+  "level": "mid",
+  "layout": "pdf-2col"
+ },
+ "h27-finance-senior-scan-clear.pdf": {
+  "name": "Vikram Nair",
+  "email": "",
+  "phone": "+91 93847 38192",
+  "city": "Pune",
+  "jobs": [
+   {
+    "company": "Coral Finance A",
+    "start": "2025-06",
+    "end": null
+   },
+   {
+    "company": "Orbit Health B",
+    "start": "2024-05",
+    "end": "2025-05"
+   },
+   {
+    "company": "Acme Retail C",
+    "start": "2021-10",
+    "end": "2024-04"
+   }
+  ],
+  "skills": [
+   "Excel",
+   "GST",
+   "SAP",
+   "Tally"
+  ],
+  "degree_level": 3,
+  "sections": [
+   "education",
+   "experience",
+   "projects",
+   "skills",
+   "summary"
+  ],
+  "field": "finance",
+  "level": "senior",
+  "layout": "scan-clear"
+ },
+ "h28-healthcare-fresher-scan-noisy.pdf": {
+  "name": "Sneha Khan",
+  "email": "sneha.khan68@example.com",
+  "phone": "+91 97831 53533",
+  "city": "Kochi",
+  "jobs": [],
+  "skills": [
+   "Clinical trials",
+   "EMR",
+   "Patient care"
+  ],
+  "degree_level": 2,
+  "sections": [
+   "education",
+   "projects",
+   "skills",
+   "summary"
+  ],
+  "field": "healthcare",
+  "level": "fresher",
+  "layout": "scan-noisy"
+ },
+ "h29-mechanical-junior-pdf-2col.pdf": {
+  "name": "Rohan Sharma",
+  "email": "rohan.sharma69@example.com",
+  "phone": "+91 99005 43412",
+  "city": "Kochi",
+  "jobs": [
+   {
+    "company": "Kite Media A",
+    "start": "2024-06",
+    "end": null
+   }
+  ],
+  "skills": [
+   "ANSYS",
+   "AutoCAD",
+   "SolidWorks"
+  ],
+  "degree_level": 4,
+  "sections": [
+   "education",
+   "experience",
+   "projects",
+   "skills",
+   "summary"
+  ],
+  "field": "mechanical",
+  "level": "junior",
+  "layout": "pdf-2col"
+ },
+ "h30-hr-mid-scan-clear.pdf": {
+  "name": "Priya Rao",
+  "email": "priya.rao70@example.com",
+  "phone": "+91 99025 43380",
+  "city": "Chennai",
+  "jobs": [
+   {
+    "company": "Kite Media A",
+    "start": "2024-04",
+    "end": null
+   },
+   {
+    "company": "Delta Motors B",
+    "start": "2022-05",
+    "end": "2024-03"
+   }
+  ],
+  "skills": [
+   "Excel",
+   "LinkedIn Recruiter",
+   "Workday"
+  ],
+  "degree_level": 2,
+  "sections": [
+   "education",
+   "experience",
+   "projects",
+   "skills",
+   "summary"
+  ],
+  "field": "hr",
+  "level": "mid",
+  "layout": "scan-clear"
+ },
+ "h31-teaching-senior-scan-noisy.pdf": {
+  "name": "Aditya Menon",
+  "email": "aditya.menon71@example.com",
+  "phone": "+91 98257 31585",
+  "city": "Chennai",
+  "jobs": [
+   {
+    "company": "Coral Finance A",
+    "start": "2025-09",
+    "end": null
+   },
+   {
+    "company": "Acme Retail B",
+    "start": "2024-04",
+    "end": "2025-08"
+   },
+   {
+    "company": "Delta Motors C",
+    "start": "2022-08",
+    "end": "2024-03"
+   }
+  ],
+  "skills": [
+   "Curriculum design",
+   "Google Classroom"
+  ],
+  "degree_level": 2,
+  "sections": [
+   "education",
+   "experience",
+   "projects",
+   "skills",
+   "summary"
+  ],
+  "field": "teaching",
+  "level": "senior",
+  "layout": "scan-noisy"
+ },
+ "h32-software-fresher-pdf-2col.pdf": {
+  "name": "Lakshmi Raman",
+  "email": "lakshmi.raman72@example.com",
+  "phone": "",
+  "city": "Hyderabad",
+  "jobs": [],
+  "skills": [
+   "AWS",
+   "Git",
+   "Java",
+   "PostgreSQL",
+   "Python"
+  ],
+  "degree_level": 2,
+  "sections": [
+   "education",
+   "projects",
+   "skills",
+   "summary"
+  ],
+  "field": "software",
+  "level": "fresher",
+  "layout": "pdf-2col"
+ },
+ "h33-data-junior-scan-clear.pdf": {
+  "name": "Nikhil Das",
+  "email": "nikhil.das73@example.com",
+  "phone": "+91 99470 31540",
+  "city": "Pune",
+  "jobs": [
+   {
+    "company": "Kite Media A",
+    "start": "2023-08",
+    "end": null
+   }
+  ],
+  "skills": [
+   "Pandas",
+   "Power BI",
+   "Python"
+  ],
+  "degree_level": 3,
+  "sections": [
+   "education",
+   "experience",
+   "projects",
+   "skills",
+   "summary"
+  ],
+  "field": "data",
+  "level": "junior",
+  "layout": "scan-clear"
+ },
+ "h34-marketing-mid-scan-noisy.pdf": {
+  "name": "Fatima Iyer",
+  "email": "fatima.iyer74@example.com",
+  "phone": "+91 95907 68749",
+  "city": "Bengaluru",
+  "jobs": [
+   {
+    "company": "Delta Motors A",
+    "start": "2023-04",
+    "end": null
+   },
+   {
+    "company": "Delta Motors B",
+    "start": "2020-07",
+    "end": "2023-03"
+   }
+  ],
+  "skills": [
+   "Canva",
+   "Google Analytics",
+   "HubSpot",
+   "SEO"
+  ],
+  "degree_level": 3,
+  "sections": [
+   "education",
+   "experience",
+   "projects",
+   "skills",
+   "summary"
+  ],
+  "field": "marketing",
+  "level": "mid",
+  "layout": "scan-noisy"
+ },
+ "h35-finance-senior-pdf-2col.pdf": {
+  "name": "Joseph Fernandes",
+  "email": "joseph.fernandes75@example.com",
+  "phone": "+91 95294 69660",
+  "city": "Pune",
+  "jobs": [
+   {
+    "company": "Coral Finance A",
+    "start": "2024-10",
+    "end": null
+   },
+   {
+    "company": "Delta Motors B",
+    "start": "2021-05",
+    "end": "2024-09"
+   },
+   {
+    "company": "Brightwave Tech C",
+    "start": "2018-06",
+    "end": "2021-04"
+   }
+  ],
+  "skills": [
+   "Excel",
+   "GST",
+   "SAP",
+   "Tally"
+  ],
+  "degree_level": 2,
+  "sections": [
+   "education",
+   "experience",
+   "projects",
+   "skills",
+   "summary"
+  ],
+  "field": "finance",
+  "level": "senior",
+  "layout": "pdf-2col"
+ }
+}

@@ -17,7 +17,7 @@ import threading
 from pathlib import Path
 
 MAX_CHARS = 60_000             # about 10,000 words; a resume has under 2,000
-TIME_LIMIT = 25                # seconds
+TIME_LIMIT = 60                # seconds; a scanned PDF needs text recognition (about 10-20 s)
 MEMORY_LIMIT = 700 * 1024 * 1024
 _workers = threading.BoundedSemaphore(2)
 
@@ -98,9 +98,20 @@ def extract_text(filename: str, data: bytes) -> dict:
                          f"“{' '.join(hidden)[:90]}”"))
     words = text.split()
     needs_ocr = kind == "pdf" and len(words) < 30 and doc["pictures"] > 0
+    method = "text"
     if needs_ocr:
-        warnings.append(("scanned", "This PDF is a picture of a resume, so its text can't be read. "
-                         "Upload a PDF or DOCX saved from Word or Google Docs."))
+        try:
+            from .resume.ocr import read_scanned
+            scan = read_scanned(data)
+            ocr_text = "\n\n".join("\n".join(_clean(l["text"]) for l in page) for page in scan["lines"]).strip()
+        except Exception:  # noqa: BLE001 - recognition failing must not lose the upload
+            scan, ocr_text = None, ""
+        if len(ocr_text.split()) >= 30:
+            text, words, method, needs_ocr = ocr_text[:MAX_CHARS], ocr_text.split(), "ocr", False
+            warnings = [w for w in warnings if w[0] != "two_columns"] + scan["warnings"]
+        else:
+            warnings.append(("scanned", "This PDF is a picture of a resume and its text couldn't be read clearly. "
+                             "Upload a PDF or DOCX saved from Word or Google Docs."))
     elif len(words) < 30 and not any(c == "damaged" for c, _ in warnings):
         warnings.append(("little_text", "Very little text was found in this file."))
     return {
@@ -110,6 +121,7 @@ def extract_text(filename: str, data: bytes) -> dict:
         "char_count": len(text),
         "word_count": len(words),
         "needs_ocr": needs_ocr,
+        "method": method,
         "text": text,
         "links": list(dict.fromkeys(doc["links"]))[:20],
         "warnings": [{"code": c, "message": m} for c, m in warnings],

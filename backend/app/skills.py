@@ -18,6 +18,8 @@ IMPLIES = {
     "JavaScript": {"TypeScript", "React", "Angular", "Vue", "Next.js", "Node.js", "jQuery"},
     "HTML": {"React", "Angular", "Vue"},
     "Git": {"GitHub", "GitLab", "Bitbucket"},
+    "Python": {"Django", "Flask", "FastAPI", "Pandas", "NumPy", "scikit-learn", "PyTorch", "TensorFlow"},
+    "Java": {"Spring Boot", "Spring"},
 }
 # Close relatives: worth a "partly", never a full match.
 FAMILIES = [
@@ -52,6 +54,9 @@ def _plain_in_sentence(canon: str, text: str) -> bool:
             if re.search(rf"(?i)(?<![\w-]){re.escape(form)}(?![\w-])", text):
                 return True
     word = re.escape(canon.split()[0])
+    if re.search(rf"(?<![\w-]){word}\s+(?:models?|sheets?|spreadsheets?|dashboards?|macros?|formulas?|workbooks?|reports?|"
+                 r"scripts?|code|apps?|applications?|services?|components?|pipelines?|jobs?|charts?|templates?|vouchers?)\b", text):
+        return True                                        # "Built Excel models", "Spark jobs" (case-sensitive name)
     # A capitalised word right after it makes a name: "Scala Foods", "Spark AR" (but "Spark SQL" is a tool).
     for m in re.finditer(rf"(?i:{_TOOL_CONTEXT}{word})(?![\w-])", text):
         after = re.match(r"\s+([A-Z][\w.+#]*)", text[m.end():])
@@ -62,19 +67,24 @@ def _plain_in_sentence(canon: str, text: str) -> bool:
 
 def techs_by_line(r: Resume) -> dict[str, list[Line]]:
     out: dict[str, list[Line]] = {}
+    # A company's name is not evidence of a skill ("MySQL Cafe", "Snowflake Foods"): it is left out of job title lines.
+    companies = {n: j.company for j in r.jobs for n in j.lines if j.company and len(j.company) >= 3}
     for line in r.lines:
         if line.heading:
             continue
+        text = line.text
+        if line.n in companies:
+            text = re.sub(re.escape(companies[line.n]), " ", text, flags=re.I)
         found: list[str] = []
-        _scan_techs(line.text, False, found)
+        _scan_techs(text, False, found)
         # Short names ("R", "Go", "C") only count as an item in a list of skills.
         if line.section in ("skills", "certifications") or len(found) >= 2:
-            for item in re.split(r"[,;|/•()]|\s{2,}|:| and ", line.text):
+            for item in re.split(r"[,;|/•()]|\s{2,}|:| and ", text):
                 if item.strip() and len(item.split()) <= 3:
                     _scan_techs(item.strip(), len(item.split()) == 1, found)
         listed = line.section in ("skills", "certifications") or len(found) >= 3
         for t in dict.fromkeys(found):
-            if t in AMBIGUOUS and not listed and not _plain_in_sentence(t, line.text):
+            if t in AMBIGUOUS and not listed and not _plain_in_sentence(t, text):
                 continue
             out.setdefault(t, []).append(line)
     return out
@@ -102,7 +112,11 @@ def find(term: str, r: Resume, techs: dict[str, list[Line]] | None = None) -> Fo
     canon = tech_canonical(term)
     if canon:
         if canon in techs:
-            return _grade(techs[canon])
+            own = _grade(techs[canon])
+            if own.status == "shown":
+                return own
+            used = next((s for s in IMPLIES.get(canon, ()) if s in techs and _grade(techs[s]).status == "shown"), None)
+            return _grade(techs[used], via=used) if used else own   # "Python" listed, Django used: shown
         for specific in IMPLIES.get(canon, ()):
             if specific in techs:
                 return _grade(techs[specific], via=specific)

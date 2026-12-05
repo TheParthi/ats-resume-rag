@@ -28,7 +28,7 @@ export interface ResumeEdit {
 }
 export interface ResumeDocument {
   schema: "resume/1";
-  source: { format: "pdf" | "docx" | "txt" | "text"; filename: string; pages: number | null; method: "text"; read_at: string };
+  source: { format: "pdf" | "docx" | "txt" | "text"; filename: string; pages: number | null; method: "text" | "ocr"; read_at: string };
   lines: ResumeLine[];
   links: string[];
   warnings: { code: string; message: string }[];

@@ -82,7 +82,7 @@ class Source(_Strict):
     format: Literal["pdf", "docx", "txt", "text"]
     filename: str = Field(default="", max_length=200)
     pages: int | None = None
-    method: Literal["text"] = "text"
+    method: Literal["text", "ocr"] = "text"
     read_at: str = Field(default="", max_length=40)
 
 
@@ -133,9 +133,10 @@ def _value(text: str, r: Resume, confidence: float) -> Value | None:
 
 def build(text: str, *, fmt: str = "text", filename: str = "", pages: int | None = None,
           links: list[str] | None = None, warnings: list[dict] | None = None,
-          edits: list[Edit] | None = None, read_at: str = "") -> ResumeDocument:
+          edits: list[Edit] | None = None, read_at: str = "", method: str = "text") -> ResumeDocument:
     """Text read from a file (or pasted) -> a ResumeDocument. Rules only, so always the same result."""
     r = analyze_text(text, links)
+    ocr = 0.75 if method == "ocr" else 1.0   # text recognition can misread: trust it less
     techs = techs_by_line(r)
     work = {"experience", "projects", "achievements", "volunteering"}
     work_text = " ".join(l.text.lower() for l in r.lines if l.section in work)
@@ -144,16 +145,16 @@ def build(text: str, *, fmt: str = "text", filename: str = "", pages: int | None
             techs[name] = ls + [l for l in r.lines if l.section in work and name.lower() in l.text.lower()]
     doc = ResumeDocument(
         source=Source(format=fmt if fmt in ("pdf", "docx", "txt") else "text", filename=filename[:200], pages=pages,
-                      read_at=read_at or datetime.now(timezone.utc).isoformat(timespec="seconds")),
+                      method="ocr" if method == "ocr" else "text", read_at=read_at or datetime.now(timezone.utc).isoformat(timespec="seconds")),
         lines=[Line(n=l.n, text=l.text[:MAX_LINE], section=l.section, heading=l.heading) for l in r.lines[:MAX_LINES]],
         links=r.links[:20],
         warnings=[Warning_(**w) for w in (warnings or [])][:40],
         section_order=r.sections,
         contact={
-            "name": _value(r.name, r, 0.8),
-            "email": _value((r.emails or [""])[0], r, 0.99),
-            "phone": _value((r.phones or [""])[0], r, 0.95),
-            "location": _value(r.location, r, 0.7),
+            "name": _value(r.name, r, 0.8 * ocr),
+            "email": _value((r.emails or [""])[0], r, 0.99 * ocr),
+            "phone": _value((r.phones or [""])[0], r, 0.95 * ocr),
+            "location": _value(r.location, r, 0.7 * ocr),
         },
         summary=[l.n for l in r.section("summary")],
         experience=[Job(role=j.role[:200], company=j.company[:200], start=f"{j.start:%Y-%m}",
@@ -178,10 +179,10 @@ def rebuild(doc: ResumeDocument) -> ResumeDocument:
     """What the server uses: the structure recomputed from the document's own lines. Everything the
     browser sent except the text, the file facts, the read warnings and the visitor's edits is ignored."""
     read_codes = {"hidden_text", "contact_in_header", "text_boxes", "two_columns", "tables", "damaged", "scanned",
-                  "little_text", "too_long", "too_many_pages"}
+                  "little_text", "too_long", "too_many_pages", "read_from_picture", "unclear_scan"}
     return build(doc.text(), fmt=doc.source.format, filename=doc.source.filename, pages=doc.source.pages,
                  links=doc.links, warnings=[w.model_dump() for w in doc.warnings if w.code in read_codes],
-                 edits=doc.edits, read_at=doc.source.read_at)
+                 edits=doc.edits, read_at=doc.source.read_at, method=doc.source.method)
 
 
 def validate_edit(path: str, value: str) -> str | None:

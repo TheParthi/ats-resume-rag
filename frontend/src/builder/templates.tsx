@@ -1,13 +1,15 @@
 import { Fragment, type CSSProperties, type ReactNode } from "react";
 import {
   customKey,
+  sectionTitle,
   type ResumeData,
   type ExperienceEntry,
   type EducationEntry,
   type SkillGroup,
   type TemplateId,
 } from "./model";
-import { getSpec, type SkillsStyle, type TemplateSpec } from "./templateSpecs";
+import { type SkillsStyle } from "./templateSpecs";
+import { resolveDesign, isSidebarLayout, type Design } from "./style";
 import "./resume.css";
 
 /* -------------------------------------------------------------------------
@@ -144,7 +146,9 @@ function ContactSection({ items }: { items: string[] }) {
   );
 }
 
-function ResumeDoc({ data, spec }: { data: ResumeData; spec: TemplateSpec }) {
+function ResumeDoc({ data, design }: { data: ResumeData; design: Design }) {
+  const spec = design.spec;
+  const hidden = new Set(data.hidden ?? []);
   const cls = [
     "resume",
     `lay-${spec.layout}`,
@@ -153,6 +157,7 @@ function ResumeDoc({ data, spec }: { data: ResumeData; spec: TemplateSpec }) {
     spec.rule ? "has-rule" : "",
     spec.uppercaseTitles ? "upper" : "",
     spec.sidebarTone ? `aside-${spec.sidebarTone}` : "",
+    ...design.classes,
   ]
     .filter(Boolean)
     .join(" ");
@@ -160,14 +165,15 @@ function ResumeDoc({ data, spec }: { data: ResumeData; spec: TemplateSpec }) {
   const style = {
     "--r-accent": spec.accent,
     "--r-accent-soft": spec.accentSoft,
+    ...design.css,
   } as CSSProperties;
 
-  const isSidebar = spec.layout === "sidebar-left" || spec.layout === "sidebar-right";
+  const isSidebar = isSidebarLayout(spec.layout);
   const contact = contactItems(data);
   const groups = skillGroupsOf(data);
 
   const summaryEl = data.summary ? (
-    <Section title="Profile">
+    <Section title={sectionTitle(data, "summary", design.ats)}>
       <p className="r-summary">{data.summary}</p>
     </Section>
   ) : null;
@@ -214,6 +220,8 @@ function ResumeDoc({ data, spec }: { data: ResumeData; spec: TemplateSpec }) {
       </Section>
     );
   }
+  // Hidden sections stay in the data but are not drawn (and so not printed or exported).
+  for (const k of hidden) delete blocks[k];
   // The user's order first, then anything not listed (defensive).
   const order = data.sectionOrder ?? [];
   const keys = [
@@ -255,7 +263,8 @@ function ResumeDoc({ data, spec }: { data: ResumeData; spec: TemplateSpec }) {
   );
 }
 
-// Renders `data` using the chosen template (falls back to the default).
+// Renders `data` using the chosen template (falls back to the default), with the user's
+// design choices and mode from `data.style` applied (see style.ts).
 export function ResumePreview({
   data,
   templateId,
@@ -263,5 +272,5 @@ export function ResumePreview({
   data: ResumeData;
   templateId: TemplateId;
 }) {
-  return <ResumeDoc data={data} spec={getSpec(templateId)} />;
+  return <ResumeDoc data={data} design={resolveDesign(templateId, data.style)} />;
 }

@@ -1,4 +1,5 @@
-import { Suspense, useEffect, useState, type ChangeEvent } from "react";
+import { Suspense, useEffect, useRef, useState, type ChangeEvent } from "react";
+import { useScrollReveal } from "./useScrollReveal";
 import { NavLink, Outlet, Link, useLocation } from "react-router-dom";
 import { useResume } from "../context/ResumeContext";
 import { useUpload } from "./useUpload";
@@ -15,10 +16,12 @@ import {
   IconUpload,
   IconSearch,
   IconBolt,
+  IconTarget,
 } from "./icons";
 
 const NAV = [
   { to: "/", label: "Dashboard", Icon: IconDashboard, end: true },
+  { to: "/start", label: "Start here", Icon: IconTarget },
   { to: "/jobs", label: "Jobs", Icon: IconSearch },
   { to: "/pulse", label: "Pulse", Icon: IconBolt },
   { to: "/analyze", label: "ATS Score", Icon: IconGauge },
@@ -29,6 +32,73 @@ const NAV = [
   { to: "/builder", label: "Builder", Icon: IconSparkle },
   { to: "/tracker", label: "Tracker", Icon: IconList },
 ];
+
+/** Desktop header: the single-purpose AI tools sit under one "Tools" menu so the row fits and lines up. */
+const TOOLS = ["/analyze", "/keywords", "/cover-letter", "/interview"];
+const HEADER: (string | "tools")[] = ["/", "/start", "/jobs", "/pulse", "tools", "/templates", "/builder", "/tracker"];
+
+function ToolsMenu() {
+  const { pathname } = useLocation();
+  const [open, setOpen] = useState(false);
+  const wrap = useRef<HTMLDivElement>(null);
+  const btn = useRef<HTMLButtonElement>(null);
+  const active = TOOLS.some((t) => pathname === t || pathname.startsWith(t + "/"));
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      if (!wrap.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setOpen(false);
+        btn.current?.focus();
+      }
+    };
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+  return (
+    <div className="topnav-menu" ref={wrap}>
+      <button
+        ref={btn}
+        type="button"
+        className={"topnav-link" + (active ? " active" : "")}
+        aria-expanded={open}
+        aria-controls="topnav-tools"
+        onClick={() => setOpen((o) => !o)}
+      >
+        <IconGauge />
+        Tools
+        <svg className={"topnav-caret" + (open ? " is-open" : "")} viewBox="0 0 12 12" aria-hidden="true">
+          <path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </button>
+      {open && (
+        <ul id="topnav-tools" className="topnav-dropdown">
+          {TOOLS.map((to) => {
+            const { label, Icon } = NAV.find((n) => n.to === to)!;
+            return (
+              <li key={to}>
+                <NavLink
+                  to={to}
+                  onClick={() => setOpen(false)}
+                  className={({ isActive }) => "topnav-drop-link" + (isActive ? " active" : "")}
+                >
+                  <Icon />
+                  {label}
+                </NavLink>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}
 
 /** Phone tab bar: the four most-used pages; everything else is under "More". */
 const TABS = ["/", "/jobs", "/pulse", "/tracker"];
@@ -69,7 +139,7 @@ function TabBar() {
         })}
         <button
           type="button"
-          className={"tabbar-item" + (more.some((n) => n.to === pathname) ? " active" : "")}
+          className={"tabbar-item" + (more.some((n) => n.to === pathname || pathname.startsWith(n.to + "/")) ? " active" : "")}
           aria-expanded={open}
           aria-controls="tabbar-more"
           onClick={() => setOpen((o) => !o)}
@@ -92,25 +162,33 @@ function Footer() {
   const year = new Date().getFullYear();
   return (
     <footer className="footer">
-      <div className="footer-glow" aria-hidden="true" />
       <div className="footer-inner">
         <div className="footer-brand">
           <Link to="/" className="footer-logo">
             <BrandMark />
             Landed
           </Link>
-          <p>
-            Score, optimize and build an ATS-ready resume — against any job, in
-            seconds. Free, no sign-up.
-          </p>
+          <p>Score, optimise and build an ATS-ready resume for any job, in seconds.</p>
           <span className="footer-tag">
             <IconCheck width={14} height={14} /> 100% free · no sign-up
           </span>
         </div>
 
-        <div className="footer-cols">
+        <nav className="footer-cols" aria-label="Footer">
           <div className="footer-col">
-            <h4>Analyze</h4>
+            <h4>Start</h4>
+            <Link to="/start">Start here</Link>
+            <Link to="/">Dashboard</Link>
+            <Link to="/start/upload">Upload resume</Link>
+          </div>
+          <div className="footer-col">
+            <h4>Find work</h4>
+            <Link to="/jobs">Jobs</Link>
+            <Link to="/pulse">Pulse</Link>
+            <Link to="/tracker">Job Tracker</Link>
+          </div>
+          <div className="footer-col">
+            <h4>Tools</h4>
             <Link to="/analyze">ATS Score</Link>
             <Link to="/keywords">Keyword Gap</Link>
             <Link to="/cover-letter">Cover Letter</Link>
@@ -120,17 +198,8 @@ function Footer() {
             <h4>Build</h4>
             <Link to="/templates">56 Templates</Link>
             <Link to="/builder">Resume Builder</Link>
-            <Link to="/tracker">Job Tracker</Link>
           </div>
-          <div className="footer-col">
-            <h4>Get started</h4>
-            <Link to="/">Dashboard</Link>
-            <a href="/#start">Upload resume</a>
-            <a href="https://dev.to" target="_blank" rel="noopener noreferrer">
-              Career stories ↗
-            </a>
-          </div>
-        </div>
+        </nav>
       </div>
 
       <div className="footer-bar">
@@ -146,25 +215,42 @@ function Footer() {
 }
 
 export default function Layout() {
-  const { resume, parsing, uploadPercent, parseError } = useResume();
+  const { resume, parsing, uploadPercent, parseError, uploadFile } = useResume();
   const upload = useUpload();
   const { pathname } = useLocation();
   useEffect(() => {
     if (!window.location.hash) window.scrollTo({ top: 0, behavior: "instant" });
   }, [pathname]);
   const home = pathname === "/";
+  // One entrance per section of the app; sub-paths (e.g. a job's detail) don't replay it.
+  const routeKey = "/" + (pathname.split("/")[1] || "");
+  const mainRef = useRef<HTMLElement>(null);
+  useScrollReveal(mainRef, routeKey);
+  // Sticky panels sit exactly under the top bar: keep --nav-h equal to its real height.
+  const headerRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = headerRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const sync = () => document.documentElement.style.setProperty("--nav-h", `${el.offsetHeight}px`);
+    sync();
+    const ro = new ResizeObserver(sync);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   // Builder (form + full A4 page) and the template gallery need more room.
   const wide = pathname === "/builder" || pathname === "/templates";
 
   function onPick(e: ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0];
-    if (f) upload(f);
+    // Inside the guided journey an upload keeps you in the journey (it picks up the new resume).
+    if (f && pathname.startsWith("/start")) uploadFile(f);
+    else if (f) upload(f);
     e.target.value = ""; // allow re-selecting the same file
   }
 
   return (
     <>
-      <header className="topnav">
+      <header className="topnav" ref={headerRef}>
         <div className="topnav-inner">
           <NavLink to="/" className="brand-mark" end>
             <BrandMark />
@@ -172,19 +258,21 @@ export default function Layout() {
           </NavLink>
 
           <nav className="topnav-links" aria-label="Primary">
-            {NAV.map(({ to, label, Icon, end }) => (
-              <NavLink
-                key={to}
-                to={to}
-                end={end}
-                className={({ isActive }) =>
-                  "topnav-link" + (isActive ? " active" : "")
-                }
-              >
-                <Icon />
-                {label}
-              </NavLink>
-            ))}
+            {HEADER.map((key) => {
+              if (key === "tools") return <ToolsMenu key="tools" />;
+              const { to, label, Icon, end } = NAV.find((n) => n.to === key)!;
+              return (
+                <NavLink
+                  key={to}
+                  to={to}
+                  end={end}
+                  className={({ isActive }) => "topnav-link" + (isActive ? " active" : "")}
+                >
+                  <Icon />
+                  {label}
+                </NavLink>
+              );
+            })}
           </nav>
 
           <label
@@ -209,14 +297,25 @@ export default function Layout() {
         </div>
       </header>
 
-      <main className={"page " + (home ? "home" : wide ? "wide" : "narrow")}>
+      <main ref={mainRef} className={"page " + (home ? "home" : wide ? "wide" : "narrow")}>
         {parseError && (
           <div className="banner error" role="alert">
             ⚠ {parseError}
           </div>
         )}
-        <Suspense fallback={<div className="page-loading" role="status">Loading…</div>}>
-          <Outlet />
+        <Suspense
+          fallback={
+            <div className="page-loading" role="status" aria-label="Loading page">
+              <span className="pl-bar" />
+              <span className="pl-bone pl-h" />
+              <span className="pl-bone pl-p" />
+              <span className="pl-bone pl-card" />
+            </div>
+          }
+        >
+          <div className="route" key={routeKey}>
+            <Outlet />
+          </div>
         </Suspense>
       </main>
 

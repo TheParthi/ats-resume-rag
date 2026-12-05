@@ -14,3 +14,4 @@ python-dotenv==1.2.4
 # RAG: local text embeddings (no PyTorch, runs on CPU) + vector math
 fastembed==0.9.1
 numpy==2.5.5
+rapidocr==3.10.0           # reads scanned PDFs (Apache-2.0, models inside the package)

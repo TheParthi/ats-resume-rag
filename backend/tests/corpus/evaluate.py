@@ -22,7 +22,7 @@ def _digits(s: str) -> str:
 
 def actual(path: Path) -> dict:
     r = extract_text(path.name, path.read_bytes())
-    doc = build(r["text"], fmt=r["format"], links=r["links"], warnings=r["warnings"])
+    doc = build(r["text"], fmt=r["format"], links=r["links"], warnings=r["warnings"], method=r.get("method", "text"))
     res = analyze_text(r["text"])
     v = lambda k: doc.contact[k].value if doc.contact.get(k) else ""
     return {"name": v("name"), "email": v("email"), "phone": v("phone"), "city": v("location").split(",")[0],
@@ -52,12 +52,18 @@ def compare(want: dict, got: dict) -> dict:
     return out
 
 
-def evaluate() -> tuple[dict, list]:
-    truth = json.loads((HERE / "expected.json").read_text(encoding="utf-8"))
+SETS = {"main": ("expected.json", "files"), "hard": ("expected_hard.json", "files_hard")}
+
+
+def evaluate(which: str = "main", layouts: set[str] | None = None) -> tuple[dict, list]:
+    answers, folder = SETS[which]
+    truth = json.loads((HERE / answers).read_text(encoding="utf-8"))
     totals: dict[str, list[int]] = {}
     misses = []
     for name, want in truth.items():
-        got = actual(HERE / "files" / name)
+        if layouts and want["layout"] not in layouts:
+            continue
+        got = actual(HERE / folder / name)
         for field, (tp, fp, fn) in compare(want, got).items():
             t = totals.setdefault(field, [0, 0, 0])
             t[0] += tp; t[1] += fp; t[2] += fn
@@ -73,7 +79,10 @@ def evaluate() -> tuple[dict, list]:
 
 
 if __name__ == "__main__":
-    rep, miss = evaluate()
+    import sys
+    which = sys.argv[1] if len(sys.argv) > 1 else "main"
+    only = set(sys.argv[2].split(",")) if len(sys.argv) > 2 else None
+    rep, miss = evaluate(which, only)
     for f, m in rep.items():
         print(f"{f:24} precision {m['precision']:.3f}  recall {m['recall']:.3f}  F1 {m['f1']:.3f}  (tp {m['tp']}, fp {m['fp']}, fn {m['fn']})")
     print(len(miss), "field errors:", miss[:30])

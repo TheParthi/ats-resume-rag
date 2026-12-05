@@ -9,11 +9,18 @@ import {
   type KeyboardEvent,
 } from "react";
 import { useSearchParams } from "react-router-dom";
-import { PageHeader } from "../components/common";
 import Pager from "../components/Pager";
 import { usePaged } from "../components/usePaged";
 import { useResume } from "../context/ResumeContext";
 import { IconSearch, IconBriefcase, IconCheck, IconArrow, IconSparkle } from "../components/icons";
+import {
+  IconBookmark,
+  IconClock,
+  IconClose,
+  IconFilter,
+  IconPin,
+} from "../components/jobs/extraIcons";
+import JobListing from "../components/jobs/JobListing";
 import { searchJobs, type JobItem, type JobSearchResult } from "../jobsApi";
 import {
   getSuggestions,
@@ -24,7 +31,6 @@ import {
   type SuggestionKind,
 } from "../jobs/suggest";
 import JobDetail from "../jobs/JobDetail";
-import JobCard from "../jobs/JobCard";
 import Recommended from "../jobs/Recommended";
 import { LiveUpdated } from "../jobs/JobBits";
 import { fitRank } from "../jobs/fit";
@@ -667,25 +673,28 @@ export default function Jobs() {
   const savedFull = savedSearches.length >= MAX_SAVED;
 
   return (
-    <>
-      <PageHeader
-        title="Job Search"
-        subtitle="Describe the job you want — we search live job boards and link you straight to the original posting."
-      />
-
-      <div className="seg jr-tabs" role="group" aria-label="Job view">
-        <button type="button" className={tab === "search" ? "on" : ""}
-          aria-pressed={tab === "search"} onClick={() => setTab("search")}>
-          <IconSearch width={15} height={15} /> Search jobs
-        </button>
-        <button type="button" className={tab === "recommended" ? "on" : ""}
-          aria-pressed={tab === "recommended"} onClick={() => setTab("recommended")}>
-          <IconSparkle width={15} height={15} /> Recommended for you
-        </button>
-      </div>
+    <div className={"jb-page" + (tab === "recommended" ? " is-rec" : "")}>
+      <header className="page-head jb-head">
+        <div className="jb-head-text">
+          <h1>
+            <span className="ph-ln"><span>Job Search</span></span>
+          </h1>
+          <p>Describe the job you want. We search live job boards and link you straight to the original posting.</p>
+        </div>
+        <div className="jb-tabs" role="group" aria-label="Job view">
+          <button type="button" className={tab === "search" ? "on" : ""}
+            aria-pressed={tab === "search"} onClick={() => setTab("search")}>
+            <IconSearch width={16} height={16} /> Search jobs
+          </button>
+          <button type="button" className={tab === "recommended" ? "on" : ""}
+            aria-pressed={tab === "recommended"} onClick={() => setTab("recommended")}>
+            <IconSparkle width={16} height={16} /> Recommended for you
+          </button>
+        </div>
+      </header>
 
       {saveError && (
-        <div className="banner error jb-error" role="alert">⚠ {saveError}</div>
+        <p className="jb-alert" role="alert">{saveError}</p>
       )}
 
       {tab === "recommended" ? (
@@ -700,12 +709,16 @@ export default function Jobs() {
       <>
       {/* ---- Prompt box + suggestions ---------------------------------- */}
       <div className="jb-searchwrap">
-        <form className="jb-search" onSubmit={onSubmit} role="search">
-          <IconSearch className="jb-search-icon" width={20} height={20} />
+        <form className={"jb-q" + (busy ? " busy" : "")} onSubmit={onSubmit} role="search">
+          <label htmlFor="jb-input" className="jb-q-label">
+            What job are you looking for?
+          </label>
+          <div className="jb-q-row">
           <textarea
             ref={boxRef}
+            id="jb-input"
             className="jb-input"
-            rows={2}
+            rows={1}
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);
@@ -718,8 +731,7 @@ export default function Jobs() {
               setActive(-1);
             }}
             onKeyDown={onKeyDown}
-            placeholder="e.g. React developer jobs in Bangalore, 2 years experience"
-            aria-label="Describe the job you want"
+            placeholder="e.g. React developer in Bangalore, fresher"
             role="combobox"
             aria-autocomplete="list"
             aria-expanded={showSuggest}
@@ -728,8 +740,10 @@ export default function Jobs() {
           />
           <button type="submit" className="jb-go" disabled={busy || !query.trim()}>
             {busy ? "Searching…" : "Search"}
-            {!busy && <IconArrow width={16} height={16} />}
+            {!busy && <IconArrow width={18} height={18} />}
           </button>
+          </div>
+          <span className="jb-q-line" aria-hidden="true" />
         </form>
         <ul id={listId} role="listbox" aria-label="Search suggestions" className="jb-sugg" hidden={!showSuggest}>
           {showSuggest &&
@@ -747,7 +761,7 @@ export default function Jobs() {
                 onClick={() => pickSuggestion(s)}
               >
                 <span className="jb-sugg-icon" aria-hidden="true">
-                  {s.kind === "recent" ? "↺" : <IconSearch width={15} height={15} />}
+                  {s.kind === "recent" ? <IconClock width={15} height={15} /> : <IconSearch width={15} height={15} />}
                 </span>
                 <span className="jb-sugg-text">
                   {highlightParts(s.text, typed).map((p, j) =>
@@ -800,7 +814,9 @@ export default function Jobs() {
         />
       )}
 
-      {error && <div className="banner error jb-error">⚠ {error}</div>}
+      {error && (
+        <p className="jb-alert" role="alert">{error}</p>
+      )}
 
       {/* ---- Content --------------------------------------------------- */}
       {busy ? (
@@ -812,34 +828,34 @@ export default function Jobs() {
               <div className="jb-understood">
                 <span className="jb-understood-label">Understood as:</span>
                 {result.parsed.keywords && <span className="jb-chip">{result.parsed.keywords}</span>}
-                {result.parsed.location && <span className="jb-chip">📍 {result.parsed.location}</span>}
+                {result.parsed.location && (
+                  <span className="jb-chip"><IconPin width={13} height={13} /> {result.parsed.location}</span>
+                )}
                 {result.parsed.remote && <span className="jb-chip">Remote</span>}
                 {result.parsed.level && <span className="jb-chip">{result.parsed.level}</span>}
               </div>
+              {result.sources.length > 0 && (
+                <details className="jb-srcbox">
+                  <summary>
+                    Searched {result.sources.filter((s) => s.ok).length} job sources
+                  </summary>
+                <p className="jb-sources">
+                  {result.sources.filter((s) => s.error !== "not configured").map((s) => (
+                    <span
+                      key={s.name}
+                      className={"jb-src" + (s.ok ? "" : " failed")}
+                      title={s.ok ? `${s.count} jobs from ${s.name}` : `${s.name} failed: ${s.error ?? "unavailable"}`}
+                    >
+                      {s.name} <strong>{s.error === "still loading" ? "…" : s.ok ? s.count : "—"}</strong>
+                    </span>
+                  ))}
+                  {result.cached && <span className="jb-cached">cached</span>}
+                </p>
+                </details>
+              )}
               <LiveUpdated iso={result.fetched_at} />
             </div>
-            {result.sources.length > 0 && (
-              <details className="jb-srcbox">
-                <summary>
-                  Searched {result.sources.filter((s) => s.ok).length} job sources
-                </summary>
-              <p className="jb-sources">
-                {result.sources.filter((s) => s.error !== "not configured").map((s) => (
-                  <span
-                    key={s.name}
-                    className={"jb-src" + (s.ok ? "" : " failed")}
-                    title={s.ok ? `${s.count} jobs from ${s.name}` : `${s.name} failed: ${s.error ?? "unavailable"}`}
-                  >
-                    {s.name} <strong>{s.error === "still loading" ? "…" : s.ok ? s.count : "—"}</strong>
-                  </span>
-                ))}
-                {result.cached && <span className="jb-cached">cached</span>}
-              </p>
-              </details>
-            )}
           </div>
-
-          {platformCtx && <PlatformLinks ctx={platformCtx} />}
 
           {result.note && <div className="callout jb-note">{result.note}</div>}
 
@@ -854,6 +870,9 @@ export default function Jobs() {
                 </p>
               </div>
             </div>
+          ) : null}
+          {result.jobs.length === 0 ? (
+            platformCtx && <PlatformLinks ctx={platformCtx} />
           ) : (
             <div className="jf-layout">
               <aside className="jf-side" aria-label="Filters">
@@ -891,24 +910,27 @@ export default function Jobs() {
                       aria-expanded={drawerOpen}
                       onClick={() => setDrawerOpen(true)}
                     >
-                      <FilterIcon /> Filters{nActive > 0 ? ` (${nActive})` : ""}
+                      <IconFilter width={16} height={16} /> Filters
+                      {nActive > 0 && <span className="jb-badge">{nActive}</span>}
                     </button>
                     <h2 className="jb-total" role="status">
                       {nActive > 0 ? (
                         <>
-                          {filtered.length} <span className="jb-showing">of {jobs.length} jobs match your filters</span>
+                          <span className="jb-total-n">{filtered.length}</span>{" "}
+                          <span className="jb-showing">of {jobs.length} jobs match your filters</span>
                         </>
                       ) : (
                         <>
-                          {jobs.length} {jobs.length === 1 ? "job" : "jobs"}
+                          <span className="jb-total-n">{jobs.length}</span>{" "}
+                          <span className="jb-total-w">{jobs.length === 1 ? "job" : "jobs"}</span>
                           {result.total > jobs.length && (
-                            <span className="jb-showing"> · best {jobs.length} of {result.total} found</span>
+                            <span className="jb-showing"> best {jobs.length} of {result.total} found</span>
                           )}
                         </>
                       )}
                       {regionHidden > 0 && (
                         <span className="jf-newline jf-region">
-                          {" "}· {regionHidden} region-restricted {regionHidden === 1 ? "job" : "jobs"} hidden ·{" "}
+                          {regionHidden} region-restricted {regionHidden === 1 ? "job" : "jobs"} hidden.{" "}
                           <button type="button" className="jf-region-btn"
                             onClick={() => updateFilters(toggleValue(filters, "eligible", "Region-restricted"))}>
                             Show
@@ -917,7 +939,7 @@ export default function Jobs() {
                       )}
                       {regionShown > 0 && (
                         <span className="jf-newline jf-region">
-                          {" "}· {regionShown} region-restricted shown ·{" "}
+                          {regionShown} region-restricted shown.{" "}
                           <button type="button" className="jf-region-btn"
                             onClick={() => updateFilters(toggleValue(filters, "eligible", "Region-restricted"))}>
                             Hide
@@ -925,7 +947,7 @@ export default function Jobs() {
                         </span>
                       )}
                       {freshIds && freshIds.size > 0 && (
-                        <span className="jf-newline"> · {freshIds.size} new since your last visit</span>
+                        <span className="jf-newline">{freshIds.size} new since your last visit</span>
                       )}
                     </h2>
                   </div>
@@ -943,9 +965,10 @@ export default function Jobs() {
                             : "Save the query and filters; we'll show what's new next time"
                       }
                     >
-                      {alreadySaved ? "Search saved ✓" : "☆ Save this search"}
+                      {alreadySaved ? <IconCheck width={15} height={15} strokeWidth={2.2} /> : <IconBookmark width={15} height={15} />}
+                      {alreadySaved ? "Search saved" : "Save this search"}
                     </button>
-                    <div className="seg" role="group" aria-label="Sort jobs">
+                    <div className="seg jb-sort" role="group" aria-label="Sort jobs">
                       {hasFit && (
                         <button type="button" className={sort === "fit" ? "on" : ""}
                           aria-pressed={sort === "fit"} onClick={() => setSort("fit")}>
@@ -982,7 +1005,7 @@ export default function Jobs() {
                       >
                         {c.facet && <span className="jf-chip-k">{c.facet}</span>}
                         {c.label}
-                        <span aria-hidden="true" className="jf-chip-x">×</span>
+                        <span aria-hidden="true" className="jf-chip-x"><IconClose width={12} height={12} strokeWidth={2.2} /></span>
                       </button>
                     ))}
                     <button type="button" className="jf-clear" onClick={clearAll}>
@@ -990,8 +1013,6 @@ export default function Jobs() {
                     </button>
                   </div>
                 )}
-
-                <Insights jobs={filtered} />
 
                 {visible.length === 0 ? (
                   <div className="jb-none">
@@ -1009,9 +1030,9 @@ export default function Jobs() {
                   </div>
                 ) : (
                   <>
-                  <div className="jb-grid">
+                  <div className="jb-list">
                     {paged.shown.map((job) => (
-                      <JobCard
+                      <JobListing
                         key={job.id}
                         job={job}
                         isNew={!!freshIds?.has(job.id)}
@@ -1026,6 +1047,10 @@ export default function Jobs() {
                   <Pager page={paged.page} pages={paged.pages} onChange={paged.setPage} top={listTop} label="Job pages" />
                   </>
                 )}
+
+                {/* Context after the jobs themselves: the market, then other boards. */}
+                <Insights jobs={filtered} />
+                {platformCtx && <PlatformLinks ctx={platformCtx} />}
               </div>
             </div>
           )}
@@ -1056,16 +1081,7 @@ export default function Jobs() {
           onClose={() => setOpenJob(null)}
         />
       )}
-    </>
-  );
-}
-
-function FilterIcon() {
-  return (
-    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
-      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M4 6h16M7 12h10M10 18h4" />
-    </svg>
+    </div>
   );
 }
 
@@ -1109,7 +1125,7 @@ function SavedStrip({
                 onClick={() => onDelete(s.id)}
                 aria-label={`Delete saved search ${s.q}`}
               >
-                ×
+                <IconClose width={14} height={14} />
               </button>
             </li>
           );
@@ -1147,19 +1163,26 @@ function Toggle({
 
 function Loading() {
   return (
-    <section className="jb-results" aria-busy="true">
+    <section className="jb-results jb-loading" aria-busy="true">
       <p className="jb-status" role="status">
         <span className="jb-spinner" aria-hidden="true" />
-        Searching {SOURCES_LABEL}…
+        Reading {SOURCES_LABEL}…
       </p>
-      <div className="jb-grid">
-        {Array.from({ length: 6 }, (_, i) => (
-          <div className="jb-card jb-skel" key={i} aria-hidden="true">
-            <div className="jb-bone w60 h16" />
-            <div className="jb-bone w35" />
-            <div className="jb-bone w80" />
-            <div className="jb-bone w95" />
-            <div className="jb-bone w50" />
+      <div className="jb-list jb-skel-list" aria-hidden="true">
+        <span className="jb-scan" />
+        {Array.from({ length: 5 }, (_, i) => (
+          <div className="jl jl-skel" key={i}>
+            <div className="jl-signals">
+              <div className="jb-bone w80" />
+              <div className="jb-bone w60" />
+              <div className="jb-bone w50" />
+            </div>
+            <div className="jl-body">
+              <div className="jb-bone w60 h16" />
+              <div className="jb-bone w35" />
+              <div className="jb-bone w95" />
+              <div className="jb-bone w80" />
+            </div>
           </div>
         ))}
       </div>
@@ -1169,31 +1192,40 @@ function Loading() {
 
 function InfoPanel() {
   return (
-    <div className="ws-empty">
-      <div className="ws-grid">
-        <div className="info-card">
-          <h3><IconSearch width={17} height={17} /> How it works</h3>
-          <ol className="steps-list">
-            <li><strong>Describe the job in plain words</strong>Role, skills, city or “remote”, experience — like you'd tell a friend.</li>
-            <li><strong>Narrow it down with filters</strong>Location, experience, job type, field, technology, platform and date — counts update instantly.</li>
-            <li><strong>Apply directly on the original posting</strong>Every result links to the real listing — save jobs to your tracker, or save the whole search to see what's new next time.</li>
-          </ol>
-        </div>
-        <div className="info-card">
-          <h3><IconCheck width={17} height={17} /> Where jobs come from</h3>
-          <ul className="checklist">
-            <li><strong>Remote &amp; global boards:</strong> Remotive, RemoteOK, Himalayas, Jobicy</li>
-            <li><strong>Europe &amp; US:</strong> Arbeitnow, The Muse</li>
-            <li><strong>Startups:</strong> Hacker News “Who is hiring”</li>
-            <li><strong>Naukri, LinkedIn, Indeed, Google Jobs, Internshala and 10 more:</strong> one-click links open the same search there, with your location and experience filters where the site supports them</li>
-          </ul>
-        </div>
-      </div>
-      <div className="callout">
-        <strong>Note:</strong> LinkedIn, Naukri and Indeed don't offer a free public API, so after
-        each search we give you one-click links that open the same search on those sites — and every
-        result here links straight to the original posting.
-      </div>
+    <div className="jb-start">
+      <section className="jb-how" aria-labelledby="jb-how-title">
+        <h2 id="jb-how-title" className="jb-start-title">How it works</h2>
+        <ol className="jb-steps">
+          <li>
+            <strong>Describe the job in plain words</strong>
+            Role, skills, city or “remote”, experience — like you'd tell a friend.
+          </li>
+          <li>
+            <strong>Narrow it down with filters</strong>
+            Who can apply from India, experience level, job type, field, technology and date. Counts update instantly.
+          </li>
+          <li>
+            <strong>Apply on the original posting</strong>
+            Every result links to the real listing. Save jobs to your tracker, or save the whole search to see what's new next time.
+          </li>
+        </ol>
+      </section>
+      <section className="jb-where" aria-labelledby="jb-where-title">
+        <h2 id="jb-where-title" className="jb-start-title">Where jobs come from</h2>
+        <dl className="jb-sources-list">
+          <div><dt>Remote and global boards</dt><dd>Remotive, RemoteOK, Himalayas, Jobicy</dd></div>
+          <div><dt>Europe and US</dt><dd>Arbeitnow, The Muse</dd></div>
+          <div><dt>Startups</dt><dd>Hacker News “Who is hiring”</dd></div>
+          <div>
+            <dt>Naukri, LinkedIn, Indeed, Google Jobs, Internshala and 10 more</dt>
+            <dd>One-click links open the same search there, with your location and experience filters where the site supports them.</dd>
+          </div>
+        </dl>
+        <p className="jb-where-note">
+          LinkedIn, Naukri and Indeed don't offer a free public API, so after each search you get one-click
+          links that open the same search on those sites. Every result here links straight to the original posting.
+        </p>
+      </section>
     </div>
   );
 }

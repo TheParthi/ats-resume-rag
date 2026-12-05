@@ -1,176 +1,416 @@
 /* =========================================================================
-   Keyword Gap page — compact controls on top, then (after a run) a balanced
-   two-column result: coverage summary (left) + highlighted resume (right).
-   Every selector is prefixed `.kwp-` so nothing leaks into other pages.
-   Uses the global design tokens (index.css): --card, --border, --accent,
-   --muted, --green, --red, --green-bg, --red-bg, --radius, --shadow, --track.
+   Keyword Gap — "the gap". One number for coverage, a strip with one cell per
+   keyword, then the gap itself: missing on the left of an ink rule, found on
+   the right, and your resume below with the found words marked in volt (the
+   same marks the landing page's scan makes).
+   Prefix: kw-. Shared tokens and atoms: components/report/report.css.
    ========================================================================= */
 
-/* ---- Result grid: summary (left) + resume preview (right) --------------- */
-.kwp-result {
+/* ---- Controls -------------------------------------------------------------- */
+.kw-run {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
-  gap: 20px;
-  align-items: start;
-  margin-top: 18px;
+  gap: 14px;
+  margin-bottom: clamp(40px, 6vw, 64px);
 }
-.kwp-result > .card {
-  min-width: 0;
-  margin-bottom: 0;
+.kw-run .banner {
+  margin: 0;
 }
-
-/* Sticky preview on wide screens (top clears the sticky app header). Its own
-   scroll box is height-capped, so the page never becomes one giant scroll. */
-.kwp-doc-card {
-  position: sticky;
-  top: 84px;
-}
-
-/* ---- Coverage counts + missing banner (left summary) -------------------- */
-.kwp-counts {
+.kw-run-row {
   display: flex;
-  flex-direction: column;
-  gap: 10px;
-  min-width: 180px;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 20px;
 }
-.kwp-miss-banner {
-  background: var(--red-bg);
-  color: var(--red);
-  border: 1px solid var(--red);
-  border-radius: 10px;
-  padding: 9px 13px;
-  font-size: 13.5px;
-  font-weight: 600;
+.kw-page .kw-go {
+  width: auto;
+  min-width: 240px;
+  padding: 14px 26px;
 }
-.kwp-miss-banner strong {
-  font-size: 16px;
-  font-weight: 800;
-}
-.kwp-ok-banner {
-  background: var(--green-bg);
-  color: var(--green);
-  border: 1px solid var(--green);
-  border-radius: 10px;
-  padding: 9px 13px;
-  font-size: 13.5px;
-  font-weight: 600;
+.kw-run-note {
+  margin: 0;
+  font-size: 14px;
+  color: var(--rp-quiet);
 }
 
-/* ---- Keyword tags (present = green, missing = red) ---------------------- */
-.kwp-present,
-.kwp-missing {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
+/* ---- Start / before a result ------------------------------------------------ */
+.kw-start {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: clamp(36px, 6vw, 96px);
+  align-items: start;
+}
+.kw-how h2 {
+  margin: 0 0 18px;
+  font-family: var(--rp-display);
+  font-size: clamp(26px, 2.8vw, 36px);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1.04;
+}
+.kw-how ol {
+  list-style: none;
+  counter-reset: kw-step;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--text);
+}
+.kw-how li {
+  counter-increment: kw-step;
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  column-gap: 12px;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--rp-rule);
+}
+.kw-how li::before {
+  content: counter(kw-step);
+  grid-row: span 2;
+  font-family: var(--rp-display);
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+.kw-how strong {
+  font-size: 16.5px;
   font-weight: 600;
-  padding: 6px 11px;
-  border-radius: 8px;
-  border: 1px solid transparent;
 }
-.kwp-present {
-  background: var(--green-bg);
-  color: var(--green);
-  border-color: color-mix(in srgb, var(--green) 28%, transparent);
+.kw-how span {
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--rp-quiet);
 }
-.kwp-missing {
-  background: var(--red-bg);
-  color: var(--red);
-  border-color: color-mix(in srgb, var(--red) 32%, transparent);
+.kw-how-note {
+  margin: 16px 0 0;
+  font-size: 14.5px;
+  line-height: 1.55;
+  color: var(--rp-quiet);
+  max-width: 60ch;
 }
-/* The ✓ / ✗ glyph so colour is never the only signal. */
-.kwp-ico {
-  font-weight: 800;
+
+/* ---- Coverage ----------------------------------------------------------------- */
+.kw-cover-top {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 18px clamp(28px, 4vw, 56px);
+  align-items: end;
+}
+.kw-cover-num {
+  display: block;
+  overflow: hidden;
+  padding: 0.04em 0 0.03em;
+  font-family: var(--rp-display);
+  font-size: clamp(96px, 10vw, 152px);
+  font-weight: 700;
+  line-height: 0.8;
+  letter-spacing: -0.07em;
+  font-variant-numeric: tabular-nums;
+}
+.kw-cover-num small {
+  font-size: 0.36em;
+  letter-spacing: -0.02em;
+  margin-left: 0.04em;
+}
+.kw-num-in {
+  display: inline-grid;
+  justify-items: end;
+  animation: line-up 1s var(--ease-out) 80ms both;
+}
+.kw-num-in > span {
+  grid-area: 1 / 1;
+}
+.kw-num-ghost {
+  visibility: hidden;
+}
+.kw-cover-text {
+  padding-bottom: 6px;
+  animation: rise 0.8s var(--ease-out) 240ms both;
+}
+.kw-cover-line {
+  margin: 0 0 10px;
+  font-family: var(--rp-display);
+  font-size: clamp(24px, 2.7vw, 36px);
+  font-weight: 600;
+  line-height: 1.06;
+  letter-spacing: -0.035em;
+  max-width: 18ch;
+  text-wrap: balance;
+}
+.kw-cover-sub {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.55;
+  color: var(--rp-quiet);
+  max-width: 50ch;
+}
+
+/* One cell per keyword: found cells fill in, in order. */
+.kw-strip {
+  display: flex;
+  gap: 3px;
+  height: 28px;
+  margin-top: clamp(28px, 3.5vw, 40px);
+}
+.kw-strip i {
+  flex: 1 1 0;
+  min-width: 2px;
+  border: 1.5px solid var(--text);
+  background: repeating-linear-gradient(135deg, transparent 0 4px, rgba(22, 21, 15, 0.16) 4px 5px);
+}
+.kw-strip i.on {
+  border-color: var(--text);
+  background: var(--text);
+  transform-origin: bottom;
+  animation: kw-cell 0.6s var(--ease-out) both;
+  animation-delay: calc(240ms + var(--i, 0) * 45ms);
+}
+@keyframes kw-cell {
+  from { transform: scaleY(0.15); opacity: 0.2; }
+}
+.kw-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0 0;
+  font-size: 13.5px;
+  color: var(--rp-quiet);
+}
+.kw-legend-text {
+  margin-right: 10px;
+}
+.kw-key {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border: 1.5px solid var(--text);
+  background: repeating-linear-gradient(135deg, transparent 0 3px, rgba(22, 21, 15, 0.2) 3px 4px);
+}
+.kw-key.on {
+  background: var(--text);
+}
+
+.kw-legend .kw-key:nth-of-type(2) {
+  margin-left: 12px;
+}
+
+/* ---- The gap: missing | found -------------------------------------------- */
+.kw-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  margin-top: clamp(56px, 7vw, 88px);
+  border-top: 1px solid var(--text);
+}
+.kw-col {
+  min-width: 0;
+  padding-top: 20px;
+}
+.kw-col-miss {
+  padding-right: clamp(20px, 3vw, 40px);
+  border-right: 1px solid var(--text);
+}
+.kw-col-found {
+  padding-left: clamp(20px, 3vw, 40px);
+}
+.kw-col h2 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 8px;
+  font-family: var(--rp-display);
+  font-size: clamp(26px, 2.8vw, 36px);
+  font-weight: 700;
+  letter-spacing: -0.04em;
   line-height: 1;
 }
-
-/* Screen-reader-only text, e.g. "(missing)" affordance on red tags. */
-.kwp-sr {
-  position: absolute;
-  width: 1px;
-  height: 1px;
+.kw-col h2 span {
+  font-variant-numeric: tabular-nums;
+}
+.kw-col-note {
+  margin: 0 0 6px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--rp-quiet);
+}
+.kw-col-miss h2 span {
+  color: var(--rp-lost);
+}
+.kw-col-found h2 span {
+  color: var(--rp-pass);
+}
+.kw-list {
+  list-style: none;
+  margin: 0;
   padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
 }
-
-/* ---- Right-side resume "document" --------------------------------------- */
-.kwp-filename {
-  margin-left: auto;
-  font-size: 12px;
+.kw-item {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  column-gap: 10px;
+  align-items: baseline;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--rp-rule);
+}
+.kw-item > svg {
+  align-self: center;
+}
+.kw-item.is-missing > svg {
+  color: var(--rp-lost);
+}
+.kw-item.is-found > svg {
+  color: var(--rp-pass);
+}
+.kw-word {
+  font-size: 17px;
   font-weight: 600;
-  color: var(--muted);
-  background: var(--track);
-  padding: 3px 10px;
-  border-radius: 999px;
-  max-width: 55%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
-.kwp-legend {
-  font-size: 13px;
-  color: var(--muted);
-  margin: 0 0 12px;
+.kw-proof {
+  grid-column: 2;
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin-top: 4px;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--rp-quiet);
 }
-.kwp-legend-hint {
-  margin: 0 0 12px;
+.kw-proof svg {
+  flex: none;
+  margin-top: 3px;
+}
+.kw-proof span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.kw-none {
+  margin: 12px 0 0;
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--rp-quiet);
 }
 
-/* The scrollable document surface — preserves the resume's line breaks. */
-.kwp-doc {
+/* ---- Your resume, marked -------------------------------------------------- */
+.kw-doc-wrap {
+  margin-top: clamp(56px, 7vw, 88px);
+}
+.kw-doc-head {
+  max-width: 820px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 24px;
+  margin-bottom: 18px;
+}
+.kw-doc-head h2 {
+  margin: 0;
+  font-family: var(--rp-display);
+  font-size: clamp(26px, 2.8vw, 36px);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1.04;
+}
+.kw-doc-head p {
+  margin: 0;
+  font-size: 15px;
+  color: var(--rp-quiet);
+}
+.kw-filename {
+  color: var(--text);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.kw-doc {
+  max-width: 820px;
+  max-height: min(78vh, 760px);
+  overflow: auto;
+  padding: clamp(24px, 5vw, 56px) clamp(20px, 5vw, 60px);
+  background: var(--rp-sheet);
+  border: 1px solid var(--rp-rule);
+  border-radius: 6px;
   white-space: pre-wrap;
   word-break: break-word;
-  background: #fbfbfd;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 20px 22px;
-  font-size: 13.5px;
-  line-height: 1.7;
-  color: var(--text);
-  max-height: min(70vh, 640px);
-  overflow: auto;
-  font-family: "SFMono-Regular", ui-monospace, "Cascadia Code", Consolas,
-    "Liberation Mono", Menlo, monospace;
+  font-size: 15px;
+  line-height: 1.75;
+  color: #34332b;
   tab-size: 2;
 }
-.kwp-doc:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+.kw-doc:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 3px;
 }
-.kwp-empty {
-  color: var(--muted);
+.kw-empty {
+  color: var(--rp-quiet);
   font-style: italic;
 }
-
-/* ---- The highlight itself (green mark on matched keywords) -------------- */
-/* Colour is not the only signal: matched text is also bold and underlined. */
-.kwp-hit {
-  background: var(--green-bg);
-  color: var(--green);
-  font-weight: 700;
-  padding: 0 2px;
-  border-radius: 4px;
+/* The mark: volt behind ink, with an underline so colour isn't the only signal. */
+.kw-hit {
+  background: var(--volt);
+  color: var(--volt-ink);
+  font-weight: 600;
+  padding: 0 0.12em;
+  border-radius: 2px;
   text-decoration: underline;
-  text-decoration-color: color-mix(in srgb, var(--green) 55%, transparent);
-  text-underline-offset: 2px;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
 }
 
-/* ---- Responsive: one column, summary first then the preview ------------- */
+/* ---- Responsive -------------------------------------------------------------- */
 @media (max-width: 900px) {
-  .kwp-result {
+  .kw-start {
     grid-template-columns: minmax(0, 1fr);
   }
-  .kwp-doc-card {
-    position: static;
-    top: auto;
+}
+@media (max-width: 720px) {
+  .kw-split {
+    grid-template-columns: minmax(0, 1fr);
   }
-  .kwp-doc {
-    max-height: 60vh;
+  .kw-col-miss {
+    padding-right: 0;
+    border-right: 0;
+  }
+  .kw-col-found {
+    padding-left: 0;
+    margin-top: 36px;
+    border-top: 1px solid var(--text);
+  }
+}
+@media (max-width: 640px) {
+  .kw-cover-top {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+  }
+  .kw-cover-num {
+    font-size: clamp(104px, 34vw, 150px);
+  }
+  .kw-cover-line {
+    max-width: none;
+  }
+  .kw-run-row {
+    display: grid;
+  }
+  .kw-page .kw-go {
+    width: 100%;
+    min-width: 0;
+  }
+  .kw-strip {
+    height: 22px;
+    gap: 2px;
+  }
+  .kw-doc {
+    max-height: 70vh;
+    font-size: 14.5px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kw-num-in,
+  .kw-cover-text,
+  .kw-strip i.on {
+    animation: none;
   }
 }
