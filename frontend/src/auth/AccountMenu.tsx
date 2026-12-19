@@ -127,12 +127,14 @@ export default function AccountMenu() {
                 Account
               </Link>
             </li>
-            <li>
-              <Link to="/pricing" className="topnav-drop-link" onClick={() => setOpen(false)}>
-                <IconTag />
-                Plans
-              </Link>
-            </li>
+            {config?.billing && (
+              <li>
+                <Link to="/pricing" className="topnav-drop-link" onClick={() => setOpen(false)}>
+                  <IconTag />
+                  Plans
+                </Link>
+              </li>
+            )}
             {user.is_owner && (
               <li>
                 <Link to="/admin" className="topnav-drop-link" onClick={() => setOpen(false)}>

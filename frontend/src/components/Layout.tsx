@@ -165,6 +165,7 @@ function BrandMark() {
 }
 
 function Footer() {
+  const { config } = useAuth();
   const year = new Date().getFullYear();
   return (
     <footer className="footer">
@@ -211,7 +212,7 @@ function Footer() {
 
       <div className="footer-legal">
         <nav aria-label="Policies and support">
-          <Link to="/pricing">Plans</Link>
+          {config?.billing && <Link to="/pricing">Plans</Link>}
           <Link to="/terms">Terms</Link>
           <Link to="/privacy">Privacy</Link>
           <Link to="/pricing-terms">Pricing terms</Link>

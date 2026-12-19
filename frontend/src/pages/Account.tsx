@@ -67,6 +67,7 @@ function SigninError() {
 }
 
 function BillingHistory() {
+  const { config } = useAuth();
   const [state, setState] = useState<{ loading: boolean; error: string | null; data: Billing | null }>({
     loading: true,
     error: null,
@@ -104,7 +105,7 @@ function BillingHistory() {
   if (d.payments.length === 0 && d.subscriptions.length === 0) {
     return (
       <p className="ac-empty">
-        No payments yet. You're on the Free allowance. <Link to="/pricing">Compare plans</Link>
+        No payments yet. You're on the Free allowance.{config?.billing && <> <Link to="/pricing">Compare plans</Link></>}
       </p>
     );
   }
