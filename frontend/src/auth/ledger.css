@@ -1,0 +1,136 @@
+/* Allowance ledger: hairline rows, the number left set in the display face (like the Tracker's
+   pipeline numbers), an ink meter. Used up = the row's rule turns red and says so in words. */
+.lg-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--text);
+}
+.lg-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1.4fr);
+  align-items: center;
+  gap: 8px 28px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--border);
+}
+.lg-name {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.lg-label {
+  font-size: 15.5px;
+  font-weight: 600;
+}
+.lg-source {
+  font-size: 13px;
+  color: var(--muted);
+}
+.lg-figure {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+.lg-num {
+  font-family: var(--font-display);
+  font-size: clamp(30px, 3.2vw, 44px);
+  font-weight: 700;
+  line-height: 0.95;
+  letter-spacing: -0.05em;
+  font-variant-numeric: tabular-nums;
+}
+.lg-of {
+  font-size: 13.5px;
+  color: var(--muted);
+}
+.lg-word {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.lg-meter-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.lg-meter {
+  height: 8px;
+  border-radius: 3px;
+  background: var(--track);
+  overflow: hidden;
+}
+.lg-meter span {
+  display: block;
+  height: 100%;
+  background: var(--text);
+  transform-origin: left center;
+  transition: transform var(--dur-3) var(--ease-out);
+}
+.lg-reset {
+  font-size: 13.5px;
+  color: var(--muted);
+}
+.lg-out .lg-num {
+  color: #b23a3a;
+}
+.lg-out .lg-meter span {
+  background: #b23a3a;
+}
+.lg-out .lg-reset {
+  color: #9e2f2f;
+  font-weight: 600;
+}
+.lg-off .lg-word,
+.lg-none .lg-word {
+  color: var(--muted);
+}
+.lg-unlimited .lg-word {
+  box-shadow: inset 0 -0.28em 0 var(--volt);
+}
+.lg-always {
+  margin: 14px 0 0;
+  font-size: 14px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+.lg-always > span:first-child {
+  color: var(--text);
+  font-weight: 600;
+}
+.lg-always-off {
+  text-decoration: line-through;
+}
+
+.lg-compact .lg-row {
+  padding: 10px 0;
+}
+.lg-compact .lg-num {
+  font-size: 26px;
+}
+
+@media (max-width: 760px) {
+  .lg-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 10px 16px;
+  }
+  .lg-figure {
+    justify-content: flex-end;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
+    text-align: right;
+  }
+  .lg-meter-wrap {
+    grid-column: 1 / -1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lg-meter span {
+    transition: none;
+  }
+}

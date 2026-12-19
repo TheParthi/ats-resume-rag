@@ -8,6 +8,12 @@
 
 {$SITE_ADDRESS} {
 	header Alt-Svc clear # make browsers forget that HTTP/3 was offered before
+	# basic browser protections (Phase 3): no MIME sniffing, no framing by other sites, no full URLs in Referer
+	header {
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy strict-origin-when-cross-origin
+	}
 	encode gzip
 	request_body {
 		max_size 10MB
@@ -15,12 +21,16 @@
 	handle_path /api/* {
 		reverse_proxy backend:8000
 	}
+	# Built files: a missing one is a real 404 (never index.html cached for a year; Phase 3 fix).
+	handle /assets/* {
+		root * /srv
+		@built file
+		header @built Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
 	handle {
 		root * /srv
-		@assets path /assets/*
-		header @assets Cache-Control "public, max-age=31536000, immutable"
-		@pages not path /assets/*
-		header @pages Cache-Control "no-cache"
+		header Cache-Control "no-cache"
 		try_files {path} /index.html
 		file_server
 	}

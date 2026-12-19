@@ -3,6 +3,10 @@ import { useScrollReveal } from "./useScrollReveal";
 import { NavLink, Outlet, Link, useLocation } from "react-router-dom";
 import { useResume } from "../context/ResumeContext";
 import { useUpload } from "./useUpload";
+import { useAuth } from "../auth/AuthContext";
+import AccountMenu from "../auth/AccountMenu";
+import GateDialog from "../auth/GateDialog";
+import "../auth/auth.css";
 import {
   IconDashboard,
   IconGauge,
@@ -17,6 +21,7 @@ import {
   IconSearch,
   IconBolt,
   IconTarget,
+  IconBriefcase,
 } from "./icons";
 
 const NAV = [
@@ -28,13 +33,14 @@ const NAV = [
   { to: "/keywords", label: "Keywords", Icon: IconKeywords },
   { to: "/cover-letter", label: "Cover Letter", Icon: IconPen },
   { to: "/interview", label: "Interview", Icon: IconChat },
+  { to: "/referral", label: "Referral", Icon: IconBriefcase },
   { to: "/templates", label: "Templates", Icon: IconTemplates },
   { to: "/builder", label: "Builder", Icon: IconSparkle },
   { to: "/tracker", label: "Tracker", Icon: IconList },
 ];
 
 /** Desktop header: the single-purpose AI tools sit under one "Tools" menu so the row fits and lines up. */
-const TOOLS = ["/analyze", "/keywords", "/cover-letter", "/interview"];
+const TOOLS = ["/analyze", "/keywords", "/cover-letter", "/interview", "/referral"];
 const HEADER: (string | "tools")[] = ["/", "/start", "/jobs", "/pulse", "tools", "/templates", "/builder", "/tracker"];
 
 function ToolsMenu() {
@@ -170,7 +176,7 @@ function Footer() {
           </Link>
           <p>Score, optimise and build an ATS-ready resume for any job, in seconds.</p>
           <span className="footer-tag">
-            <IconCheck width={14} height={14} /> 100% free · no sign-up
+            <IconCheck width={14} height={14} /> Free to start · no card needed
           </span>
         </div>
 
@@ -193,12 +199,24 @@ function Footer() {
             <Link to="/keywords">Keyword Gap</Link>
             <Link to="/cover-letter">Cover Letter</Link>
             <Link to="/interview">Interview Prep</Link>
+            <Link to="/referral">Referral Request</Link>
           </div>
           <div className="footer-col">
             <h4>Build</h4>
             <Link to="/templates">56 Templates</Link>
             <Link to="/builder">Resume Builder</Link>
           </div>
+        </nav>
+      </div>
+
+      <div className="footer-legal">
+        <nav aria-label="Policies and support">
+          <Link to="/pricing">Plans</Link>
+          <Link to="/terms">Terms</Link>
+          <Link to="/privacy">Privacy</Link>
+          <Link to="/pricing-terms">Pricing terms</Link>
+          <Link to="/refunds">Refunds &amp; cancellation</Link>
+          <Link to="/contact">Contact &amp; support</Link>
         </nav>
       </div>
 
@@ -211,6 +229,22 @@ function Footer() {
         </span>
       </div>
     </footer>
+  );
+}
+
+/** Site-wide notice while the owner has maintenance mode on (part of the sticky header). */
+function MaintenanceNotice() {
+  const { config } = useAuth();
+  if (!config?.maintenance.enabled) return null;
+  return (
+    <div className="site-notice" role="status">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4Z" />
+      </svg>
+      <span>
+        <strong>Maintenance.</strong> {config.maintenance.message || "Landed is being updated. Please try again in a few minutes."}
+      </span>
+    </div>
   );
 }
 
@@ -251,6 +285,7 @@ export default function Layout() {
   return (
     <>
       <header className="topnav" ref={headerRef}>
+        <MaintenanceNotice />
         <div className="topnav-inner">
           <NavLink to="/" className="brand-mark" end>
             <BrandMark />
@@ -275,25 +310,28 @@ export default function Layout() {
             })}
           </nav>
 
-          <label
-            className={"nav-upload" + (resume ? " ok" : "")}
-            title={resume ? `${resume.filename} — click to replace` : "Upload a resume"}
-          >
-            <input type="file" accept=".pdf,.docx,.txt" onChange={onPick} />
-            {parsing ? (
-              uploadPercent < 100 ? `Uploading ${uploadPercent}%` : "Reading…"
-            ) : resume ? (
-              <>
-                <IconCheck width={14} height={14} />
-                <span className="nav-upload-name">{resume.filename}</span>
-              </>
-            ) : (
-              <>
-                <IconUpload width={15} height={15} />
-                <span>Upload<span className="nav-upload-long"> resume</span></span>
-              </>
-            )}
-          </label>
+          <div className="topnav-end">
+            <label
+              className={"nav-upload" + (resume ? " ok" : "")}
+              title={resume ? `${resume.filename} — click to replace` : "Upload a resume"}
+            >
+              <input type="file" accept=".pdf,.docx,.txt" onChange={onPick} />
+              {parsing ? (
+                uploadPercent < 100 ? `Uploading ${uploadPercent}%` : "Reading…"
+              ) : resume ? (
+                <>
+                  <IconCheck width={14} height={14} />
+                  <span className="nav-upload-name">{resume.filename}</span>
+                </>
+              ) : (
+                <>
+                  <IconUpload width={15} height={15} />
+                  <span>Upload<span className="nav-upload-long"> resume</span></span>
+                </>
+              )}
+            </label>
+            <AccountMenu />
+          </div>
         </div>
       </header>
 
@@ -321,6 +359,7 @@ export default function Layout() {
 
       <Footer />
       <TabBar />
+      <GateDialog />
     </>
   );
 }

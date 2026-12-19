@@ -37,6 +37,7 @@ from .company_boards import ensure_started as ensure_company_index
 from .job_recommend import recommend, check_status
 from .limits import UsageLimitMiddleware, enabled as limits_enabled
 from .api_v2 import router as v2_router
+from .saas import wiring as saas
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
@@ -45,7 +46,9 @@ async def lifespan(_app: FastAPI):
     if os.environ.get("COMPANY_INDEX", "1") != "0":  # 0 = skip (automated build checks)
         # In the background: loading the saved job list must not delay the first visitors.
         threading.Thread(target=ensure_company_index, daemon=True).start()
+    saas.startup()       # accounts, allowances and admin settings (SQLite in backend/data)
     yield
+    saas.shutdown()
 
 
 # Create the application object. `title`/`version` show up on the /docs page.
@@ -65,6 +68,9 @@ def _failed(what: str, exc: Exception) -> HTTPException:
     if isinstance(exc, LLMError):
         return HTTPException(status_code=503, detail=AI_DOWN)
     return HTTPException(status_code=500, detail=f"{what} isn't working right now. Please try again in a minute.")
+
+# Accounts, allowances, payments and /admin: the gate sits inside the rate limiter and CORS.
+saas.install(app)
 
 # Public site only (RATE_LIMITS=1). Added before CORS so a "too many requests" answer
 # still carries the headers the browser needs to show it.
@@ -88,11 +94,14 @@ app.add_middleware(
     allow_origins=[
         "http://localhost:5173",
         "http://127.0.0.1:5173",
+        "http://localhost:5174",     # second dev server / preview used locally
+        "http://localhost:4174",
         # Hosted website(s), comma-separated, e.g. ALLOWED_ORIGINS=https://landed.vercel.app
         *[o.strip().rstrip("/") for o in os.environ.get("ALLOWED_ORIGINS", "").split(",") if o.strip()],
     ],
     allow_methods=["*"],
     allow_headers=["*"],
+    allow_credentials=True,     # the sign-in cookie, when the site and the API are on different ports locally
 )
 
 

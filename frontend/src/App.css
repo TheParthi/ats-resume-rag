@@ -2911,3 +2911,28 @@ html {
 .upload { border-color: #8f8d80; }
 
 .jb-status-note { margin: -4px 0 14px; font-size: 13px; color: #5e5c52; }
+
+/* Footer: policies and support, one quiet row above the bottom bar. */
+.footer-legal {
+  position: relative;
+  max-width: 1600px;
+  margin: 0 auto;
+  padding: 0 clamp(20px, 5vw, 72px) 18px;
+}
+.footer-legal nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 22px;
+}
+.footer-legal a {
+  color: var(--ink-text);
+  font-size: 13.5px;
+  padding: 6px 0;
+  text-decoration: underline;
+  text-decoration-color: var(--ink-line);
+  text-underline-offset: 3px;
+}
+.footer-legal a:hover {
+  color: var(--lime);
+  text-decoration-color: currentColor;
+}

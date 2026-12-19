@@ -1,0 +1,412 @@
+/* /account — editorial sections divided by rules, no card kit. Every selector is .ac-* scoped. */
+.ac-page {
+  max-width: 1080px;
+}
+.ac-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.ac-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+.ac-banner-x {
+  flex: none;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid currentColor;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.ac-page .banner.error {
+  color: #9e2f2f;
+}
+
+/* ---- Profile strip ------------------------------------------------------- */
+.ac-profile {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 18px 22px;
+  padding: 4px 0 28px;
+}
+.ac-profile .avatar {
+  width: 64px;
+  height: 64px;
+}
+.ac-who {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.ac-who strong {
+  font-family: var(--font-display);
+  font-size: 26px;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+.ac-who span {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.ac-plan {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: baseline;
+  gap: 2px 14px;
+  padding-left: 22px;
+  border-left: 1px solid var(--border);
+}
+.ac-plan-label {
+  grid-column: 1 / -1;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.ac-plan strong {
+  font-family: var(--font-display);
+  font-size: 22px;
+  letter-spacing: -0.02em;
+}
+.ac-plan-meta {
+  font-size: 13.5px;
+  color: var(--muted);
+}
+.ac-plan-link {
+  grid-column: 1 / -1;
+  margin-top: 4px;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  min-height: 24px;
+}
+
+/* ---- Sections ------------------------------------------------------------ */
+.ac-section {
+  margin-top: 44px;
+}
+.ac-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 24px;
+  margin-bottom: 14px;
+}
+.ac-section-head h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(22px, 2.4vw, 28px);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+.ac-section-head p {
+  margin: 0;
+  max-width: 58ch;
+  font-size: 14px;
+  color: var(--muted);
+}
+.ac-h3 {
+  margin: 26px 0 8px;
+  font-size: 14px;
+  font-weight: 700;
+}
+.ac-muted {
+  color: var(--muted);
+}
+.ac-empty {
+  margin: 0;
+  padding: 18px 0;
+  border-top: 1px solid var(--text);
+  color: var(--muted);
+}
+.ac-empty a {
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.ac-inline-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  margin: 0;
+  padding: 14px 0;
+  border-top: 1px solid #b23a3a;
+  color: #9e2f2f;
+  font-size: 14px;
+}
+
+/* ---- Tables -------------------------------------------------------------- */
+.ac-table-wrap {
+  overflow-x: auto;
+  border-top: 1px solid var(--text);
+}
+.ac-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14.5px;
+}
+.ac-table th {
+  padding: 10px 14px 10px 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+.ac-table td {
+  padding: 13px 14px 13px 0;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+.ac-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.ac-sub {
+  color: var(--muted);
+  font-size: 13px;
+}
+.ac-subs {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--border);
+}
+.ac-subs li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 4px 18px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 14px;
+}
+.ac-subs li > span:last-child {
+  text-align: right;
+}
+
+/* ---- Actions (sign out everywhere, delete) ------------------------------- */
+.ac-action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 28px;
+  padding: 18px 0;
+  border-top: 1px solid var(--border);
+}
+.ac-section-head + .ac-action {
+  border-top-color: var(--text);
+}
+.ac-action h3 {
+  margin: 0 0 4px;
+  font-size: 15.5px;
+}
+.ac-action p {
+  margin: 0;
+  max-width: 60ch;
+  font-size: 14px;
+  color: var(--muted);
+}
+.ac-action .btn {
+  flex: none;
+  min-height: 44px;
+}
+.ac-danger {
+  border-bottom: 1px solid var(--border);
+}
+.ac-danger-btn {
+  color: #9e2f2f;
+  border-color: #e2b4ae;
+}
+.ac-danger-btn:hover:not(:disabled) {
+  color: #fff;
+  background: #b83434;
+  border-color: #b83434;
+}
+.ac-list {
+  margin: 0 0 12px;
+  padding-left: 20px;
+}
+.ac-list li {
+  margin-bottom: 4px;
+}
+.dlg-body label[for="ac-confirm"] {
+  margin-top: 16px;
+  font-weight: 500;
+}
+.ac-field-error {
+  margin: 8px 0 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: #9e2f2f;
+}
+
+/* ---- Guest view ---------------------------------------------------------- */
+.ac-guest {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.4fr);
+  gap: 48px;
+  align-items: start;
+}
+.ac-guest .ac-section {
+  margin-top: 0;
+}
+.ac-signin {
+  padding: 26px;
+  background: var(--text);
+  color: var(--ink-text);
+  border-radius: var(--radius);
+}
+.ac-signin h2 {
+  margin: 0 0 10px;
+  font-family: var(--font-display);
+  font-size: clamp(26px, 2.8vw, 34px);
+  line-height: 1.05;
+  letter-spacing: -0.04em;
+  color: #fff;
+}
+.ac-signin p {
+  margin: 0 0 20px;
+  color: var(--ink-text);
+  font-size: 15px;
+  line-height: 1.55;
+}
+.ac-signin .ac-muted {
+  color: var(--ink-muted);
+}
+.ac-signin .gbtn {
+  border-color: #fff;
+}
+.ac-signin .gbtn:focus-visible {
+  outline-color: var(--volt);
+}
+.ac-signin .ac-fine {
+  margin: 16px 0 0;
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+
+/* ---- Loading ------------------------------------------------------------- */
+.ac-skel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.ac-skel span {
+  display: block;
+  height: 56px;
+  border-radius: 8px;
+  background: linear-gradient(90deg, #e7e4da 0 40%, #efece3 50%, #e7e4da 60% 100%) 0 0 / 300% 100%;
+  animation: pl-shimmer 1.4s linear infinite;
+}
+
+@media (max-width: 860px) {
+  .ac-guest {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 36px;
+  }
+  .ac-profile {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .ac-plan {
+    grid-column: 1 / -1;
+    padding: 14px 0 0;
+    border-left: 0;
+    border-top: 1px solid var(--border);
+  }
+}
+@media (max-width: 560px) {
+  .ac-action {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .ac-subs li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ac-subs li > span:last-child {
+    text-align: left;
+  }
+  .ac-signin {
+    padding: 22px 18px;
+  }
+  .ac-signin .gbtn {
+    width: 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ac-skel span {
+    animation: none;
+  }
+}
+.ac-table th {
+  text-transform: none;
+  letter-spacing: 0;
+}
+.ac-table-wrap {
+  position: relative;
+}
+
+/* ---- Receipts & invoices -------------------------------------------------- */
+.ac-receipts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--text);
+}
+.ac-receipts li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px 24px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 14.5px;
+}
+.ac-receipt-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.ac-receipt-main .ac-sub {
+  overflow-wrap: anywhere;
+}
+.ac-receipt-amt {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.ac-dl {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+.ac-dl-error {
+  margin: 0 0 10px;
+}
+@media (max-width: 560px) {
+  .ac-receipts li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .ac-dl {
+    grid-column: 1 / -1;
+    justify-content: center;
+  }
+}

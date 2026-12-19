@@ -8,6 +8,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
+import { claimPdfExport } from "../auth/AuthContext";
 import { Link } from "react-router-dom";
 import { ResumePreview } from "../builder/templates";
 import { Paper, type FitMode, type FitResult } from "../builder/Paper";
@@ -508,12 +509,24 @@ export default function Builder() {
     setExportOpen(true);
   }
 
-  function downloadPdf() {
+  async function downloadPdf() {
+    // The allowance is checked and counted by the backend first; if it says no, its dialog explains why.
+    if (!(await claimPdfExport())) return;
     setExportOpen(false);
     // The browser suggests the page title as the file name.
     const title = document.title;
     document.title = fileBase;
-    window.addEventListener("afterprint", () => (document.title = title), { once: true });
+    // The resume only prints while this class is on (see resume.css). Ctrl+P on its own prints a
+    // short note instead. This is a deterrent, not protection: a determined person can still save the page.
+    document.body.classList.add("print-granted");
+    window.addEventListener(
+      "afterprint",
+      () => {
+        document.title = title;
+        document.body.classList.remove("print-granted");
+      },
+      { once: true },
+    );
     // let the dialog close before the print window freezes the page
     requestAnimationFrame(() => {
       window.print();

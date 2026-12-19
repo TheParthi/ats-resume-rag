@@ -1,0 +1,212 @@
+/* Referral Request: builds on the Cover Letter page (cover-letter.css); only what is new lives here. */
+.rf-fields .field:last-child {
+  margin-bottom: 0;
+}
+.rf .optional {
+  font-weight: 500;
+  color: var(--muted);
+  margin-left: 6px;
+  font-size: 12px;
+}
+
+.rf-sheet {
+  padding: clamp(22px, 5vw, 56px) clamp(20px, 5vw, 64px);
+  background: var(--rp-sheet);
+  border: 1px solid var(--rp-rule);
+  border-radius: 4px;
+  box-shadow: 0 1px 0 rgba(22, 21, 15, 0.04), 0 40px 80px -56px rgba(22, 21, 15, 0.55);
+  animation: cl-set 0.9s var(--ease-out) both;
+}
+.rf-subject {
+  margin: 0 0 18px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--rp-rule);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.rf-subject span {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+.rf-wait {
+  aspect-ratio: auto;
+  min-height: 320px;
+}
+
+.rf-block {
+  margin-top: 28px;
+}
+.rf-block h3 {
+  font-size: 17px;
+  margin: 0 0 6px;
+}
+.rf-note {
+  font-size: 13.5px;
+  color: var(--muted);
+  line-height: 1.55;
+  margin: 0 0 14px;
+}
+
+.rf-contacts,
+.rf-follows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--border);
+}
+.rf-contacts li,
+.rf-follows li {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border);
+}
+.rf-contacts li > div:first-child {
+  min-width: 0;
+}
+.rf-contacts strong {
+  display: block;
+  font-size: 15px;
+}
+.rf-contacts span {
+  display: block;
+  font-size: 13.5px;
+  color: var(--muted);
+  line-height: 1.5;
+  margin-top: 2px;
+}
+.rf-links {
+  display: flex;
+  gap: 8px;
+  flex: none;
+}
+.rf .rf-links .cl-act,
+.rf .rf-follows .cl-act {
+  min-height: 44px;
+  text-decoration: none;
+}
+
+.rf-follows li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+}
+.rf-day {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 2px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.rf-follow-text {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.rf-save {
+  margin-top: 18px;
+}
+.rf-save .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.rf-save .rf-note {
+  margin: 10px 0 0;
+}
+
+@media (max-width: 640px) {
+  .rf-contacts li {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .rf-links .cl-act {
+    flex: 1;
+    justify-content: center;
+  }
+  .rf-follows li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .rf-follows .cl-act {
+    justify-self: start;
+  }
+}
+
+/* Editable message (Step A acceptance: the preview must be editable) */
+.rf-field-note {
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.rf-subject input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--rp-rule);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+}
+.rf-edit textarea {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px;
+  border: 1px solid var(--rp-rule);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 15.5px;
+  line-height: 1.7;
+  resize: vertical;
+}
+.rf-subject input:focus-visible,
+.rf-edit textarea:focus-visible,
+.rf-pick select:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+.rf-edit-note {
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.rf-pick {
+  margin: 0 0 14px;
+}
+.rf-pick select {
+  width: 100%;
+  max-width: 360px;
+  min-height: 44px;
+}
+.rf-savemsg {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-bottom: 8px;
+  font-size: 14px;
+}
+.rf-savemsg input {
+  width: 18px;
+  height: 18px;
+}
+.rf-save-err {
+  color: #a32b2b;
+  font-weight: 600;
+}

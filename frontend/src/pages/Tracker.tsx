@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useEffect,
   useEffectEvent,
   useMemo,
@@ -7,6 +8,7 @@ import {
   type CSSProperties,
   type DragEvent,
   type FormEvent,
+  type ReactNode,
 } from "react";
 import { Link } from "react-router-dom";
 import { PageHeader } from "../components/common";
@@ -22,6 +24,36 @@ import {
 } from "../components/jobs/extraIcons";
 import { checkJobStatus, type PostingStatus } from "../jobsApi";
 import { DAY, formatExact, isOlderThan, shortAgo } from "../jobs/freshness";
+import {
+  apply,
+  dateIn,
+  deviceZone,
+  nextFollowUp,
+  normalize,
+  stats as referralStats,
+  type Outreach,
+  type OutreachAction,
+} from "../referral/outreach";
+import { OutreachPanel, ReferralActivity } from "../referral/OutreachPanel";
+import { useAuth } from "../auth/AuthContext";
+import {
+  deleteMessage,
+  deleteReferral,
+  listEvents,
+  saveMessage,
+  eventText,
+  type ServerEvent,
+  importLocal,
+  listReferrals,
+  patchReferral,
+  referralAction,
+  toOutreach,
+  type ImportResult,
+  type ServerAction,
+  type ServerReferral,
+} from "../referral/serverApi";
+import { BACKUP_KEY, exportJson, pendingLocal, toLegacy, type Migrated } from "../referral/migrate";
+import type { Result } from "../auth/http";
 import "./tracker.css";
 
 type JobStatus = "Saved" | "Applied" | "Interview" | "Offer" | "Rejected";
@@ -37,7 +69,27 @@ interface Job {
   notes: string;
   /** last time the status changed (ISO) — used for "follow up" */
   updatedAt?: string;
+  /** referral outreach from the Referral Request page; everything after "prepared" is what the user confirmed */
+  outreach?: Outreach;
+  /** set once this browser-only referral record is safely in an account (kept here, hidden from the board) */
+  migrated?: Migrated;
+  /** present on referral jobs loaded from the signed-in account */
+  server?: ServerReferral;
 }
+
+const SRV = "srv:";
+const serverJob = (r: ServerReferral): Job => ({
+  id: SRV + r.id,
+  company: r.company,
+  role: r.title,
+  status: r.job_status,
+  date: r.job_date,
+  link: r.job_url,
+  notes: "",
+  updatedAt: r.updated_at,
+  outreach: toOutreach(r),
+  server: r,
+});
 
 const STAGES: JobStatus[] = ["Saved", "Applied", "Interview", "Offer", "Rejected"];
 /** The one-tap "move forward" step from each stage (none after Offer / Rejected). */
@@ -106,7 +158,14 @@ function loadJobs(): Job[] {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as Job[]) : [];
+    if (!Array.isArray(parsed)) return [];
+    return (parsed as (Job & { referral?: { askedAt?: unknown; channel?: unknown } })[]).map((j) => {
+      if (!j || (!j.outreach && !j.referral)) return j;
+      // The first Step A build stored {referral: {askedAt}}: read it as "message prepared", never as sent.
+      const { referral, ...rest } = j;
+      const outreach = normalize(j.outreach, referral);
+      return outreach ? { ...rest, outreach } : rest;
+    });
   } catch {
     return [];
   }
@@ -127,8 +186,22 @@ function ago(n: number | null): string {
   return `${n} days ago`;
 }
 
-/** Applied (or interviewing) with no status change for FOLLOW_UP_DAYS+ days. */
+/** A referral follow-up that is due: counted from the day the user marked the message as sent. */
+function referralDue(j: Job) {
+  if (!j.outreach) return null;
+  const f = nextFollowUp(j.outreach);
+  return f?.due ? f : null;
+}
+
+/** The badge text: a referral follow-up, or the usual one. */
+function followLabel(j: Job): string {
+  const f = referralDue(j);
+  return f ? `Referral follow-up ${f.overdue ? "overdue" : "due"} (day ${f.day})` : "Follow up";
+}
+
+/** Applied (or interviewing) with no status change for FOLLOW_UP_DAYS+ days, or a referral follow-up due. */
 function needsFollowUp(j: Job): boolean {
+  if (referralDue(j) !== null) return true;
   if (j.status !== "Applied" && j.status !== "Interview") return false;
   const n = daysSince(j.updatedAt ?? j.date);
   return n !== null && n >= FOLLOW_UP_DAYS;
@@ -141,6 +214,117 @@ const newId = () =>
 
 export default function Tracker() {
   const [jobs, setJobs] = useState<Job[]>(loadJobs);
+  const { user } = useAuth();
+
+  // ---- Referral jobs saved in the signed-in account (Phase 3.5) ----
+  const [remote, setRemote] = useState<ServerReferral[] | null>(null);
+  const [sync, setSync] = useState<{ state: "idle" | "loading" | "error"; detail?: string }>({ state: "idle" });
+  const [busyIds, setBusyIds] = useState<Set<number>>(() => new Set());
+  const [rowErr, setRowErr] = useState<Record<number, string>>({});
+  const [online, setOnline] = useState(() => (typeof navigator === "undefined" ? true : navigator.onLine));
+  const userId = user?.id ?? null;
+  // Older history pages fetched on request, per record (newest 50 come with the record itself).
+  const [older, setOlder] = useState<Record<number, { items: ServerEvent[]; next: number | null }>>({});
+  const remoteLoaded = useRef(false);
+
+  const refreshRemote = useCallback(async () => {
+    if (userId === null) return;
+    setSync((s) => ({ state: s.state === "idle" && remoteLoaded.current ? "idle" : "loading" }));
+    const r = await listReferrals();
+    if (r.ok) {
+      remoteLoaded.current = true;
+      setRemote(r.data.items);
+      setOlder({});
+      setSync({ state: "idle" });
+    } else {
+      setSync({ state: "error", detail: r.status === 401 ? "Your session ended. Sign in again to see your referral jobs." : r.detail });
+    }
+  }, [userId]);
+
+  // Load after sign-in / account switch; clear the moment nobody (or someone else) is signed in.
+  useEffect(() => {
+    remoteLoaded.current = false;
+    setRemote(null);
+    setRowErr({});
+    if (userId !== null) void refreshRemote();
+  }, [userId, refreshRemote]);
+
+  // Another tab or device may have changed something: re-read when this tab comes back, or the network does.
+  useEffect(() => {
+    const onFocus = () => document.visibilityState === "visible" && void refreshRemote();
+    const on = () => { setOnline(true); void refreshRemote(); };
+    const off = () => setOnline(false);
+    document.addEventListener("visibilitychange", onFocus);
+    window.addEventListener("focus", onFocus);
+    window.addEventListener("online", on);
+    window.addEventListener("offline", off);
+    return () => {
+      document.removeEventListener("visibilitychange", onFocus);
+      window.removeEventListener("focus", onFocus);
+      window.removeEventListener("online", on);
+      window.removeEventListener("offline", off);
+    };
+  }, [refreshRemote]);
+
+  /** One server change for one record: buttons wait meanwhile; the screen changes only after the server says so. */
+  async function serverDo(rec: ServerReferral, run: () => Promise<Result<ServerReferral>>): Promise<boolean> {
+    if (busyIds.has(rec.id)) return false;
+    if (!online) {
+      setRowErr((e) => ({ ...e, [rec.id]: "You're offline. Nothing was saved. Try again when you're connected." }));
+      return false;
+    }
+    setBusyIds((b) => new Set(b).add(rec.id));
+    setRowErr((e) => ({ ...e, [rec.id]: "" }));
+    const r = await run();
+    setBusyIds((b) => { const n = new Set(b); n.delete(rec.id); return n; });
+    if (r.ok) {
+      setRemote((list) => (list ?? []).map((x) => (x.id === rec.id ? r.data : x)));
+      setOlder((o) => { const n = { ...o }; delete n[rec.id]; return n; });   // re-page from the new window
+      return true;
+    }
+    const msg =
+      r.status === 409 ? r.detail
+      : r.status === 401 ? "Your session ended. Sign in again; nothing was saved."
+      : r.status === 404 ? "This record was deleted in another tab or device."
+      : r.status === 0 ? "Couldn't reach the server. Nothing was saved. Try again."
+      : r.detail;
+    setRowErr((e) => ({ ...e, [rec.id]: msg }));
+    if (r.status === 409 || r.status === 404) void refreshRemote();
+    return false;
+  }
+
+  async function loadOlder(rec: ServerReferral) {
+    const have = older[rec.id];
+    const before = have ? have.next : rec.events[0]?.id;
+    if (!before) return;
+    const r = await listEvents(rec.id, before);
+    if (!r.ok) {
+      setRowErr((e) => ({ ...e, [rec.id]: r.status === 0 ? "Couldn't reach the server to load older history." : r.detail }));
+      return;
+    }
+    setOlder((o) => ({ ...o, [rec.id]: { items: [...r.data.items, ...(have?.items ?? [])], next: r.data.next_before_id } }));
+  }
+
+  function serverAction(rec: ServerReferral, a: OutreachAction) {
+    let call: ServerAction | null = null;
+    switch (a.kind) {
+      case "sent": {
+        const tz = deviceZone();
+        call = { action: "sent", local_date: dateIn(tz), tz };
+        break;
+      }
+      case "followup_done": call = { action: "followup_done", step: a.day }; break;
+      case "reply": call = { action: "reply" }; break;
+      case "outcome": call = { action: "outcome", status: a.status }; break;
+      case "set_status": call = { action: "set_status", status: a.status, version: rec.version }; break;
+      case "event": if (a.type === "copied") call = { action: "copied" }; break;
+      case "contact":
+        if (a.role.trim() !== rec.contact_role) void serverDo(rec, () => patchReferral(rec.id, { version: rec.version, contact_role: a.role }));
+        return;
+      default: return;
+    }
+    if (call) { const c = call; void serverDo(rec, () => referralAction(rec.id, c)); }
+  }
   const [view, setView] = useState<"board" | "list">("board");
   // The add form stays open while the pipeline is empty; afterwards it folds
   // into one button so the board sits right under the numbers.
@@ -205,6 +389,24 @@ export default function Tracker() {
     checkStale();
   }, []);
 
+  // Once per page load: note each referral follow-up that has come due (recorded once per step, never twice).
+  const remindedOnLoad = useRef(false);
+  useEffect(() => {
+    if (remindedOnLoad.current) return;
+    remindedOnLoad.current = true;
+    setJobs((prev) => {
+      let changed = false;
+      const next = prev.map((j) => {
+        if (!j.outreach) return j;
+        const o = apply(j.outreach, { kind: "reminders" });
+        if (o === j.outreach) return j;
+        changed = true;
+        return { ...j, outreach: o };
+      });
+      return changed ? next : prev;
+    });
+  }, []);
+
   // Persist on every change; swallow write errors (e.g. private mode).
   useEffect(() => {
     try {
@@ -214,16 +416,21 @@ export default function Tracker() {
     }
   }, [jobs]);
 
+  // What the board shows: account referral jobs + everything still kept only in this browser.
+  // Browser referral records already moved to an account are hidden (kept in storage for recovery).
+  const all = useMemo(() => [...(remote ?? []).map(serverJob), ...jobs.filter((j) => !j.migrated)], [remote, jobs]);
   const counts = useMemo(() => {
     const c = Object.fromEntries(STAGES.map((s) => [s, 0])) as Record<JobStatus, number>;
-    for (const j of jobs) c[j.status] = (c[j.status] ?? 0) + 1;
+    for (const j of all) c[j.status] = (c[j.status] ?? 0) + 1;
     return c;
-  }, [jobs]);
-  const followUps = jobs.filter(needsFollowUp).length;
+  }, [all]);
+  const followUps = all.filter(needsFollowUp).length;
+  const outreach = all.filter((j) => j.outreach);
+  const rstats = referralStats(outreach.map((j) => j.outreach as Outreach));
   const isClosed = (j: Job) => !!j.link && statusMap[j.link]?.status === "closed";
-  const closedCount = jobs.filter(isClosed).length;
+  const closedCount = all.filter(isClosed).length;
   // Closed postings are only hidden, never deleted.
-  const shown = hideClosed ? jobs.filter((j) => !isClosed(j)) : jobs;
+  const shown = hideClosed ? all.filter((j) => !isClosed(j)) : all;
   const statusProps = (j: Job): OpenProps => ({
     entry: j.link ? statusMap[j.link] : undefined,
     checking: !!j.link && checking.has(j.link),
@@ -231,7 +438,7 @@ export default function Tracker() {
   });
   const active = counts.Applied + counts.Interview;
   // Of everything you've actually applied to, how many reached an interview or offer.
-  const applied = jobs.length - counts.Saved;
+  const applied = all.length - counts.Saved;
   const responseRate =
     applied > 0 ? Math.round(((counts.Interview + counts.Offer) / applied) * 100) : null;
 
@@ -262,11 +469,24 @@ export default function Tracker() {
   }
 
   function changeStatus(id: string, s: JobStatus) {
-    const cur = jobs.find((j) => j.id === id);
+    const cur = all.find((j) => j.id === id);
+    if (cur?.server) {
+      if (cur.status === s) return;
+      const rec = cur.server;
+      void serverDo(rec, () => patchReferral(rec.id, { version: rec.version, job_status: s }));
+      return;
+    }
     if (cur && cur.status === s) return;
     setJobs((prev) =>
       prev.map((j) =>
-        j.id === id ? { ...j, status: s, updatedAt: new Date().toISOString() } : j,
+        j.id === id
+          ? {
+              ...j,
+              status: s,
+              updatedAt: new Date().toISOString(),
+              outreach: j.outreach && apply(j.outreach, { kind: "job_status", from: j.status, to: s }),
+            }
+          : j,
       ),
     );
     // The moved card settles into its new column (see .tr-landed).
@@ -304,11 +524,90 @@ export default function Tracker() {
     onDragEnd();
   }
 
+  /** One outreach action from the tracker. "Application submitted" also moves a Saved job to Applied. */
+  function updateOutreach(id: string, a: OutreachAction) {
+    const srv = all.find((j) => j.id === id)?.server;
+    if (srv) return serverAction(srv, a);
+    setJobs((prev) =>
+      prev.map((j) => {
+        if (j.id !== id || !j.outreach) return j;
+        let o = apply(j.outreach, a);
+        if (o === j.outreach) return j;
+        const now = new Date().toISOString();
+        let status = j.status;
+        if (a.kind === "outcome" && a.status === "applied" && j.status === "Saved") {
+          o = apply(o, { kind: "job_status", from: "Saved", to: "Applied" });
+          status = "Applied";
+        }
+        o = apply(o, { kind: "reminders" });
+        return { ...j, status, updatedAt: now, outreach: o };
+      }),
+    );
+  }
+
   function deleteJob(id: string) {
+    const srv = all.find((j) => j.id === id)?.server;
+    if (srv) {
+      if (busyIds.has(srv.id)) return;
+      setBusyIds((b) => new Set(b).add(srv.id));
+      void deleteReferral(srv.id).then((r) => {
+        setBusyIds((b) => { const n = new Set(b); n.delete(srv.id); return n; });
+        if (r.ok || r.status === 404) setRemote((list) => (list ?? []).filter((x) => x.id !== srv.id));
+        else setRowErr((e) => ({ ...e, [srv.id]: r.status === 0 ? "Couldn't reach the server. Nothing was deleted." : r.detail }));
+      });
+      return;
+    }
     setJobs((prev) => prev.filter((j) => j.id !== id));
   }
 
-  const total = jobs.length;
+  const total = all.length;
+
+  /** The referral panel for one job: account records go through the server, browser records stay local. */
+  function panelFor(j: Job): ReactNode {
+    if (!j.outreach) return null;
+    const label = `${j.company} ${j.role}`.trim();
+    const rec = j.server;
+    if (!rec) return <OutreachPanel outreach={j.outreach} label={label} onAction={(a) => updateOutreach(j.id, a)} />;
+    const extra = older[rec.id];
+    const outreach = extra
+      ? { ...j.outreach, history: [...extra.items.map((e) => ({ at: e.at, type: e.type as never, text: eventText(e) })), ...j.outreach.history] }
+      : j.outreach;
+    const shownCount = outreach.history.length;
+    return (
+      <OutreachPanel
+        key={rec.id}
+        outreach={outreach}
+        label={label}
+        where="account"
+        busy={busyIds.has(rec.id) || !online}
+        error={rowErr[rec.id] || (!online ? "You're offline. Changes are paused until you reconnect." : null)}
+        onAction={(a) => updateOutreach(j.id, a)}
+        server={{
+          notes: rec.notes,
+          onNotes: (notes) => void serverDo(rec, () => patchReferral(rec.id, { version: rec.version, notes })),
+          message: rec.message,
+          onDeleteMessage: () => void serverDo(rec, () => deleteMessage(rec.id)),
+          historyTotal: rec.events_total,
+          job: { company: rec.company, title: rec.title, url: rec.job_url },
+          onSaveJob: (v) => serverDo(rec, () => patchReferral(rec.id, { version: rec.version, company: v.company, title: v.title, job_url: v.url })),
+          onSaveMessage: (subject, body) => serverDo(rec, () => saveMessage(rec.id, { subject, body, version: rec.version })),
+          onCorrectSent: (date) => serverDo(rec, () => referralAction(rec.id, { action: "correct_sent", sent_on: date, version: rec.version })),
+          onLoadOlder: () => loadOlder(rec),
+          canLoadOlder: shownCount < rec.events_total,
+          sentDate: rec.sent_date ?? undefined,
+          tz: rec.sent_tz ?? undefined,
+          deleteAfter: rec.delete_after,
+        }}
+      />
+    );
+  }
+
+  // ---- Moving browser-only referral records into the account ----
+  const pending = userId === null ? [] : pendingLocal(jobs);
+  const [movedNote, setMovedNote] = useState<number>(0);
+  function markMigrated(done: Record<string, Migrated>) {
+    setJobs((prev) => prev.map((j) => (done[j.id] ? { ...j, migrated: done[j.id] } : j)));
+  }
   // Pipeline bar: each stage's share of all entries, placed edge to edge.
   const segments = useMemo(
     () =>
@@ -368,21 +667,53 @@ export default function Tracker() {
           <IconClock width={18} height={18} />
           <span>
             <strong>
-              {followUps} application{followUps > 1 ? "s have" : " has"} had no update for {FOLLOW_UP_DAYS}+ days.
+              {followUps} {followUps > 1 ? "applications need" : "application needs"} a follow-up: no update for {FOLLOW_UP_DAYS}+
+              days, or a referral follow-up that is due.
             </strong>{" "}
             A short, polite follow-up email often gets a reply.
           </span>
         </p>
       )}
-
+      {userId !== null && sync.state === "error" && (
+        <p className="ro-sync is-error" role="alert">
+          Couldn’t load the referral jobs saved in your account. {sync.detail}{" "}
+          <button type="button" className="tr-textbtn" onClick={() => void refreshRemote()}>Try again</button>
+        </p>
+      )}
+      {userId !== null && sync.state === "loading" && all.length > 0 && (
+        <p className="ro-sync" role="status">Loading your referral jobs…</p>
+      )}
+      {userId !== null && pending.length > 0 && remote !== null && (
+        <MigrationPanel
+          jobs={pending}
+          email={user?.email ?? "your account"}
+          userId={userId}
+          online={online}
+          otherAccountUsedBrowser={jobs.some((j) => j.migrated && j.migrated.userId !== userId)}
+          onDone={(done) => { markMigrated(done); setMovedNote((n) => n + Object.keys(done).length); void refreshRemote(); }}
+          verify={async (ids) => {
+            const r = await listReferrals();
+            if (!r.ok) return null;
+            setRemote(r.data.items);
+            const have = new Set(r.data.items.map((x) => x.id));
+            return ids.filter((id) => have.has(id));
+          }}
+        />
+      )}
+      {userId !== null && pending.length === 0 && movedNote > 0 && (
+        <p className="ro-sync" role="status">
+          {movedNote} referral {movedNote === 1 ? "job was" : "jobs were"} moved to your account and checked. A copy is still kept in this browser.
+        </p>
+      )}
+      {outreach.length > 0 && <ReferralActivity stats={rstats} />}
 
       {/* ---- Board / list ---------------------------------------------- */}
       <div className="tr-bar-head">
         <h2 className="tr-title">
-          Your applications <span className="tr-count">{jobs.length}</span>
+          Your applications <span className="tr-count">{all.length}</span>
         </h2>
         <div className="tr-tools">
-          {jobs.length > 0 && (
+          {all.length > 0 && (
             <button type="button" className={"tr-add-toggle" + (composeOpen ? " on" : "")}
               aria-expanded={composeOpen} aria-controls="tr-compose"
               onClick={() => setComposeOpen((v) => !v)}>
@@ -409,11 +740,11 @@ export default function Tracker() {
       </div>
 
       {/* ---- Add an application ---------------------------------------- */}
-      {(composeOpen || jobs.length === 0) && (
+      {(composeOpen || all.length === 0) && (
       <form id="tr-compose" className="tr-compose" onSubmit={addJob} noValidate>
         <div className="tr-compose-head">
           <h3 className="tr-compose-title">Add an application</h3>
-          {jobs.length > 0 && (
+          {all.length > 0 && (
             <button type="button" className="tr-icon-btn" onClick={() => setComposeOpen(false)}
               aria-label="Close the add form" title="Close">
               <IconClose width={18} height={18} />
@@ -478,7 +809,9 @@ export default function Tracker() {
         </p>
       )}
 
-      {jobs.length === 0 ? (
+      {all.length === 0 && sync.state === "loading" ? (
+        <p className="ro-sync" role="status">Loading your referral jobs…</p>
+      ) : all.length === 0 ? (
         <div className="tr-empty">
           <div className="tr-empty-cols" aria-hidden="true">
             {STAGES.map((s) => (
@@ -541,6 +874,7 @@ export default function Tracker() {
                           key={j.id}
                           job={j}
                           onStatus={changeStatus}
+                          panel={panelFor(j)}
                           onDelete={deleteJob}
                           open={statusProps(j)}
                           dragging={dragId === j.id}
@@ -573,10 +907,13 @@ export default function Tracker() {
               {shown.map((j) => (
                 <tr key={j.id} className={(isClosed(j) ? "tr-row-closed" : "") + (landed === j.id ? " tr-landed" : "")}>
                   <td className="tr-td-company">{j.company}</td>
-                  <td>{j.role}</td>
+                  <td className="tr-td-role">
+                    {j.role || "—"}
+                    {panelFor(j)}
+                  </td>
                   <td>
                     <StatusSelect job={j} onStatus={changeStatus} />
-                    {needsFollowUp(j) && <span className="tr-follow">Follow up</span>}
+                    {needsFollowUp(j) && <span className="tr-follow">{followLabel(j)}</span>}
                   </td>
                   <td className="tr-td-date">
                     {j.date || "—"} <span className="tr-ago">{ago(daysSince(j.date))}</span>
@@ -683,6 +1020,7 @@ function OpenStatus({ entry, checking, onRecheck, label }: OpenProps & { label: 
 function TrackerCard({
   job,
   onStatus,
+  panel,
   onDelete,
   open,
   dragging,
@@ -692,6 +1030,7 @@ function TrackerCard({
 }: {
   job: Job;
   onStatus: (id: string, s: JobStatus) => void;
+  panel: ReactNode;
   onDelete: (id: string) => void;
   open: OpenProps;
   dragging: boolean;
@@ -724,16 +1063,17 @@ function TrackerCard({
           <IconTrash width={16} height={16} />
         </button>
       </div>
-      <p className="tr-role">{job.role}</p>
+      {job.role && <p className="tr-role">{job.role}</p>}
       <p className="tr-when">
         {job.status === "Saved" ? "Saved" : "Applied"} {ago(since)}
         {follow && (
           <span className="tr-follow">
-            <IconClock width={13} height={13} /> Follow up
+            <IconClock width={13} height={13} /> {followLabel(job)}
           </span>
         )}
       </p>
       {job.notes && <p className="tr-notes">{job.notes}</p>}
+      {panel}
       {job.link && isWebLink(job.link) && (
         <div className="tr-open-row">
           <OpenStatus {...open} label={`${job.company} ${job.role}`} />
@@ -755,5 +1095,206 @@ function TrackerCard({
         )}
       </div>
     </article>
+  );
+}
+
+/**
+ * Old referral records kept only in this browser: offer to move them into the signed-in account.
+ * Nothing moves without a click, a copy can be downloaded first, and every record gets its own result.
+ * A local record is marked as moved only after the account's list shows it (verified), never before.
+ */
+function MigrationPanel({
+  jobs,
+  email,
+  userId,
+  online,
+  otherAccountUsedBrowser,
+  onDone,
+  verify,
+}: {
+  jobs: Job[];
+  email: string;
+  userId: number;
+  online: boolean;
+  /** this browser already moved records into a DIFFERENT account: these may not be this person's */
+  otherAccountUsedBrowser: boolean;
+  onDone: (done: Record<string, Migrated>) => void;
+  verify: (ids: number[]) => Promise<number[] | null>;
+}) {
+  const [step, setStep] = useState<"ask" | "confirm" | "moving" | "result">("ask");
+  const [progress, setProgress] = useState(0);
+  const [results, setResults] = useState<Record<string, ImportResult>>({});
+  const [failure, setFailure] = useState<string | null>(null);
+  const [moved, setMoved] = useState(0);
+  const [mine, setMine] = useState(false);
+  const byId = Object.fromEntries(jobs.map((j) => [j.id, j]));
+
+  function download() {
+    const text = exportJson(jobs);
+    try {
+      localStorage.setItem(BACKUP_KEY, text);
+    } catch {
+      /* the download below is still offered */
+    }
+    const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `landed-referral-jobs-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  async function move(list: Job[]) {
+    // Always keep a recovery copy in this browser before uploading anything.
+    try {
+      localStorage.setItem(BACKUP_KEY, exportJson(jobs));
+    } catch {
+      /* storage full: the records themselves are still untouched */
+    }
+    setStep("moving");
+    setFailure(null);
+    setProgress(0);
+    const got: Record<string, ImportResult> = {};
+    for (let i = 0; i < list.length; i += 10) {
+      const chunk = list.slice(i, i + 10);
+      const r = await importLocal(chunk.map(toLegacy));
+      if (!r.ok) {
+        setFailure(
+          r.status === 0
+            ? "The connection dropped. Nothing is lost: what wasn't moved is still here. Try again."
+            : r.status === 401
+              ? "Your session ended. Sign in again, then try again. Nothing is lost."
+              : r.detail,
+        );
+        break;
+      }
+      for (const x of r.data.results) got[x.client_key] = x;
+      setProgress(Math.min(list.length, i + chunk.length));
+    }
+    // Verify against the account before marking anything as moved.
+    const ids = Object.values(got).filter((x) => (x.result === "imported" || x.result === "already_imported") && x.id).map((x) => x.id as number);
+    const seen = ids.length ? await verify(ids) : [];
+    const done: Record<string, Migrated> = {};
+    const at = new Date().toISOString();
+    for (const [key, x] of Object.entries(got)) {
+      if ((x.result === "imported" || x.result === "already_imported") && x.id && seen?.includes(x.id)) {
+        done[key] = { userId, serverId: x.id, at, how: "imported" };
+      } else if (x.result === "already_imported" && !x.id) {
+        done[key] = { userId, serverId: null, at, how: "deleted_on_server" };
+      } else if ((x.result === "imported" || x.result === "already_imported") && seen === null) {
+        got[key] = { ...x, result: "error", reason: "Moved, but couldn't be checked yet. Try again to confirm." };
+      }
+    }
+    setResults((prev) => ({ ...prev, ...got }));
+    setMoved((m) => m + Object.keys(done).length);
+    if (Object.keys(done).length) onDone(done);
+    setStep("result");
+  }
+
+  const keep = (key: string, serverId: number) =>
+    onDone({ [key]: { userId, serverId, at: new Date().toISOString(), how: "kept_account_version" } });
+
+  const open = jobs.filter((j) => !results[j.id] || !["imported", "already_imported"].includes(results[j.id].result));
+  const failed = open.filter((j) => results[j.id] && results[j.id].result !== "conflict");
+  const conflicts = open.filter((j) => results[j.id]?.result === "conflict");
+  const untried = open.filter((j) => !results[j.id]);
+  const n = jobs.length;
+
+  return (
+    <section className="rm" aria-labelledby="rm-title" aria-live="polite">
+      <h2 id="rm-title">
+        {n} referral {n === 1 ? "job is" : "jobs are"} saved only in this browser
+      </h2>
+      {step === "ask" && (
+        <>
+          <p>
+            Move {n === 1 ? "it" : "them"} to the account you’re signed in with (<strong>{email}</strong>) so {n === 1 ? "it shows" : "they show"} on
+            any device you sign in to. Nothing is deleted from this browser.
+          </p>
+          <div className="ro-actions">
+            <button type="button" className="ro-btn" onClick={download}>Download a copy first</button>
+            <button type="button" className="ro-btn ro-primary" disabled={!online} onClick={() => setStep("confirm")}>
+              Move to my account
+            </button>
+          </div>
+          {!online && <p className="rm-note">You’re offline. Moving needs a connection.</p>}
+        </>
+      )}
+      {step === "confirm" && (
+        <>
+          <p>
+            Move <strong>{n}</strong> {n === 1 ? "record" : "records"} to <strong>{email}</strong>? They will belong to this account
+            and only this account will see them.
+          </p>
+          {otherAccountUsedBrowser && (
+            <p className="ro-error" role="alert">
+              Another account has already moved referral jobs from this browser. These records were saved before accounts
+              were used, so Landed can’t tell whose they are. Move them only if they are yours.
+            </p>
+          )}
+          <ul>
+            {jobs.slice(0, 20).map((j) => (
+              <li key={j.id}>{j.company || "(no company)"}{j.role ? ` – ${j.role}` : ""}</li>
+            ))}
+            {jobs.length > 20 && <li>…and {jobs.length - 20} more (all are in the download)</li>}
+          </ul>
+          <label className="rf-savemsg">
+            <input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} />
+            These are my records and should go to {email}
+          </label>
+          <div className="ro-actions">
+            <button type="button" className="ro-btn ro-primary" disabled={!online || !mine} onClick={() => void move(jobs)}>
+              Yes, move {n} to {email}
+            </button>
+            <button type="button" className="ro-btn" onClick={() => setStep("ask")}>Cancel</button>
+          </div>
+        </>
+      )}
+      {step === "moving" && (
+        <p role="status">Moving… {progress} of {n} sent. Keep this page open.</p>
+      )}
+      {step === "result" && (
+        <>
+          <p role="status">
+            {`Moved and checked: ${moved}. Still in this browser only: ${open.length} (listed below).`}
+          </p>
+          {failure && <p className="ro-error" role="alert">{failure}</p>}
+          {conflicts.length > 0 && (
+            <>
+              <p>Your account already has a job with the same company and role:</p>
+              <ul>
+                {conflicts.map((j) => (
+                  <li key={j.id}>
+                    {j.company} {j.role && `– ${j.role}`}{" "}
+                    <button type="button" className="tr-textbtn" onClick={() => keep(j.id, results[j.id].id as number)}>
+                      Keep the account’s version
+                    </button>{" "}
+                    <span className="rm-note">(this browser’s copy stays in the download and in this browser’s storage)</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          {failed.length > 0 && (
+            <ul>
+              {failed.map((j) => (
+                <li key={j.id}>
+                  {byId[j.id]?.company || "(no company)"} {j.role && `– ${j.role}`}: {results[j.id]?.reason ?? "Not moved."}
+                </li>
+              ))}
+            </ul>
+          )}
+          {(failed.length > 0 || untried.length > 0) && (
+            <div className="ro-actions">
+              <button type="button" className="ro-btn ro-primary" disabled={!online || !mine} onClick={() => void move([...failed, ...untried])}>
+                Try again
+              </button>
+              <button type="button" className="ro-btn" onClick={download}>Download a copy</button>
+            </div>
+          )}
+          <p className="rm-note">Records that can’t be moved stay in this browser and keep working here.</p>
+        </>
+      )}
+    </section>
   );
 }

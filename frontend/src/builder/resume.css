@@ -875,6 +875,17 @@
   .print-sheet {
     display: block;
   }
+  /* Printing is unlocked only by Download -> PDF, after the backend counts the export. */
+  body:not(.print-granted) > .print-sheet {
+    display: none !important;
+  }
+  body:not(.print-granted):has(> .print-sheet)::after {
+    content: "To save this resume as a PDF, use Download \2192  PDF in Landed.";
+    display: block;
+    padding: 40mm 20mm;
+    font: 14pt/1.5 system-ui, sans-serif;
+    color: #000;
+  }
   .print-sheet .resume {
     --k: var(--print-k, 1);
     /* a hair under A4, so rounding can't start another page */

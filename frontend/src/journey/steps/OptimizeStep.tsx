@@ -18,6 +18,7 @@ import {
 import { applyChanges, asText, wordDiff } from "../changes";
 import { Busy, ErrorNote, StepHead, Unavailable, cleanName } from "../bits";
 import { useJourney } from "../state";
+import AllowanceHint from "../../auth/AllowanceHint";
 
 const POLL_MS = 800;
 const SLOW_MS = 20_000;
@@ -279,6 +280,7 @@ function Ask({ onStart, onSkip }: { onStart: (a: Answer[]) => void; onSkip: () =
           Use my original resume
         </button>
       </div>
+      <AllowanceHint feature="optimization" className="jy-fine" />
     </div>
   );
 }

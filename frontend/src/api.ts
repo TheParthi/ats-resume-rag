@@ -2,6 +2,7 @@
 // The backend runs on port 8000 (see backend/app/main.py); it allows this
 // dev server (http://localhost:5173) via CORS.
 import { API_BASE } from "./config";
+import { announceGate, apiHeaders } from "./auth/apiFetch";
 import type { ResumeDocument } from "./resumeModel";
 
 // ---- Shapes the backend returns (mirror of the Python responses) -----------
@@ -83,12 +84,15 @@ export function parseResume(
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open("POST", `${API_BASE}${path}`);
+    xhr.withCredentials = true; // the sign-in cookie (see auth/apiFetch.ts)
+    for (const [k, v] of Object.entries(apiHeaders("POST"))) xhr.setRequestHeader(k, v);
     xhr.timeout = 120_000;
     xhr.upload.onprogress = (e) => {
       if (e.lengthComputable) onProgress(Math.round((e.loaded / e.total) * 100));
     };
     xhr.onload = async () => {
       const res = new Response(xhr.responseText, { status: xhr.status });
+      if (!res.ok) void announceGate(res);
       if (!res.ok) reject(new UploadError(await readError(res), xhr.status));
       else resolve(await res.json());
     };
@@ -302,6 +306,40 @@ export const letterDoc = (doc: ResumeDocument | null | undefined, text: string, 
   either<CoverLetterResult>(doc, "/cover-letters", { job: jd.trim() ? { text: jd } : null, tone }, () => coverLetter(text, jd, tone));
 export const interviewDoc = (doc: ResumeDocument | null | undefined, text: string, jd: string) =>
   either<InterviewResult>(doc, "/interviews", { job: jd.trim() ? { text: jd } : null }, () => interviewPrep(text, jd));
+
+// POST /v2/referrals: Referral Assist. Nothing is sent or looked up; the visitor sends the message themselves.
+export type ReferralChannel = "email" | "linkedin";
+export interface ReferralContact {
+  role: string;
+  why: string;
+  search: { linkedin: string; google: string };
+}
+export interface ReferralResult {
+  channel: ReferralChannel;
+  subject: string;
+  message: string;
+  /** tools or numbers in the message that the resume doesn't show */
+  check: string[];
+  /** LinkedIn note over 300 characters */
+  too_long: boolean;
+  contacts: ReferralContact[];
+  follow_ups: { day: number; message: string }[];
+}
+export async function referralDoc(
+  doc: ResumeDocument | null | undefined,
+  jd: string,
+  company: string,
+  role: string,
+  channel: ReferralChannel,
+): Promise<ReferralResult> {
+  if (!doc) throw new Error("Upload your resume again to write a referral request.");
+  try {
+    return await v2<ReferralResult>("/referrals", { resume: doc, job: jd.trim() ? { text: jd } : null, company, role, channel });
+  } catch (e) {
+    if (e instanceof V2Unavailable) throw new Error("Referral requests aren't available right now.");
+    throw e;
+  }
+}
 
 // GET /v2/scores/method — the published scoring formula (points, penalties, what isn't scored).
 export interface ScoreMethod {

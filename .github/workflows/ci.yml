@@ -33,10 +33,17 @@ jobs:
           cache-dependency-path: backend/requirements*.txt
       - name: Install dependencies
         run: pip install -r requirements-dev.txt
+      - name: Installed packages are consistent
+        run: python -m pip check
       - name: App imports cleanly
         run: python -c "import app.main"
-      - name: Run tests
-        run: python -m pytest -q tests
+      # Accounts, admin, allowances, payments, invoices, backups, logging: run first so a security
+      # regression fails fast and is easy to spot. No secrets: Google, Razorpay and AI are faked.
+      - name: Security, billing and operations tests
+        run: python -m pytest -q tests/test_saas_*.py tests/test_ai_providers.py
+      - name: All other tests
+        run: python -m pytest -q tests --ignore-glob="tests/test_saas_*.py" --ignore=tests/test_ai_providers.py
+      # tests/live/* only run with LANDED_LIVE_TESTS=1 and real test-mode keys; CI never sets them.
 
   frontend:
     name: Frontend (type-check, lint, build)
@@ -59,10 +66,39 @@ jobs:
       - name: Type-check and build
         run: npm run build
 
-  server-build:
-    name: Server build (Docker)
+  hygiene:
+    name: Repository hygiene (no secrets or local data)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: No env files, databases, backups or local artefacts are tracked
+        run: |
+          bad=$(git ls-files | grep -E '(^|/)\.env($|\.)|\.db$|\.db-(wal|shm)$|\.sqlite3?$|(^|/)data/|(^|/)backups?/|scratchpad|\.key$|\.pem$|(^|/)bench[^/]*\.json$' | grep -vE '(^|/)\.env\.example$' || true)
+          if [ -n "$bad" ]; then echo "These files must not be committed:"; echo "$bad"; exit 1; fi
+      - name: No API keys or private keys in tracked files
+        run: |
+          # Patterns only (the values are never printed: -l lists file names).
+          if git grep -lE 'gsk_[A-Za-z0-9]{20,}|rzp_(live|test)_[A-Za-z0-9]{10,}|AIza[0-9A-Za-z_-]{30,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|xox[baprs]-[0-9A-Za-z-]{10,}' -- ':!*.md'; then
+            echo "Possible secret found in the files above."; exit 1
+          fi
+      - name: Screenshots only where intended
+        run: |
+          bad=$(git ls-files '*.png' '*.jpg' '*.jpeg' '*.webp' | grep -vE '^(frontend/public|frontend/src|docs)/' || true)
+          if [ -n "$bad" ]; then echo "Unexpected image files:"; echo "$bad"; exit 1; fi
+
+  server-build:
+    name: Server build (Docker, ${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64                 # the production server is ARM (AWS Graviton)
+            runner: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@v4
       - name: Build and start the site exactly as the server does
@@ -74,7 +110,9 @@ jobs:
       - name: Website and API both answer
         run: |
           curl -fsS --retry 20 --retry-delay 3 --retry-all-errors http://localhost/api/health
+          curl -fsS http://localhost/api/health/ready | grep -q '"status":"ready"'
           curl -fsS http://localhost/jobs | grep -i "<title>"
+          docker image inspect --format '{{.Architecture}}' $(docker compose images -q backend) | grep -qx "${{ matrix.arch }}"
       - name: Show logs if something failed
         if: failure()
         run: docker compose logs

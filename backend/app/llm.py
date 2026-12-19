@@ -58,6 +58,38 @@ class LLMError(Exception):
     """Raised with a human-readable message when the LLM can't be used."""
 
 
+# Set by the admin panel (app/saas): switch AI off, change the first provider, or override a model.
+# Empty values mean "use .env". Listeners get (provider, model, ok, ms, tokens_in, tokens_out) per call.
+overrides: dict = {"enabled": True, "primary": "", "groq_model": "", "gemini_model": ""}
+listeners: list = []
+error_listeners: list = []   # (provider, message) per failed call; the message never contains a key
+_tokens: contextvars.ContextVar[tuple] = contextvars.ContextVar("llm_tokens", default=(0, 0))
+
+
+def _note_tokens(tokens_in, tokens_out) -> None:
+    try:
+        _tokens.set((int(tokens_in or 0), int(tokens_out or 0)))
+    except (TypeError, ValueError):
+        pass
+
+
+def _emit(provider: str, ok: bool, ms: float) -> None:
+    tin, tout = _tokens.get()
+    _tokens.set((0, 0))
+    for fn in list(listeners):
+        try:
+            fn(provider, model_name(provider) if ok else _safe_model(provider), ok, ms, tin, tout)
+        except Exception:  # noqa: BLE001 - counting must never break an answer
+            pass
+
+
+def _safe_model(provider: str) -> str:
+    try:
+        return model_name(provider)
+    except Exception:  # noqa: BLE001
+        return "unknown"
+
+
 # --------------------------------------------------------------------------- #
 # Keys
 # --------------------------------------------------------------------------- #
@@ -109,7 +141,7 @@ def _resolve_gemini_model() -> str:
     if _resolved_gemini_model and _resolved_gemini_model not in _dead_models:
         return _resolved_gemini_model
 
-    explicit = os.environ.get("GEMINI_MODEL", "").strip()
+    explicit = overrides.get("gemini_model") or os.environ.get("GEMINI_MODEL", "").strip()
     if explicit:
         return explicit
     if not AUTO_MODEL:
@@ -154,7 +186,7 @@ def _resolve_groq_model() -> str:
       so we keep working even when Groq rotates models.
     """
     global _resolved_groq_model
-    explicit = os.environ.get("GROQ_MODEL", "").strip()
+    explicit = overrides.get("groq_model") or os.environ.get("GROQ_MODEL", "").strip()
     if explicit:
         return explicit
     if not AUTO_MODEL:
@@ -227,15 +259,27 @@ def ask_llm(prompt: str, system: str | None = None, temperature: float = 0.4) ->
     Ask the configured model; if it fails and the other provider has a key, ask that one.
     Every answer is recorded (provider/model, and whether it was the fallback): see used_models().
     """
+    if not overrides.get("enabled", True):
+        raise LLMError("AI features are switched off by the site owner right now.")
+    primary = overrides.get("primary") or PROVIDER
+    second = "gemini" if primary == "groq" else "groq"
     errors = []
-    for provider in (PROVIDER, FALLBACK):
-        if provider == FALLBACK and not _configured(FALLBACK):
+    for provider in (primary, second):
+        if provider == second and not _configured(second):
             break
+        t0 = time.perf_counter()
         try:
             answer = _call(provider, prompt, system, temperature)
-            _used.set(_used.get() + (f"{provider}/{model_name(provider)}" + (" (fallback)" if provider != PROVIDER else ""),))
+            _emit(provider, True, (time.perf_counter() - t0) * 1000)
+            _used.set(_used.get() + (f"{provider}/{model_name(provider)}" + (" (fallback)" if provider != primary else ""),))
             return answer
         except LLMError as exc:
+            _emit(provider, False, (time.perf_counter() - t0) * 1000)
+            for fn in list(error_listeners):
+                try:
+                    fn(provider, str(exc))
+                except Exception:  # noqa: BLE001
+                    pass
             errors.append(str(exc))
     raise LLMError(" | ".join(errors) or "No AI provider is configured.")
 
@@ -287,6 +331,8 @@ def _ask_gemini(prompt: str, system: str | None, temperature: float) -> str:
         )
         if resp.status_code == 200:
             data = resp.json()
+            meta = data.get("usageMetadata") or {}
+            _note_tokens(meta.get("promptTokenCount"), meta.get("candidatesTokenCount"))
             try:
                 return data["candidates"][0]["content"]["parts"][0]["text"].strip()
             except (KeyError, IndexError):
@@ -330,6 +376,8 @@ def _ask_groq(prompt: str, system: str | None, temperature: float) -> str:
         )
         if resp.status_code == 200:
             data = resp.json()
+            usage = data.get("usage") or {}
+            _note_tokens(usage.get("prompt_tokens"), usage.get("completion_tokens"))
             try:
                 return data["choices"][0]["message"]["content"].strip()
             except (KeyError, IndexError):

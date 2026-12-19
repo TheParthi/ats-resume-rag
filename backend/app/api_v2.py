@@ -22,6 +22,7 @@ from .matching import analyze
 from .models import JobDocument, Requirement, ResumeDocument, build, details, rebuild
 from .parsing import parse_safely
 from .profile import classify
+from .referral import referral_request
 from .scoring import VERSION, score_resume
 from .structured import StructuredResume, from_document, to_text
 
@@ -55,6 +56,13 @@ class MatchIn(ResumeIn):
 class LetterIn(ResumeIn):
     job: JobIn | None = None
     tone: str = Field(default="professional", max_length=40)
+
+
+class ReferralIn(ResumeIn):
+    job: JobIn | None = None
+    company: str = Field(min_length=1, max_length=120)
+    role: str = Field(default="", max_length=120)
+    channel: str = Field(default="email", pattern="^(email|linkedin)$")
 
 
 class TextIn(_In):
@@ -174,6 +182,21 @@ def letters(req: LetterIn):
     return out | _meta(start, True)
 
 
+@router.post("/referrals")
+def referrals(req: ReferralIn):
+    """Referral Assist: a referral request to send yourself, roles to contact with search links, follow-ups.
+    Nothing is looked up about other people and nothing is sent or stored."""
+    _check()
+    start, doc = time.time(), rebuild(req.resume)
+    reset_used()
+    try:
+        out = referral_request(doc.text(), req.job.text if req.job else "", req.company.strip(), req.role.strip(),
+                               req.channel, name=details(doc)["name"])
+    except Exception as exc:  # noqa: BLE001
+        raise _fail("The referral request", exc)
+    return out | _meta(start, True)
+
+
 @router.post("/interviews")
 def interviews(req: LetterIn):
     _check()
@@ -252,8 +275,11 @@ def optimize_start(req: OptimizeIn):
     _check()
     from . import optimize
     try:
+        from .saas.entitlements import job_hooks
+        on_success, on_failure = job_hooks()
         jid = optimize.start(rebuild(req.resume), req.job.text if req.job else None,
-                             [a.model_dump() for a in req.answers], req.max_iterations)
+                             [a.model_dump() for a in req.answers], req.max_iterations,
+                             on_failure=on_failure, on_success=on_success)
     except RuntimeError:
         raise HTTPException(status_code=503, detail="Too many resumes are being optimised right now. Please try again in a minute.")
     return {"id": jid}
@@ -304,7 +330,7 @@ def export_verify(file: UploadFile = File(...), resume: str = Form(..., max_leng
     _check()
     import json
     from pydantic import ValidationError
-    from .export_docx import blank_pdf_pages, compare
+    from .export_docx import compare
     try:
         final = StructuredResume.model_validate(json.loads(resume))
     except (ValueError, ValidationError):
@@ -313,18 +339,15 @@ def export_verify(file: UploadFile = File(...), resume: str = Form(..., max_leng
     if len(data) > MAX_UPLOAD:
         raise HTTPException(status_code=413, detail="This file is too big. Please upload a resume under 5 MB.")
     try:
-        r = parse_safely(file.filename or "", data)
+        r = parse_safely(file.filename or "", data, blank_pages=True)   # page walk stays in the limited process
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     except Exception as exc:  # noqa: BLE001
         raise _fail("Reading the export", exc)
     blank = 0
     pages = r.get("pages")
-    if r["format"] == "pdf":
-        try:
-            pages, blank = blank_pdf_pages(data)
-        except Exception:  # noqa: BLE001 - counting is extra; the text check already passed
-            pass
+    if r["format"] == "pdf" and r.get("blank"):
+        pages, blank = r["blank"]
     cmp = compare(final, r["text"])
     s = score_resume(r["text"], use_llm=False, method=r.get("method", "text"))
     scores = {"ats_compatibility": s["summary"]["ats_compatibility"], "resume_quality": s["summary"]["resume_quality"],

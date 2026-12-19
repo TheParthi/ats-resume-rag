@@ -2,6 +2,8 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import { ResumeProvider } from "./context/ResumeContext";
+import { AuthProvider } from "./auth/AuthContext";
+import { installApiFetch } from "./auth/apiFetch";
 import "./fonts.css";
 import "./index.css";
 import App from "./App";
@@ -16,12 +18,17 @@ window.addEventListener("vite:preloadError", (e) => {
   window.location.reload();
 });
 
+// Sign-in cookie + CSRF token on every call to our API (see auth/apiFetch.ts). Before anything renders.
+installApiFetch();
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <BrowserRouter>
-      <ResumeProvider>
-        <App />
-      </ResumeProvider>
+      <AuthProvider>
+        <ResumeProvider>
+          <App />
+        </ResumeProvider>
+      </AuthProvider>
     </BrowserRouter>
   </StrictMode>
 );

@@ -161,7 +161,7 @@ def build(text: str, *, fmt: str = "text", filename: str = "", pages: int | None
                         end=f"{j.end:%Y-%m}" if j.end else None, lines=j.lines[:10], bullets=j.bullets[:200])
                     for j in r.jobs[:60]],
         education=[Education(degree=name, level=level, line=n) for level, name, n in r.degrees[:20]],
-        skills=[Skill(name=t, lines=[l.n for l in ls][:50], used_in_work=any(l.section in work for l in ls) or name.lower() in work_text)
+        skills=[Skill(name=t, lines=[l.n for l in ls][:50], used_in_work=any(l.section in work for l in ls) or t.lower() in work_text)
                 for t, ls in list(techs.items())[:200]],
         other_sections={s: [l.n for l in r.section(s)] for s in r.sections
                         if s not in ("summary", "experience", "education", "skills")},

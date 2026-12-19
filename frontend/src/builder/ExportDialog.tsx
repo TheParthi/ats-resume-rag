@@ -9,6 +9,7 @@ import { exportDocx, saveBase64, verifyExport, type DocxStyle, type VerifyResult
 import { NoteList } from "./DesignPanel";
 import { IconDownload } from "../components/studio/icons";
 import { IconAlert, IconFileCheck, IconFileDoc, IconInfo, IconOk, IconUpload, IconX } from "./icons";
+import AllowanceHint from "../auth/AllowanceHint";
 
 export type ExportStage = "checks" | "verify";
 
@@ -192,6 +193,8 @@ export function ExportDialog({
                 Back to editing
               </button>
             </div>
+            <AllowanceHint feature="export_pdf" className="bd-field-hint" />
+            <AllowanceHint feature="export_docx" className="bd-field-hint" />
             <p className="bd-field-hint">
               In the print window choose <strong>Save as PDF</strong>. Then use “Check a file” to have the saved file
               read back.

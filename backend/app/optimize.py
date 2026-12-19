@@ -501,7 +501,9 @@ _lock = threading.Lock()
 _pool = ThreadPoolExecutor(max_workers=MAX_RUNNING, thread_name_prefix="optimize")
 
 
-def start(doc: ResumeDocument, jd: str | None, answers: list[dict], max_iterations: int = MAX_ITERATIONS) -> str:
+def start(doc: ResumeDocument, jd: str | None, answers: list[dict], max_iterations: int = MAX_ITERATIONS,
+          on_failure=None, on_success=None) -> str:
+    """on_failure: called once if the run fails (gives the visitor's allowance back); on_success when it finishes."""
     _sweep()
     with _lock:
         running = sum(j["state"] == "running" for j in _jobs.values())
@@ -516,11 +518,21 @@ def start(doc: ResumeDocument, jd: str | None, answers: list[dict], max_iteratio
         try:
             run(job, doc, jd, answers, max(1, min(3, max_iterations)))
             job["state"] = "done"
+            if on_success:
+                try:
+                    on_success()
+                except Exception:  # noqa: BLE001
+                    pass
         except Exception as exc:  # noqa: BLE001 - reported to the visitor, never the resume text
             job["state"], job["error"] = "failed", "The optimisation stopped unexpectedly. Your original resume is unchanged."
             for s in job["stages"]:
                 if s["state"] == "running":
                     s["state"], s["note"] = "failed", type(exc).__name__
+            if on_failure:
+                try:
+                    on_failure()
+                except Exception:  # noqa: BLE001
+                    pass
         job["finished"] = time.time()
 
     _pool.submit(work)

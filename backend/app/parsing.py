@@ -136,15 +136,18 @@ def _limit_memory() -> None:                               # runs in the child (
     resource.setrlimit(resource.RLIMIT_AS, (MEMORY_LIMIT, MEMORY_LIMIT))
 
 
-def parse_safely(filename: str, data: bytes) -> dict:
-    """extract_text() in its own process, stopped if it takes too long or too much memory."""
+def parse_safely(filename: str, data: bytes, blank_pages: bool = False) -> dict:
+    """extract_text() in its own process, stopped if it takes too long or too much memory.
+    blank_pages=True also counts blank PDF pages there (result["blank"] = [pages, blank]): walking pages and
+    drawings is unbounded work that must never run inside the web process."""
     _kind(filename, data)                                  # cheap refusals need no process
     if not _workers.acquire(timeout=TIME_LIMIT):
         raise ValueError("The site is busy reading other resumes. Please try again in a minute.")
     try:
         done = subprocess.run(
             [sys.executable, "-m", "app.parsing"], capture_output=True, timeout=TIME_LIMIT,
-            input=json.dumps({"name": str(filename)[:200], "data": base64.b64encode(data).decode()}).encode(),
+            input=json.dumps({"name": str(filename)[:200], "data": base64.b64encode(data).decode(),
+                              "blank_pages": bool(blank_pages)}).encode(),
             cwd=Path(__file__).resolve().parent.parent,
             preexec_fn=None if os.name == "nt" else _limit_memory)
         out = json.loads(done.stdout.decode("utf-8")) if done.returncode == 0 else {}
@@ -164,7 +167,11 @@ if __name__ == "__main__":
     try:
         import fitz
         fitz.TOOLS.mupdf_display_errors(False)
-        result = {"ok": extract_text(job["name"], base64.b64decode(job["data"]))}
+        raw = base64.b64decode(job["data"])
+        result = {"ok": extract_text(job["name"], raw)}
+        if job.get("blank_pages") and result["ok"].get("format") == "pdf":
+            from .export_docx import blank_pdf_pages
+            result["ok"]["blank"] = list(blank_pdf_pages(raw))
     except ValueError as exc:
         result = {"error": str(exc)}
     sys.stdout.buffer.write(json.dumps(result).encode("utf-8"))

@@ -1,0 +1,148 @@
+/* Policy pages — same editorial language as /account: display headings, sections divided by rules, no cards.
+   A placeholder is marked so it can't be read as a real value. Every selector is .lg-* scoped. */
+.lg-page {
+  max-width: 1080px;
+}
+.lg-draft {
+  margin: 0 0 32px;
+  padding: 12px 16px;
+  border-left: 3px solid var(--amber);
+  background: var(--amber-bg);
+  color: #5c3d00;
+  font-size: 14.5px;
+  line-height: 1.55;
+  max-width: 80ch;
+}
+.lg-layout {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 48px;
+  align-items: start;
+}
+.lg-nav {
+  position: sticky;
+  top: calc(var(--nav-h) + 24px);
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--text);
+}
+.lg-nav a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 14px;
+  color: var(--muted);
+}
+.lg-nav a:hover {
+  color: var(--text);
+}
+.lg-nav a.active {
+  color: var(--text);
+  font-weight: 600;
+  box-shadow: inset 3px 0 0 var(--text);
+  padding-left: 12px;
+}
+.lg-nav a:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+.lg-body {
+  max-width: 68ch;
+  font-size: 16px;
+  line-height: 1.65;
+}
+.lg-date {
+  margin: 0 0 8px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.lg-sec {
+  padding: 22px 0 6px;
+  border-top: 1px solid var(--border);
+}
+.lg-date + .lg-sec {
+  border-top-color: var(--text);
+}
+.lg-sec h2 {
+  margin: 0 0 10px;
+  font-family: var(--font-display);
+  font-size: clamp(20px, 2vw, 24px);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+}
+.lg-sec p,
+.lg-sec ul {
+  margin: 0 0 14px;
+}
+.lg-sec ul {
+  padding-left: 20px;
+}
+.lg-sec li + li {
+  margin-top: 6px;
+}
+.lg-body a {
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.lg-tbd {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--amber-bg);
+  color: #5c3d00;
+  font-weight: 600;
+  font-size: 0.94em;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  outline: 1px dashed #c77f0a;
+  outline-offset: -1px;
+}
+.lg-contact {
+  margin: 0 0 14px;
+}
+.lg-contact div {
+  display: grid;
+  grid-template-columns: 160px minmax(0, 1fr);
+  gap: 4px 20px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+.lg-contact dt {
+  font-weight: 600;
+}
+.lg-contact dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 860px) {
+  .lg-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+  .lg-nav {
+    position: static;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 0 18px;
+    border-top: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .lg-nav a {
+    border-bottom: 0;
+  }
+  .lg-nav a.active {
+    padding-left: 0;
+    box-shadow: inset 0 -2px 0 var(--text);
+  }
+}
+@media (max-width: 560px) {
+  .lg-contact div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lg-body {
+    font-size: 15.5px;
+  }
+}

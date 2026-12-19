@@ -241,11 +241,16 @@ def validate_docx(data: bytes, resume: StructuredResume, style: Style) -> dict:
     return {"ok": out["ok"], "missing": out["missing"] + out["altered"], "pages_estimate": pages_estimate(resume, style)}
 
 
+BLANK_CHECK_PAGES = 20      # an exported resume is a few pages; never walk thousands
+
+
 def blank_pdf_pages(data: bytes) -> tuple[int, int]:
-    """(pages, pages with no text and no drawing) of a PDF."""
+    """(pages, pages with no text and no drawing) of a PDF, looking at the first BLANK_CHECK_PAGES pages.
+    Call it only inside the isolated parse process (parsing.parse_safely(..., blank_pages=True))."""
     import fitz
     with fitz.open(stream=data, filetype="pdf") as doc:
-        blank = sum(1 for p in doc if not p.get_text().strip() and not p.get_images() and not p.get_drawings())
+        blank = sum(1 for i in range(min(doc.page_count, BLANK_CHECK_PAGES))
+                    if not (p := doc[i]).get_text().strip() and not p.get_images() and not p.get_drawings())
         return doc.page_count, blank
 
 

@@ -1,0 +1,265 @@
+/* Account control in the header, the Google button, the maintenance notice and the gate dialog.
+   Everything inherits the header's vocabulary: 38px pills, the topnav dropdown, ink on paper. */
+
+/* ---- Google sign-in button (Google's guidelines: white, grey border, the four-colour G) ---- */
+.gbtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 38px;
+  padding: 0 14px 0 12px;
+  border: 1px solid #c9c6b8;
+  border-radius: 999px;
+  background: #fff;
+  color: #1f1f1f;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color var(--dur-1) var(--ease-out), background var(--dur-1) var(--ease-out), transform var(--dur-1) var(--ease-out);
+}
+.gbtn svg {
+  flex: none;
+}
+.gbtn:hover:not(:disabled) {
+  border-color: var(--text);
+  background: #fafaf7;
+}
+.gbtn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.gbtn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.gbtn-lg {
+  height: 48px;
+  padding: 0 20px 0 16px;
+  font-size: 15px;
+}
+.dlg-actions .gbtn {
+  height: 44px;
+}
+
+/* ---- Header slot ------------------------------------------------------------------------ */
+.topnav-end {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.acct-slot {
+  display: flex;
+  align-items: center;
+  min-width: 38px;
+  min-height: 38px;
+}
+.acct-menu {
+  position: relative;
+}
+.acct-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 10px 0 4px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--text);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color var(--dur-1) var(--ease-out);
+}
+.acct-btn:hover,
+.acct-btn.is-open {
+  border-color: var(--text);
+}
+.acct-btn .topnav-caret {
+  width: 12px;
+  height: 12px;
+  color: var(--muted);
+}
+.acct-first {
+  max-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.avatar {
+  flex: none;
+  display: block;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--track);
+}
+.avatar-initial {
+  display: grid;
+  place-items: center;
+  background: var(--text);
+  color: var(--volt);
+  font-family: var(--font-display);
+  font-weight: 700;
+  line-height: 1;
+}
+.acct-dropdown {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 60;
+  width: 248px;
+  padding: 6px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 12px 32px -12px rgba(16, 24, 40, 0.28);
+  animation: acct-drop var(--dur-1) var(--ease-out) both;
+}
+@keyframes acct-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+.acct-who {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 10px 12px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--border);
+  min-width: 0;
+}
+.acct-who strong {
+  font-size: 14px;
+}
+.acct-who span {
+  font-size: 13px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.acct-dropdown ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.acct-dropdown button.topnav-drop-link {
+  width: 100%;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.acct-sep {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border);
+}
+
+/* ---- Site notice (maintenance) ------------------------------------------------------------ */
+.site-notice {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 9px clamp(20px, 5vw, 72px);
+  background: var(--text);
+  color: var(--ink-text);
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.4;
+  text-align: center;
+}
+.site-notice svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--volt);
+}
+.site-notice strong {
+  color: #fff;
+  font-weight: 700;
+}
+
+/* ---- Gate dialog -------------------------------------------------------------------------- */
+.gate-count {
+  font-family: var(--font-display);
+  font-size: 21px;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+}
+.gate-count strong {
+  font-variant-numeric: tabular-nums;
+}
+.gate-note {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+@media (max-width: 1000px) {
+  .topnav-end {
+    gap: 8px;
+  }
+}
+@media (max-width: 560px) {
+  /* let the header slot shrink (the upload chip's file name truncates) so the account button stays on screen */
+  .topnav-end {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+  .topnav-end .nav-upload {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+  .topnav-end .nav-upload-name {
+    max-width: min(150px, 24vw);
+  }
+  .acct-first {
+    display: none;
+  }
+  .acct-btn {
+    padding: 0 8px 0 4px;
+    gap: 4px;
+  }
+  .gbtn-compact {
+    width: 38px;
+    padding: 0;
+  }
+  .gbtn-compact .gbtn-label {
+    display: none;
+  }
+}
+@media (max-width: 760px), (pointer: coarse) {
+  .acct-btn,
+  .gbtn {
+    min-height: 44px;
+  }
+  .gbtn-compact {
+    width: 44px;
+  }
+  .acct-dropdown .topnav-drop-link {
+    height: 46px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .acct-dropdown {
+    animation: none;
+  }
+  .gbtn,
+  .acct-btn {
+    transition: none;
+  }
+  .gbtn:active:not(:disabled) {
+    transform: none;
+  }
+}

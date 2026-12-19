@@ -26,3 +26,20 @@ generated/
 
 # Runtime state (daily community-feed history)
 backend/data/
+
+# Credentials (never commit): OAuth client files, tokens, key files, local credential folders
+client_secret*.json
+*client_secret*.json
+credentials*.json
+service-account*.json
+token.json
+*_token.txt
+*token*.txt
+*api key*.txt
+*api_key*.txt
+*apikey*.txt
+*.pem
+*.p12
+secrets/
+credentials/
+.secrets/
