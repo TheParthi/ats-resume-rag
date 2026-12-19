@@ -2936,3 +2936,10 @@ html {
   color: var(--lime);
   text-decoration-color: currentColor;
 }
+
+/* Shown in place of a tool page when nobody is signed in. */
+.signin-required { max-width: 460px; margin: 48px auto; text-align: center; display: grid; gap: 14px; justify-items: center; }
+.signin-required h1 { margin: 0; font-size: 1.5rem; }
+.signin-required p { margin: 0; color: var(--muted); }
+/* Signed out there is no nav between the brand and the account button: keep the button on the right. */
+.topnav-end { margin-left: auto; }

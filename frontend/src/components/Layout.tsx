@@ -4,6 +4,7 @@ import { NavLink, Outlet, Link, useLocation } from "react-router-dom";
 import { useResume } from "../context/ResumeContext";
 import { useUpload } from "./useUpload";
 import { useAuth } from "../auth/AuthContext";
+import GoogleButton from "../auth/GoogleButton";
 import AccountMenu from "../auth/AccountMenu";
 import GateDialog from "../auth/GateDialog";
 import "../auth/auth.css";
@@ -249,8 +250,29 @@ function MaintenanceNotice() {
   );
 }
 
+// Pages a signed-out visitor may open. Everything else asks them to sign in first.
+const PUBLIC = ["/", "/account", "/pricing", "/terms", "/privacy", "/refunds", "/pricing-terms", "/contact"];
+
+function SignInRequired() {
+  const { config, signIn } = useAuth();
+  const { pathname } = useLocation();
+  return (
+    <section className="card signin-required">
+      <h1>Sign in to continue</h1>
+      <p>Landed's tools are for signed-in users. Sign in with your Google account to carry on.</p>
+      {config?.google_sign_in ? (
+        <GoogleButton onClick={() => signIn(pathname)} />
+      ) : (
+        <p className="meta">Sign-in is not available right now. Please try again later.</p>
+      )}
+    </section>
+  );
+}
+
 export default function Layout() {
   const { resume, parsing, uploadPercent, parseError, uploadFile } = useResume();
+  const { loading: authLoading, user } = useAuth();
+  const signedIn = !!user;
   const upload = useUpload();
   const { pathname } = useLocation();
   useEffect(() => {
@@ -293,7 +315,7 @@ export default function Layout() {
             Landed
           </NavLink>
 
-          <nav className="topnav-links" aria-label="Primary">
+          {signedIn && <nav className="topnav-links" aria-label="Primary">
             {HEADER.map((key) => {
               if (key === "tools") return <ToolsMenu key="tools" />;
               const { to, label, Icon, end } = NAV.find((n) => n.to === key)!;
@@ -309,10 +331,10 @@ export default function Layout() {
                 </NavLink>
               );
             })}
-          </nav>
+          </nav>}
 
           <div className="topnav-end">
-            <label
+            {signedIn && <label
               className={"nav-upload" + (resume ? " ok" : "")}
               title={resume ? `${resume.filename} — click to replace` : "Upload a resume"}
             >
@@ -330,7 +352,7 @@ export default function Layout() {
                   <span>Upload<span className="nav-upload-long"> resume</span></span>
                 </>
               )}
-            </label>
+            </label>}
             <AccountMenu />
           </div>
         </div>
@@ -353,13 +375,17 @@ export default function Layout() {
           }
         >
           <div className="route" key={routeKey}>
-            <Outlet />
+            {signedIn || PUBLIC.includes(pathname) ? (
+              <Outlet />
+            ) : authLoading ? null : (
+              <SignInRequired />
+            )}
           </div>
         </Suspense>
       </main>
 
       <Footer />
-      <TabBar />
+      {signedIn && <TabBar />}
       <GateDialog />
     </>
   );

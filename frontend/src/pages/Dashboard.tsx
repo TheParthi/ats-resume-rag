@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { UploadCard } from "../components/common";
 import MyResumes from "../components/MyResumes";
 import { useResume } from "../context/ResumeContext";
+import { useAuth } from "../auth/AuthContext";
 import { Reveal, CountUp } from "../components/Reveal";
 import InView from "../components/InView";
 import ScanStage from "../components/ScanStage";
@@ -43,6 +44,9 @@ const WHY = [
 export default function Dashboard() {
   const { resume, parsing, uploadFile } = useResume();
   const navigate = useNavigate();
+  const { user, config, signIn } = useAuth();
+  // Signed-out visitors see the pitch, but every action starts with signing in.
+  const canSignIn = !user && !!config?.google_sign_in;
   // The hero button uploads directly and starts the guided journey (/start), which shows the
   // upload's progress and moves on to the analysis when it's read.
   function onPick(e: ChangeEvent<HTMLInputElement>) {
@@ -71,6 +75,11 @@ export default function Dashboard() {
               misses, and apply to live jobs. Free, start to finish.
             </p>
             <div className="hero-cta">
+              {!user ? (canSignIn && (
+                <button type="button" className="btn-cta volt" onClick={() => signIn("/start")}>
+                  Sign in to get started <IconArrow width={17} height={17} />
+                </button>
+              )) : (<>
               <label className="btn-cta volt hx-upload">
                 <input type="file" accept=".pdf,.docx,.txt" onChange={onPick} disabled={parsing} />
                 {parsing ? "Reading your resume…" : "Upload your resume"} <IconArrow width={17} height={17} />
@@ -78,10 +87,11 @@ export default function Dashboard() {
               <Link to="/jobs" className="btn-cta ghost">
                 Search jobs
               </Link>
+              </>)}
             </div>
           </div>
           <ul className="hx-trust">
-            <li><IconCheck width={15} height={15} /> No sign-up</li>
+            <li><IconCheck width={15} height={15} /> Sign in with Google</li>
             <li><IconShield width={15} height={15} /> We don’t keep your file</li>
             <li><IconBolt width={15} height={15} /> Scored in under 10 seconds</li>
           </ul>
@@ -100,7 +110,7 @@ export default function Dashboard() {
       </dl>
 
       {/* ------------------------------------------------------- UPLOAD */}
-      <section id="start" className="section">
+      {user && <section id="start" className="section">
         <div className="section-head">
           <span className="eyebrow">Start here</span>
           <h2 className="section-title">Upload your resume to begin</h2>
@@ -121,7 +131,7 @@ export default function Dashboard() {
             .
           </div>
         )}
-      </section>
+      </section>}
 
       {/* ------------------------------------- RECOMMENDED JOBS (resume only) */}
       {resume && (
@@ -235,10 +245,16 @@ export default function Dashboard() {
       <section className="cta-band">
         <div className="cta-inner">
           <h2 className="cta-title">Ready to beat the bots?</h2>
-          <p>Score your resume in under 10 seconds — free, no sign-up.</p>
-          <a href="#start" className="btn-cta volt">
-            Upload your resume <IconArrow width={17} height={17} />
-          </a>
+          <p>Score your resume in under 10 seconds — free.</p>
+          {user ? (
+            <a href="#start" className="btn-cta volt">
+              Upload your resume <IconArrow width={17} height={17} />
+            </a>
+          ) : canSignIn && (
+            <button type="button" className="btn-cta volt" onClick={() => signIn("/start")}>
+              Sign in to get started <IconArrow width={17} height={17} />
+            </button>
+          )}
         </div>
       </section>
     </>
