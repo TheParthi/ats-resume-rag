@@ -61,7 +61,9 @@ def test_retention_basis_cannot_be_changed_by_the_app():
     rid = make(c)["id"]
     with pytest.raises(sqlite3.IntegrityError):
         with db.tx() as t:
-            t.execute("UPDATE referrals SET retention_from = ? WHERE id = ?", (time.time(), rid))
+            # A value guaranteed to differ from the stored basis: time.time() can repeat within one clock
+            # tick, and then the trigger (correctly) sees no change and the test would flake.
+            t.execute("UPDATE referrals SET retention_from = retention_from + 86400 WHERE id = ?", (rid,))
     with pytest.raises(sqlite3.IntegrityError):
         with db.tx() as t:
             t.execute("INSERT INTO referrals (user_id, company, company_key, job_date, channel, status, generated_at, "
