@@ -329,6 +329,158 @@ function DeleteAccount({ isOwner }: { isOwner: boolean }) {
   );
 }
 
+interface GmailStatus {
+  available: boolean;
+  connected: boolean;
+  status: "connected" | "reconnect_needed" | "not_connected";
+  connected_at: number | null;
+}
+
+const GMAIL_ERRORS: Record<string, string> = {
+  cancelled: "Gmail wasn't connected: the permission was not given.",
+  scope_missing: "Gmail wasn't connected: the “Send email on your behalf” box was not ticked on Google's screen.",
+  no_refresh_token: "Gmail wasn't connected: Google didn't give lasting access. Please try again.",
+  account_mismatch: "Gmail wasn't connected: you signed in to a different Landed account during the process. Please try again.",
+  browser_mismatch: "Gmail wasn't connected: the process was finished in a different browser. Please start again here.",
+  invalid_state: "Gmail wasn't connected: the request expired or was already used. Please start again.",
+  missing_state: "Gmail wasn't connected: the request expired or was already used. Please start again.",
+  missing_code: "Gmail wasn't connected: Google didn't finish the request. Please try again.",
+  google_error: "Gmail wasn't connected: Google couldn't be reached or refused the request. Please try again.",
+  not_configured: "Gmail connection isn't set up on this server yet.",
+};
+
+function GmailConnection() {
+  const [params, setParams] = useSearchParams();
+  const [st, setSt] = useState<GmailStatus | null>(null);
+  const [loadError, setLoadError] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const [confirm, setConfirm] = useState(false);
+  const result = params.get("gmail");
+  const failure = params.get("gmail_error");
+
+  async function load() {
+    const r = await call<GmailStatus>("/me/gmail");
+    if (r.ok) {
+      setSt(r.data);
+      setLoadError(false);
+    } else setLoadError(true);
+  }
+  useEffect(() => {
+    const ctl = new AbortController();
+    call<GmailStatus>("/me/gmail", { signal: ctl.signal }).then((r) => {
+      if (ctl.signal.aborted) return;
+      if (r.ok) setSt(r.data);
+      else setLoadError(true);
+    });
+    return () => ctl.abort();
+  }, []);
+
+  function clearResult() {
+    params.delete("gmail");
+    params.delete("gmail_error");
+    setParams(params, { replace: true });
+  }
+
+  async function connect() {
+    setBusy(true);
+    setError(null);
+    const r = await call<{ url: string }>("/auth/gmail/start", { method: "POST" });
+    if (r.ok) {
+      window.location.assign(r.data.url);
+      return;
+    }
+    setBusy(false);
+    setError(r.detail);
+  }
+
+  async function disconnect() {
+    setBusy(true);
+    setError(null);
+    const r = await call<{ ok: boolean; revoked_at_google: boolean; detail: string | null }>("/me/gmail/disconnect", { method: "POST" });
+    setBusy(false);
+    if (r.ok) {
+      setConfirm(false);
+      setNote(r.data.detail ?? "Gmail disconnected. Landed no longer has permission to send from it.");
+      await load();
+    } else setError(r.detail);
+  }
+
+  const banner = result === "connected"
+    ? { cls: "banner info ac-banner", text: "Gmail connected. Landed can now send emails you approve, one at a time." }
+    : failure
+      ? { cls: "banner error ac-banner", text: GMAIL_ERRORS[failure] ?? "Gmail wasn't connected. Please try again." }
+      : null;
+
+  let body: React.ReactNode;
+  if (loadError) {
+    body = <p className="ac-inline-error" role="alert">Your Gmail connection status didn't load. Refresh the page to try again.</p>;
+  } else if (!st) {
+    body = <div className="ac-skel" role="status" aria-label="Loading Gmail connection" />;
+  } else {
+    const reconnect = st.status === "reconnect_needed";
+    body = (
+      <div className="ac-action">
+        <div>
+          <h3>Gmail</h3>
+          <p>
+            {st.connected
+              ? `Connected${st.connected_at ? ` since ${date(new Date(st.connected_at * 1000).toISOString())}` : ""}. Landed may send an email only after you approve that exact email. It can't read your inbox.`
+              : reconnect
+                ? "Gmail access expired or was withdrawn. Connect again to send approved emails."
+                : st.available
+                  ? "Lets Landed send referral emails from your Gmail, only after you approve each one. Landed can't read your inbox."
+                  : "Gmail connection isn't available on this server yet."}
+          </p>
+          {error && <p className="ac-field-error" role="alert">{error}</p>}
+          {note && <p className="ac-muted" role="status">{note}</p>}
+        </div>
+        {st.connected ? (
+          <button type="button" className="btn" onClick={() => setConfirm(true)} disabled={busy}>
+            Disconnect Gmail
+          </button>
+        ) : st.available ? (
+          <button type="button" className="btn btn-primary" onClick={connect} disabled={busy}>
+            {busy ? "Opening Google…" : reconnect ? "Connect Gmail again" : "Connect Gmail"}
+          </button>
+        ) : null}
+        <Dialog
+          open={confirm}
+          onClose={() => !busy && setConfirm(false)}
+          dismissable={!busy}
+          title="Disconnect Gmail?"
+          actions={
+            <>
+              <button type="button" className="btn" onClick={() => setConfirm(false)} disabled={busy}>
+                Cancel
+              </button>
+              <button type="button" className="btn btn-primary" onClick={disconnect} disabled={busy}>
+                {busy ? "Disconnecting…" : "Disconnect"}
+              </button>
+            </>
+          }
+        >
+          <p>Landed will ask Google to withdraw its permission and delete the access it stored. You can connect again later.</p>
+        </Dialog>
+      </div>
+    );
+  }
+  return (
+    <>
+      {banner && (
+        <div className={banner.cls} role={failure ? "alert" : "status"}>
+          <span>{banner.text}</span>
+          <button type="button" className="ac-banner-x" onClick={clearResult}>
+            Dismiss
+          </button>
+        </div>
+      )}
+      {body}
+    </>
+  );
+}
+
 function SignOutEverywhere() {
   const { refresh } = useAuth();
   const [open, setOpen] = useState(false);
@@ -490,6 +642,14 @@ export default function Account() {
           <p>One for every confirmed payment, as a PDF.</p>
         </div>
         <Receipts />
+      </section>
+
+      <section className="ac-section" aria-labelledby="ac-conn-h">
+        <div className="ac-section-head">
+          <h2 id="ac-conn-h">Connected services</h2>
+          <p>Optional. Each one can be disconnected at any time.</p>
+        </div>
+        <GmailConnection />
       </section>
 
       <section className="ac-section" aria-labelledby="ac-sec-h">

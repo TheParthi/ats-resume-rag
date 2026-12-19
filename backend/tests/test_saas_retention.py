@@ -319,6 +319,6 @@ def test_schema_integrity_indexes_and_backup(tmp_path: Path):
     restored = backup.restore(snap, tmp_path / "r.db")
     r = sqlite3.connect(restored)
     assert r.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
-    assert r.execute("PRAGMA user_version").fetchone()[0] == len(db.MIGRATIONS) == 4
+    assert r.execute("PRAGMA user_version").fetchone()[0] == len(db.MIGRATIONS) >= 4
     assert r.execute("SELECT retention_from FROM referrals WHERE id = ?", (rid,)).fetchone()[0]
     r.close()

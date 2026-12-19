@@ -323,6 +323,22 @@ MIGRATIONS = [
     );
     CREATE INDEX job_runs_job ON job_runs(job, started_at);
     """,
+    # 5: Phase 4A. Gmail connection (send scope only), separate from Google sign-in. Tokens are stored
+    # encrypted (gmail.py); an OAuth state can now be tied to the signed-in account that started it.
+    # Additive only.
+    """
+    ALTER TABLE oauth_states ADD COLUMN user_id INTEGER;
+    CREATE TABLE gmail_connections (
+        user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+        scopes TEXT NOT NULL,
+        refresh_token_enc TEXT,
+        access_token_enc TEXT,
+        access_expires_at REAL,
+        status TEXT NOT NULL CHECK (status IN ('connected', 'reconnect_needed')),
+        connected_at REAL NOT NULL,
+        updated_at REAL NOT NULL
+    );
+    """,
 ]
 
 _migrated: set[str] = set()

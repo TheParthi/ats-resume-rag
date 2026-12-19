@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from fastapi import FastAPI
 
-from . import account, admin, billing, gate, google, integrations, metrics, observability, settings, tracking
+from . import account, admin, billing, gate, gmail, google, integrations, metrics, observability, settings, tracking
 
 
 def _ai_call(provider: str, model: str, ok: bool, ms: float, tokens_in: int, tokens_out: int) -> None:
@@ -38,6 +38,7 @@ def install(app: FastAPI) -> None:
     app.include_router(billing.router)
     app.include_router(admin.router)
     app.include_router(tracking.router)
+    app.include_router(gmail.router)
     app.add_middleware(gate.SaasGate)
     if _ai_call not in llm.listeners:
         llm.listeners.append(_ai_call)

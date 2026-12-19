@@ -39,10 +39,15 @@ KEYS: dict[str, tuple[str, str, bool]] = {
     "CAREERJET_AFFID": ("Careerjet affiliate id", "careerjet", False),
     "REDDIT_CLIENT_ID": ("Reddit client id (career stories)", "reddit", False),
     "REDDIT_CLIENT_SECRET": ("Reddit client secret", "reddit", True),
+    # The SEPARATE Gmail OAuth client (send permission). Never the Google sign-in client.
+    "GMAIL_CLIENT_ID": ("Gmail OAuth client id", "gmail", False),
+    "GMAIL_CLIENT_SECRET": ("Gmail OAuth client secret", "gmail", True),
+    "GMAIL_REDIRECT_URI": ("Gmail redirect URI (ends in /auth/gmail/callback)", "gmail", False),
 }
 GROUPS = {"groq": "Groq (AI, primary)", "gemini": "Google Gemini (AI, fallback)", "razorpay": "Razorpay (payments)",
           "jsearch": "JSearch (job search)", "adzuna": "Adzuna (job search)", "jooble": "Jooble (job search)",
-          "careerjet": "Careerjet (job search)", "reddit": "Reddit (career stories)"}
+          "careerjet": "Careerjet (job search)", "reddit": "Reddit (career stories)",
+          "gmail": "Gmail (users connect their own Gmail to send)"}
 
 _env_original: dict[str, str | None] = {}
 _lock = threading.Lock()

@@ -228,6 +228,10 @@
   flex: none;
   min-height: 44px;
 }
+/* .btn-primary is full width app-wide; in an action row it sizes to its label (phones stack and stretch it). */
+.ac-action .btn-primary {
+  width: auto;
+}
 .ac-danger {
   border-bottom: 1px solid var(--border);
 }
