@@ -548,7 +548,9 @@ def sync(user_id: int, now: float | None = None) -> dict:
             added += store(user_id, parse_message(msg), referrals)
         done = complete and not rest and not failed
         prev = st["history_id"] if st else None
-        _set_state(user_id, status="ok" if done else "partial", history_id=head if done or not prev else prev,
+        # Move the cursor only when every listed message is stored. An unfinished FIRST sync keeps no cursor, so
+        # the next press lists the same 30 days again (known ids are skipped) instead of jumping to "now".
+        _set_state(user_id, status="ok" if done else "partial", history_id=head if done else prev,
                    last_ok_at=now, error=None if done else "More messages are waiting. Sync again to continue.",
                    fetched_total=(st["fetched_total"] if st else 0) + added)
         purge(user_id, now)

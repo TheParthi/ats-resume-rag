@@ -288,6 +288,26 @@ def test_large_backlog_is_fetched_in_batches_without_losing_the_cursor(gmail_env
     assert db.scalar("SELECT COUNT(*) FROM gmail_messages WHERE user_id = ?", (u["id"],)) == 5
 
 
+def test_unfinished_first_sync_keeps_no_cursor_so_the_backlog_is_not_skipped(gmail_env, g, monkeypatch):
+    # Real Gmail: history from "now" is empty; it never answers 404 for a fresh cursor. The backlog must still
+    # be fetched on the next presses.
+    monkeypatch.setattr(inbox, "MAX_FETCH", 2)
+    u, c = connected_user(gmail_env)
+    g.add(*[msg(f"m{i}", "Application received", "We have received your application.") for i in range(5)])
+    g.history = []
+    r = c.post("/me/inbox/sync").json()
+    assert (r["mode"], r["new"], r["remaining"]) == ("initial", 2, 3)
+    assert db.scalar("SELECT history_id FROM gmail_sync WHERE user_id = ?", (u["id"],)) is None
+    r = c.post("/me/inbox/sync").json()
+    assert (r["mode"], r["new"], r["remaining"]) == ("initial", 2, 1)
+    r = c.post("/me/inbox/sync").json()
+    assert (r["mode"], r["new"], r["remaining"], r["complete"]) == ("initial", 1, 0, True)
+    assert db.scalar("SELECT history_id FROM gmail_sync WHERE user_id = ?", (u["id"],)) == "1000"
+    assert db.scalar("SELECT COUNT(*) FROM gmail_messages WHERE user_id = ?", (u["id"],)) == 5
+    r = c.post("/me/inbox/sync").json()
+    assert r["mode"] == "history" and r["new"] == 0
+
+
 def test_sync_too_soon_is_refused(gmail_env, g, monkeypatch):
     u, c = connected_user(gmail_env)
     monkeypatch.setattr(inbox, "MIN_SYNC_GAP", 30)
