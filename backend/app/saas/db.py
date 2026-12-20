@@ -339,6 +339,62 @@ MIGRATIONS = [
         updated_at REAL NOT NULL
     );
     """,
+    # 6: Phase 4F. Job replies read from Gmail (gmail.readonly, user opt-in). Only job-related messages keep
+    # sender/subject/body; unrelated ones keep just Gmail ids (so they are never fetched twice). Bodies are
+    # cleared after inbox.BODY_DAYS; everything here is deleted on Gmail disconnect or account deletion.
+    # Additive only.
+    """
+    CREATE TABLE gmail_sync (
+        user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+        history_id TEXT,
+        status TEXT NOT NULL DEFAULT 'never' CHECK (status IN ('never','running','ok','partial','error')),
+        started_at REAL, last_ok_at REAL,
+        error TEXT,
+        fetched_total INTEGER NOT NULL DEFAULT 0,
+        updated_at REAL NOT NULL
+    );
+    CREATE TABLE gmail_messages (
+        id INTEGER PRIMARY KEY,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        gmail_id TEXT NOT NULL,
+        thread_id TEXT NOT NULL,
+        received_at REAL NOT NULL,
+        job_related INTEGER NOT NULL DEFAULT 0 CHECK (job_related IN (0, 1)),
+        from_addr TEXT NOT NULL DEFAULT '', from_name TEXT NOT NULL DEFAULT '', to_addr TEXT NOT NULL DEFAULT '',
+        subject TEXT NOT NULL DEFAULT '',
+        body_text TEXT,
+        body_truncated INTEGER NOT NULL DEFAULT 0,
+        attachments TEXT NOT NULL DEFAULT '[]',
+        category TEXT NOT NULL,
+        confidence REAL NOT NULL DEFAULT 0,
+        evidence TEXT NOT NULL DEFAULT '[]',
+        auto_category TEXT NOT NULL,
+        category_source TEXT NOT NULL DEFAULT 'rules' CHECK (category_source IN ('rules','ai','user')),
+        referral_id INTEGER REFERENCES referrals(id) ON DELETE SET NULL,
+        match_confidence REAL NOT NULL DEFAULT 0,
+        match_source TEXT NOT NULL DEFAULT 'none' CHECK (match_source IN ('none','auto','thread','user')),
+        match_candidates TEXT NOT NULL DEFAULT '[]',
+        reviewed_at REAL,
+        ai_status TEXT NOT NULL DEFAULT 'none' CHECK (ai_status IN ('none','done','failed')),
+        ai_result TEXT,
+        ai_error TEXT,
+        ai_attempts INTEGER NOT NULL DEFAULT 0,
+        created_at REAL NOT NULL, updated_at REAL NOT NULL
+    );
+    CREATE UNIQUE INDEX gmail_messages_uniq ON gmail_messages(user_id, gmail_id);
+    CREATE INDEX gmail_messages_list ON gmail_messages(user_id, job_related, received_at);
+    CREATE INDEX gmail_messages_thread ON gmail_messages(user_id, thread_id);
+    CREATE INDEX gmail_messages_referral ON gmail_messages(referral_id);
+    CREATE TABLE gmail_message_events (
+        id INTEGER PRIMARY KEY,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        message_id INTEGER NOT NULL REFERENCES gmail_messages(id) ON DELETE CASCADE,
+        at REAL NOT NULL,
+        kind TEXT NOT NULL,
+        meta TEXT NOT NULL DEFAULT '{}'      -- small facts only (from/to category or referral); never email text
+    );
+    CREATE INDEX gmail_message_events_msg ON gmail_message_events(message_id, at);
+    """,
 ]
 
 _migrated: set[str] = set()

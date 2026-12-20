@@ -15,6 +15,7 @@ const Referral = lazy(() => import("./pages/Referral"));
 const Templates = lazy(() => import("./pages/Templates"));
 const Builder = lazy(() => import("./pages/Builder"));
 const Tracker = lazy(() => import("./pages/Tracker"));
+const Responses = lazy(() => import("./pages/Responses"));
 const Journey = lazy(() => import("./journey/Journey"));
 const Account = lazy(() => import("./pages/Account"));
 const Pricing = lazy(() => import("./pages/Pricing"));
@@ -39,6 +40,7 @@ export default function App() {
         <Route path="templates" element={<Templates />} />
         <Route path="builder" element={<Builder />} />
         <Route path="tracker" element={<Tracker />} />
+        <Route path="responses" element={<Responses />} />
         <Route path="start" element={<Journey />} />
         <Route path="start/:step" element={<Journey />} />
         <Route path="account" element={<Account />} />

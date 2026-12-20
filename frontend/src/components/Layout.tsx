@@ -23,6 +23,7 @@ import {
   IconBolt,
   IconTarget,
   IconBriefcase,
+  IconInbox,
 } from "./icons";
 
 const NAV = [
@@ -38,10 +39,11 @@ const NAV = [
   { to: "/templates", label: "Templates", Icon: IconTemplates },
   { to: "/builder", label: "Builder", Icon: IconSparkle },
   { to: "/tracker", label: "Tracker", Icon: IconList },
+  { to: "/responses", label: "Job replies", Icon: IconInbox },
 ];
 
 /** Desktop header: the single-purpose AI tools sit under one "Tools" menu so the row fits and lines up. */
-const TOOLS = ["/analyze", "/keywords", "/cover-letter", "/interview", "/referral"];
+const TOOLS = ["/analyze", "/keywords", "/cover-letter", "/interview", "/referral", "/responses"];
 const HEADER: (string | "tools")[] = ["/", "/start", "/jobs", "/pulse", "tools", "/templates", "/builder", "/tracker"];
 
 function ToolsMenu() {

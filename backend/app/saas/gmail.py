@@ -1,13 +1,16 @@
 """
-Gmail connection (Phase 4A): lets a signed-in user give Landed permission to SEND email from their Gmail.
-Nothing here sends or reads email; Phase 4B will use access_token_for() to send one approved message.
+Gmail connection (Phase 4A, extended in 4F): lets a signed-in user give Landed permission to SEND email from
+their Gmail (4A) and, as a separate opt-in, to READ it (4F, gmail.readonly) so job replies can be found.
+Nothing here sends email; the inbox reader is inbox.py.
 
 Separate from Google sign-in on purpose:
   - its own OAuth client and settings: GMAIL_CLIENT_ID / GMAIL_CLIENT_SECRET / GMAIL_REDIRECT_URI
     (never GOOGLE_CLIENT_*; a Gmail client id equal to the sign-in client id is refused);
   - its own routes, its own browser-binding cookie, and oauth_states rows with purpose='gmail' that also
     record WHICH account started the flow;
-  - one scope only: https://www.googleapis.com/auth/gmail.send (no reading, no openid/email).
+  - the default flow asks for gmail.send only. POST /auth/gmail/start?access=read is the incremental
+    opt-in: it asks for gmail.readonly as well (include_granted_scopes=true keeps send), returns to
+    /responses, and a user who unticks the read box keeps their send connection.
 
   POST /auth/gmail/start       signed in + CSRF header. Makes a single-use state, a PKCE verifier and a
                                browser-binding cookie; answers {"url": <Google consent URL>}.
@@ -44,7 +47,10 @@ AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 TOKEN_URL = "https://oauth2.googleapis.com/token"
 REVOKE_URL = "https://oauth2.googleapis.com/revoke"
 SEND_SCOPE = "https://www.googleapis.com/auth/gmail.send"
+READ_SCOPE = "https://www.googleapis.com/auth/gmail.readonly"
 SCOPES = (SEND_SCOPE,)
+KNOWN_SCOPES = (SEND_SCOPE, READ_SCOPE)
+READ_MARK = "read"          # stored in oauth_states.nonce for the read opt-in flow
 PURPOSE = "gmail"
 BIND_COOKIE = "landed_oauth_gmail"
 STATE_TTL = 600
@@ -165,6 +171,7 @@ def public_status(user_id: int) -> dict:
         "connected": bool(r and r["status"] == "connected"),
         "status": r["status"] if r else "not_connected",
         "scopes": (r["scopes"].split() if r else []),
+        "can_read": bool(r and r["status"] == "connected" and READ_SCOPE in r["scopes"].split()),
         "connected_at": r["connected_at"] if r else None,
     }
 
@@ -175,6 +182,8 @@ def delete_for_user(c, user_id: int) -> str | None:
     row = c.execute("SELECT refresh_token_enc FROM gmail_connections WHERE user_id = ?", (user_id,)).fetchone()
     c.execute("DELETE FROM gmail_connections WHERE user_id = ?", (user_id,))
     c.execute("DELETE FROM oauth_states WHERE purpose = ? AND user_id = ?", (PURPOSE, user_id))
+    for table in ("gmail_message_events", "gmail_messages", "gmail_sync"):     # 4F: everything read from Gmail
+        c.execute(f"DELETE FROM {table} WHERE user_id = ?", (user_id,))
     if row and row["refresh_token_enc"]:
         try:
             return _dec(row["refresh_token_enc"])
@@ -185,6 +194,18 @@ def delete_for_user(c, user_id: int) -> str | None:
 
 def revoke_quietly(token: str | None) -> bool:
     return bool(token) and _revoke(token)
+
+
+def can_read(user_id: int) -> bool:
+    r = _row(user_id)
+    return bool(r and r["status"] == "connected" and READ_SCOPE in r["scopes"].split())
+
+
+def forget_access_token(user_id: int) -> None:
+    """Drop the cached access token so the next access_token_for() refreshes (after a Gmail 401)."""
+    with db.tx() as c:
+        c.execute("UPDATE gmail_connections SET access_token_enc = NULL, access_expires_at = NULL WHERE user_id = ?",
+                  (user_id,))
 
 
 def access_token_for(user_id: int) -> str:
@@ -244,22 +265,26 @@ def _signed_in(request: Request) -> dict:
     return user
 
 
-def _back(query: str) -> RedirectResponse:
-    r = RedirectResponse(f"{sessions.app_base()}/account?{query}", status_code=303)
+def _back(query: str, page: str = "/account") -> RedirectResponse:
+    page = page if page in ("/account", "/responses") else "/account"
+    r = RedirectResponse(f"{sessions.app_base()}{page}?{query}", status_code=303)
     r.headers.append("set-cookie", sessions.clear(BIND_COOKIE))
     return r
 
 
-def _fail(reason: str, user_id: int | None = None) -> RedirectResponse:
+def _fail(reason: str, user_id: int | None = None, page: str = "/account") -> RedirectResponse:
     metrics.incr("gmail", f"connect_failed_{reason}")
     if user_id:
         audit.record("gmail_connect_failed", actor=user_id, target=f"user:{user_id}", details={"reason": reason})
-    return _back(f"gmail_error={reason}")
+    return _back(f"gmail_error={reason}", page)
 
 
 @router.post("/auth/gmail/start")
-def start(request: Request):
+def start(request: Request, access: str = "send"):
     user = _signed_in(request)
+    if access not in ("send", "read"):
+        raise HTTPException(status_code=422, detail="access must be 'send' or 'read'.")
+    read = access == "read"
     problem = config_problem()
     if problem:
         raise HTTPException(status_code=503, detail="Gmail connection isn't set up on this server yet.")
@@ -268,11 +293,13 @@ def start(request: Request):
     with db.tx() as c:
         c.execute("INSERT INTO oauth_states (state_hash, binding_hash, code_verifier, nonce, purpose, next, "
                   "created_at, user_id) VALUES (?,?,?,?,?,?,?,?)",
-                  (keys.token_hash(state), keys.token_hash(binding), verifier, "", PURPOSE, "/account",
-                   time.time(), user["id"]))
+                  (keys.token_hash(state), keys.token_hash(binding), verifier, READ_MARK if read else "", PURPOSE,
+                   "/responses" if read else "/account", time.time(), user["id"]))
     params = {"client_id": client_id(), "redirect_uri": redirect_uri(), "response_type": "code",
-              "scope": " ".join(SCOPES), "state": state, "code_challenge": challenge,
+              "scope": " ".join(KNOWN_SCOPES if read else SCOPES), "state": state, "code_challenge": challenge,
               "code_challenge_method": "S256", "access_type": "offline", "prompt": "consent"}
+    if read:
+        params["include_granted_scopes"] = "true"          # incremental: keep what was already granted
     r = JSONResponse({"url": f"{AUTH_URL}?{urlencode(params)}"})
     r.headers.append("set-cookie", sessions.cookie(BIND_COOKIE, binding, STATE_TTL))
     return r
@@ -290,29 +317,32 @@ def callback(request: Request, code: str | None = None, state: str | None = None
             c.execute("DELETE FROM oauth_states WHERE state_hash = ?", (row["state_hash"],))
     if not row or row["purpose"] != PURPOSE or time.time() - row["created_at"] > STATE_TTL:
         return _fail("invalid_state")
+    read = row["nonce"] == READ_MARK
+    page = "/responses" if read else "/account"
     if not keys.same(keys.token_hash(binding or ""), row["binding_hash"]):
-        return _fail("browser_mismatch", row["user_id"])
+        return _fail("browser_mismatch", row["user_id"], page)
     if not user or user["id"] != row["user_id"]:
-        return _fail("account_mismatch", row["user_id"])
+        return _fail("account_mismatch", row["user_id"], page)
     if error:
-        return _fail("cancelled", user["id"])
+        return _fail("cancelled", user["id"], page)
     if not code:
-        return _fail("missing_code", user["id"])
+        return _fail("missing_code", user["id"], page)
     if config_problem():
-        return _fail("not_configured", user["id"])
+        return _fail("not_configured", user["id"], page)
     try:
         tokens = _exchange(code, row["code_verifier"])
     except Exception as exc:  # noqa: BLE001 - never log the exception text (it could echo request data)
         log.warning("gmail connect: token exchange failed (%s)", type(exc).__name__)
-        return _fail("google_error", user["id"])
+        return _fail("google_error", user["id"], page)
     granted = set((tokens.get("scope") or "").split())
+    keep = granted & set(KNOWN_SCOPES)
     refresh_token, access = tokens.get("refresh_token") or "", tokens.get("access_token") or ""
-    if SEND_SCOPE not in granted:
+    if not keep or (not read and SEND_SCOPE not in granted):
         revoke_quietly(refresh_token or access)
-        return _fail("scope_missing", user["id"])
+        return _fail("scope_missing", user["id"], page)
     if not refresh_token:
         revoke_quietly(access)
-        return _fail("no_refresh_token", user["id"])
+        return _fail("no_refresh_token", user["id"], page)
     now = time.time()
     with db.tx() as c:
         old = c.execute("SELECT refresh_token_enc FROM gmail_connections WHERE user_id = ?", (user["id"],)).fetchone()
@@ -322,13 +352,15 @@ def callback(request: Request, code: str | None = None, state: str | None = None
                   "refresh_token_enc = excluded.refresh_token_enc, access_token_enc = excluded.access_token_enc, "
                   "access_expires_at = excluded.access_expires_at, status = 'connected', "
                   "connected_at = excluded.connected_at, updated_at = excluded.updated_at",
-                  (user["id"], " ".join(sorted(granted & set(SCOPES))), _enc(refresh_token),
+                  (user["id"], " ".join(sorted(keep)), _enc(refresh_token),
                    _enc(access) if access else None,
                    now + float(tokens.get("expires_in") or 3600) if access else None, now, now))
         audit.record("gmail_connected", actor=user["id"], target=f"user:{user['id']}",
-                     details={"scopes": sorted(granted & set(SCOPES)), "replaced": bool(old)}, c=c)
+                     details={"scopes": sorted(keep), "replaced": bool(old)}, c=c)
     metrics.incr("gmail", "connected")
-    return _back("gmail=connected")
+    if read and READ_SCOPE not in keep:
+        return _back("gmail_error=read_scope_missing", page)      # send still works; reading was not allowed
+    return _back("gmail=connected", page)
 
 
 @router.get("/me/gmail")
