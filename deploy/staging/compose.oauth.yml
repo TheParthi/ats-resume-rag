@@ -1,0 +1,9 @@
+# OPT-IN, only while testing Google sign-in on local staging. Sign-in needs the backend to call Google's token
+# endpoint, and the normal staging backend has no internet at all. This gives the backend internet access.
+# Provider and Gmail keys stay empty in staging.env, so it still cannot call Gmail, Hunter, Headcount, JSearch or AI;
+# but a job search typed by you would then reach the free public job sources. Use, test sign-in, then go back:
+#   docker compose -f deploy/staging/compose.yml -f deploy/staging/compose.oauth.yml up -d --wait
+#   docker compose -f deploy/staging/compose.yml up -d --wait        # back to no internet
+services:
+  backend:
+    networks: [internal, edge]

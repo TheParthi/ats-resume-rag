@@ -24,3 +24,22 @@ def test_caddy_sends_browser_protections():
 def test_rate_limits_on_in_the_server_compose_file():
     compose = (pathlib.Path(main.__file__).resolve().parents[2] / "docker-compose.yml").read_text(encoding="utf-8")
     assert 'RATE_LIMITS: "1"' in compose
+
+
+def test_resume_parser_child_runs_with_one_math_thread(monkeypatch):
+    """10D: OpenBLAS reserves memory per CPU core; with many cores the child hit MEMORY_LIMIT and every upload failed."""
+    import subprocess
+    from app import parsing
+    seen = {}
+
+    class Done:
+        returncode, stdout = 0, b'{"ok": {"text": "x"}}'
+
+    def fake_run(*a, **kw):
+        seen.update(kw.get("env") or {})
+        return Done()
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    monkeypatch.setattr(parsing, "_kind", lambda *a: None)
+    assert parsing.parse_safely("r.pdf", b"%PDF-1.4") == {"text": "x"}
+    assert seen.get("OPENBLAS_NUM_THREADS") == "1" and seen.get("OMP_NUM_THREADS") == "1"

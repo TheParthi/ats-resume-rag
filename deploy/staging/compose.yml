@@ -1,0 +1,81 @@
+# LOCAL DOCKER STAGING (Phase 10D). Separate from development (5173/8100) and from production (docker-compose.yml).
+#   Start:  docker compose -f deploy/staging/compose.yml up -d --build --wait
+#   Stop:   docker compose -f deploy/staging/compose.yml down          (keeps the staging database volume)
+#   Open:   https://localhost:8443   (Caddy's own local certificate: the browser will warn once)
+#
+# Isolation:
+# - Its own project name, so its own volumes (landed-staging_*). Nothing is shared with dev, production or landed-p3.
+# - backend and db-init sit ONLY on the "internal" network, which Docker gives no route to the internet. So even a
+#   bug cannot call Gmail, Hunter, Headcount, JSearch, job boards or an AI provider from staging.
+# - Only Caddy (web) is on "edge", and its port is bound to 127.0.0.1, so nothing on the LAN can reach staging.
+# - staging.env replaces backend/.env completely (docker-compose.yml's env_file and its environment overrides,
+#   such as COMPANY_INDEX=1 and JSEARCH_MONTHLY_BUDGET=150, are not used here).
+name: landed-staging
+
+services:
+  # One-shot: creates the NEW staging database, applies every migration in order, checks integrity, then exits.
+  # The app uses SQLite (a file, not a server), so the "database container" is this init step + its own volume.
+  db-init:
+    build: ../../backend
+    image: landed-staging-backend
+    env_file:
+      - ./staging.env
+      - path: ./staging.env.local      # optional, git-ignored (*.local): the staging OAuth client id/secret only
+        required: false
+    command: ["python", "-c", "from app.saas import db; c = db.conn(); v = c.execute('PRAGMA user_version').fetchone()[0]; ok = c.execute('PRAGMA integrity_check').fetchone()[0]; fk = c.execute('PRAGMA foreign_key_check').fetchall(); print(f'staging db: {db.path()} schema={v} integrity={ok} fk_violations={len(fk)}'); raise SystemExit(0 if ok == 'ok' and not fk else 1)"]
+    volumes:
+      - stagingdata:/app/data
+    networks: [internal]
+    restart: "no"
+
+  backend:
+    image: landed-staging-backend
+    env_file:
+      - ./staging.env
+      - path: ./staging.env.local      # optional, git-ignored (*.local): the staging OAuth client id/secret only
+        required: false
+    volumes:
+      - stagingdata:/app/data
+    networks: [internal]
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health', timeout=5)"]
+      interval: 10s
+      timeout: 6s
+      retries: 12
+      start_period: 20s
+    restart: on-failure:3          # local staging: retry a crash a few times, never loop forever on a laptop
+    mem_limit: 1200m               # about what the production t4g.micro can give it
+
+  web:
+    build: ../../frontend
+    image: landed-staging-web
+    environment:
+      SITE_ADDRESS: "https://localhost:8443"
+    ports:
+      - "127.0.0.1:8443:8443"
+    volumes:
+      - stagingcaddy:/data
+      - ./csp.caddy:/etc/caddy/extra/csp.caddy:ro
+    networks: [internal, edge]
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "--no-check-certificate", "https://localhost:8443/"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    restart: on-failure:3
+    mem_limit: 128m
+
+networks:
+  internal:
+    internal: true       # no internet access for anything on this network
+  edge: {}
+
+volumes:
+  stagingdata:
+  stagingcaddy:

@@ -19,6 +19,9 @@
 		Strict-Transport-Security "max-age=31536000"
 		Permissions-Policy `camera=(), microphone=(), geolocation=(), payment=(self "https://checkout.razorpay.com")`
 	}
+	# Optional extras mounted by an environment (local staging mounts its CSP here). Production mounts nothing,
+	# and an import glob that matches no file is skipped, so production output is unchanged.
+	import /etc/caddy/extra/*.caddy
 	encode gzip
 	request_body {
 		max_size 10MB

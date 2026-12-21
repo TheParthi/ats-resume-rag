@@ -149,6 +149,9 @@ def parse_safely(filename: str, data: bytes, blank_pages: bool = False) -> dict:
             input=json.dumps({"name": str(filename)[:200], "data": base64.b64encode(data).decode(),
                               "blank_pages": bool(blank_pages)}).encode(),
             cwd=Path(__file__).resolve().parent.parent,
+            # One math thread: numpy's OpenBLAS reserves memory per CPU core, and on a 16-core machine that alone
+            # exceeds MEMORY_LIMIT, so every upload failed as "too complex" (found on local Docker staging, 10D).
+            env={**os.environ, "OPENBLAS_NUM_THREADS": "1", "OMP_NUM_THREADS": "1"},
             preexec_fn=None if os.name == "nt" else _limit_memory)
         out = json.loads(done.stdout.decode("utf-8")) if done.returncode == 0 else {}
     except (subprocess.TimeoutExpired, ValueError):
