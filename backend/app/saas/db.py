@@ -395,6 +395,248 @@ MIGRATIONS = [
     );
     CREATE INDEX gmail_message_events_msg ON gmail_message_events(message_id, at);
     """,
+    # 7: how many days back the mailbox has been read (1 month .. 1 year, chosen by the user)
+    "ALTER TABLE gmail_sync ADD COLUMN covered_days INTEGER NOT NULL DEFAULT 0",
+    # 8: where the period scan stands (Gmail page token, period, progress), so it resumes after a restart
+    """
+    ALTER TABLE gmail_sync ADD COLUMN scan_days INTEGER;
+    ALTER TABLE gmail_sync ADD COLUMN scan_token TEXT;
+    ALTER TABLE gmail_sync ADD COLUMN scan_before REAL;
+    ALTER TABLE gmail_sync ADD COLUMN scan_head TEXT;
+    ALTER TABLE gmail_sync ADD COLUMN scan_seen INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE gmail_sync ADD COLUMN scan_estimate INTEGER;
+    ALTER TABLE gmail_sync ADD COLUMN scan_cut REAL;
+    """,
+    # 9: when an email set aside as unrelated was re-read by the targeted re-check (also its resume point)
+    "ALTER TABLE gmail_messages ADD COLUMN rechecked_at REAL",
+    # 10: Referral Intelligence (Phase 6). Built ONLY from emails already stored by the inbox; nothing is sent.
+    # A contact is one email address per user; a conversation is one Gmail thread. Separate from the Referral
+    # Assist tables (referrals*), which hold jobs the user tracks by hand.
+    """
+    CREATE TABLE referral_contacts (
+        id INTEGER PRIMARY KEY,
+        user_id INTEGER NOT NULL REFERENCES users(id),
+        email TEXT NOT NULL,
+        name TEXT,
+        company TEXT,
+        role TEXT,
+        first_seen_at REAL NOT NULL, last_seen_at REAL NOT NULL,
+        created_at REAL NOT NULL, updated_at REAL NOT NULL
+    );
+    CREATE UNIQUE INDEX referral_contacts_email ON referral_contacts(user_id, email);
+
+    CREATE TABLE referral_conversations (
+        id INTEGER PRIMARY KEY,
+        user_id INTEGER NOT NULL REFERENCES users(id),
+        thread_id TEXT NOT NULL,
+        contact_id INTEGER REFERENCES referral_contacts(id) ON DELETE SET NULL,
+        company TEXT, job_title TEXT, req_id TEXT, job_url TEXT,
+        status TEXT NOT NULL CHECK (status IN ('draft','request_sent','awaiting_response','response_received',
+            'resume_requested','referral_promised','referral_submitted','declined','followup_needed')),
+        status_override TEXT CHECK (status_override IS NULL OR status_override IN ('draft','request_sent',
+            'awaiting_response','response_received','resume_requested','referral_promised','referral_submitted',
+            'declined','followup_needed')),
+        needs_review INTEGER NOT NULL DEFAULT 0, review_reason TEXT, reviewed_at REAL,
+        started_at REAL NOT NULL, last_activity_at REAL NOT NULL, last_response_at REAL,
+        created_at REAL NOT NULL, updated_at REAL NOT NULL
+    );
+    CREATE UNIQUE INDEX referral_conversations_thread ON referral_conversations(user_id, thread_id);
+    CREATE INDEX referral_conversations_user ON referral_conversations(user_id, last_activity_at);
+
+    CREATE TABLE referral_conversation_events (
+        id INTEGER PRIMARY KEY,
+        conversation_id INTEGER NOT NULL REFERENCES referral_conversations(id) ON DELETE CASCADE,
+        message_id INTEGER REFERENCES gmail_messages(id) ON DELETE SET NULL,
+        gmail_id TEXT NOT NULL,
+        at REAL NOT NULL,
+        kind TEXT NOT NULL,
+        from_you INTEGER NOT NULL DEFAULT 0,
+        evidence TEXT NOT NULL DEFAULT ''
+    );
+    CREATE UNIQUE INDEX referral_events_msg ON referral_conversation_events(conversation_id, gmail_id);
+
+    CREATE TABLE referral_status_history (
+        id INTEGER PRIMARY KEY,
+        conversation_id INTEGER NOT NULL REFERENCES referral_conversations(id) ON DELETE CASCADE,
+        at REAL NOT NULL,
+        from_status TEXT, to_status TEXT NOT NULL,
+        source TEXT NOT NULL CHECK (source IN ('emails','user','time'))
+    );
+    CREATE INDEX referral_history_conv ON referral_status_history(conversation_id, at, id);
+
+    CREATE TABLE referral_prefs (
+        user_id INTEGER PRIMARY KEY REFERENCES users(id),
+        followup_days INTEGER NOT NULL DEFAULT 7 CHECK (followup_days BETWEEN 1 AND 60)
+    );
+    """,
+    # 11: Referral Outreach (Phase 7). Drafts live only in Landed; an email is sent only by the user's own
+    # approve-then-send presses (see outreach.py). Bodies are stored for review; events never hold body text.
+    """
+    CREATE TABLE outreach_drafts (
+        id INTEGER PRIMARY KEY,
+        user_id INTEGER NOT NULL REFERENCES users(id),
+        conversation_id INTEGER REFERENCES referral_conversations(id) ON DELETE SET NULL,
+        referral_id INTEGER REFERENCES referrals(id) ON DELETE SET NULL,
+        kind TEXT NOT NULL CHECK (kind IN ('request','followup')),
+        thread_id TEXT,
+        reply_to_gmail_id TEXT,
+        to_addr TEXT NOT NULL DEFAULT '',
+        subject TEXT NOT NULL DEFAULT '',
+        body TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL CHECK (status IN ('draft','approved','sending','sent','failed','unknown','discarded')),
+        approved_hash TEXT, approved_at REAL,
+        idempotency_key TEXT NOT NULL,
+        attempted_at REAL, sent_at REAL, gmail_id TEXT, sent_thread_id TEXT,
+        error TEXT,
+        created_at REAL NOT NULL, updated_at REAL NOT NULL
+    );
+    CREATE UNIQUE INDEX outreach_drafts_key ON outreach_drafts(idempotency_key);
+    CREATE INDEX outreach_drafts_user ON outreach_drafts(user_id, updated_at);
+
+    CREATE TABLE outreach_events (
+        id INTEGER PRIMARY KEY,
+        draft_id INTEGER NOT NULL REFERENCES outreach_drafts(id) ON DELETE CASCADE,
+        at REAL NOT NULL,
+        kind TEXT NOT NULL,
+        detail TEXT NOT NULL DEFAULT ''
+    );
+    CREATE INDEX outreach_events_draft ON outreach_events(draft_id, at, id);
+    """,
+    # 12: Career Intelligence (Phase 9). New tables only: actions to take, status SUGGESTIONS (applied only when the
+    # user accepts), local labels over derived applications, and the weekly in-app summary. No existing row changes.
+    """
+    CREATE TABLE intel_actions (
+        id INTEGER PRIMARY KEY,
+        user_id INTEGER NOT NULL REFERENCES users(id),
+        kind TEXT NOT NULL,
+        target_type TEXT NOT NULL CHECK (target_type IN ('application','conversation')),
+        target_key TEXT NOT NULL,
+        anchor_message_id INTEGER,
+        title TEXT NOT NULL DEFAULT '',
+        reason TEXT NOT NULL DEFAULT '',
+        evidence TEXT NOT NULL DEFAULT '',
+        priority INTEGER NOT NULL DEFAULT 50,
+        state TEXT NOT NULL CHECK (state IN ('open','done','dismissed','snoozed','resolved')),
+        snoozed_until REAL,
+        draft_id INTEGER REFERENCES outreach_drafts(id) ON DELETE SET NULL,
+        created_at REAL NOT NULL, updated_at REAL NOT NULL, resolved_at REAL
+    );
+    CREATE UNIQUE INDEX intel_actions_key ON intel_actions(user_id, kind, target_key);
+
+    CREATE TABLE intel_suggestions (
+        id INTEGER PRIMARY KEY,
+        user_id INTEGER NOT NULL REFERENCES users(id),
+        target_type TEXT NOT NULL CHECK (target_type IN ('tracker_job','conversation')),
+        target_id INTEGER NOT NULL,
+        from_status TEXT NOT NULL,
+        to_status TEXT NOT NULL,
+        evidence TEXT NOT NULL DEFAULT '',
+        message_id INTEGER,
+        evidence_at REAL,
+        state TEXT NOT NULL CHECK (state IN ('open','accepted','dismissed','stale')),
+        created_at REAL NOT NULL, resolved_at REAL
+    );
+    CREATE UNIQUE INDEX intel_suggestions_key ON intel_suggestions(user_id, target_type, target_id, to_status);
+
+    CREATE TABLE intel_labels (
+        user_id INTEGER NOT NULL REFERENCES users(id),
+        app_key TEXT NOT NULL,
+        anchor_message_id INTEGER,
+        label TEXT NOT NULL CHECK (label IN ('closed_no_reply')),
+        created_at REAL NOT NULL,
+        PRIMARY KEY (user_id, app_key)
+    );
+
+    CREATE TABLE intel_digests (
+        user_id INTEGER NOT NULL REFERENCES users(id),
+        week TEXT NOT NULL,
+        counts TEXT NOT NULL,
+        created_at REAL NOT NULL,
+        PRIMARY KEY (user_id, week)
+    );
+    """,
+    # 13: recruiter & hiring contact intelligence (C0/C1). New tables only; nothing existing changes.
+    """
+    CREATE TABLE contact_companies (
+        id INTEGER PRIMARY KEY,
+        user_id INTEGER NOT NULL REFERENCES users(id),
+        domain TEXT NOT NULL,
+        name TEXT,
+        domain_source TEXT NOT NULL,
+        domain_evidence TEXT,
+        created_at REAL NOT NULL,
+        updated_at REAL NOT NULL,
+        UNIQUE (user_id, domain)
+    );
+
+    CREATE TABLE contacts (
+        id INTEGER PRIMARY KEY,
+        user_id INTEGER NOT NULL REFERENCES users(id),
+        company_id INTEGER NOT NULL REFERENCES contact_companies(id),
+        full_name TEXT,
+        first_name TEXT,
+        last_name TEXT,
+        job_title TEXT,
+        department TEXT,
+        seniority TEXT,
+        category TEXT,
+        business_email TEXT NOT NULL,
+        email_norm TEXT NOT NULL,
+        email_status TEXT NOT NULL CHECK (email_status IN ('published', 'provider_found', 'verified', 'unverified', 'invalid')),
+        verification_status TEXT,
+        verification_date TEXT,
+        email_confidence INTEGER,
+        email_type TEXT,
+        linkedin_url TEXT,
+        source_provider TEXT NOT NULL,
+        source_urls TEXT NOT NULL DEFAULT '[]',
+        discovery_method TEXT NOT NULL,
+        first_discovered_at REAL NOT NULL,
+        last_checked_at REAL NOT NULL,
+        created_at REAL NOT NULL,
+        updated_at REAL NOT NULL,
+        UNIQUE (user_id, email_norm)
+    );
+    CREATE INDEX contacts_company ON contacts (company_id);
+
+    CREATE TABLE contact_job_links (
+        contact_id INTEGER NOT NULL REFERENCES contacts(id),
+        user_id INTEGER NOT NULL REFERENCES users(id),
+        app_key TEXT NOT NULL,
+        evidence TEXT NOT NULL,
+        created_at REAL NOT NULL,
+        PRIMARY KEY (contact_id, app_key)
+    );
+
+    CREATE TABLE provider_cache (
+        provider TEXT NOT NULL,
+        cache_key TEXT NOT NULL,
+        response TEXT NOT NULL,
+        fetched_at REAL NOT NULL,
+        PRIMARY KEY (provider, cache_key)
+    );
+
+    CREATE TABLE provider_usage (
+        id INTEGER PRIMARY KEY,
+        provider TEXT NOT NULL,
+        operation TEXT NOT NULL,
+        user_id INTEGER,
+        target TEXT,
+        credits REAL NOT NULL DEFAULT 0,
+        records INTEGER NOT NULL DEFAULT 0,
+        cached INTEGER NOT NULL DEFAULT 0,
+        ok INTEGER NOT NULL,
+        status TEXT,
+        provider_used REAL,
+        provider_available REAL,
+        created_at REAL NOT NULL
+    );
+    CREATE INDEX provider_usage_at ON provider_usage (provider, created_at);
+    """,
+    # 14: C3 — a person can shortlist ("save") a discovered contact. One nullable column; nothing existing changes.
+    """
+    ALTER TABLE contacts ADD COLUMN saved_at REAL;
+    """,
 ]
 
 _migrated: set[str] = set()

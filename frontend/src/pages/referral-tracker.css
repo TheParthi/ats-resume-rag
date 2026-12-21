@@ -1,0 +1,261 @@
+/* Referral tracker: builds on responses.css (same rows, chips, timeline, tokens). */
+.rt-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 8px 0 4px;
+}
+.rt-stat {
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+.rt-stat strong {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 28px;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.rt-stat span {
+  color: var(--muted);
+  font-size: 14px;
+}
+.rt-days {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 8px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.rt-days input {
+  width: 72px;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--text);
+  font: inherit;
+}
+.rt-days input:focus-visible,
+.rt-actions select:focus-visible,
+.rt-btn:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+.rt-btn {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--text);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.rt-btn:hover {
+  background: var(--accent-soft);
+}
+.rt-group + .rt-group {
+  margin-top: 18px;
+}
+.rt-company {
+  margin: 14px 0 6px;
+  font-size: 16px;
+  font-weight: 700;
+}
+.rt-company span {
+  margin-left: 6px;
+  color: var(--muted);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.rt-detail {
+  padding: 4px 4px 14px;
+}
+.rt-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 6px 16px;
+  margin: 10px 0;
+  font-size: 14px;
+}
+.rt-facts dt {
+  color: var(--muted);
+}
+.rt-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.rt-facts a {
+  color: var(--text);
+}
+.rt-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0;
+  font-size: 14px;
+}
+.rt-actions label {
+  color: var(--muted);
+}
+.rt-actions select {
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--text);
+  font: inherit;
+}
+.rt-tl {
+  cursor: default;
+}
+.rt-evidence {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 13px;
+  font-style: italic;
+  overflow-wrap: anywhere;
+}
+.rt-empty p + p {
+  margin-top: 8px;
+}
+@media (max-width: 600px) {
+  .rt-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .rt-facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rt-facts dt {
+    margin-top: 6px;
+  }
+}
+
+/* Referral emails (Phase 7 outbox) */
+.ob {
+  margin: 14px 0 18px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+.ob-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ob-head h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+.ob-switch {
+  margin: 8px 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+.ob-switch.off {
+  padding: 10px 12px;
+  border-left: 3px solid var(--text);
+  background: var(--accent-soft);
+  color: var(--text);
+}
+.ob-list {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.ob-field {
+  display: grid;
+  gap: 4px;
+  margin: 10px 0;
+  font-size: 14px;
+}
+.ob-field label {
+  color: var(--muted);
+}
+.ob-field input,
+.ob-field textarea {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--text);
+  font: inherit;
+  box-sizing: border-box;
+}
+.ob-field textarea {
+  resize: vertical;
+  line-height: 1.5;
+}
+.ob-field input:focus-visible,
+.ob-field textarea:focus-visible,
+.ob-check input:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+.ob-field input:disabled,
+.ob-field textarea:disabled,
+.rt-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.ob-problems {
+  margin: 8px 0;
+  padding: 10px 12px 10px 28px;
+  border-left: 3px solid #b45309;
+  background: #fff7ed;
+  font-size: 14px;
+}
+.ob-approved {
+  margin: 8px 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.rt-btn.ob-send {
+  background: var(--text);
+  color: #fff;
+}
+.rt-btn.ob-send:hover {
+  opacity: 0.9;
+  background: var(--text);
+}
+.rt-btn.ob-quiet {
+  border-color: var(--border);
+  color: var(--muted);
+}
+.ob-body {
+  margin: 8px 0 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: inherit;
+  font-size: 14px;
+}
+.ob-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 14px;
+}
+.ob-check input {
+  width: 20px;
+  height: 20px;
+}

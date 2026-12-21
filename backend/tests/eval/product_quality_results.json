@@ -1,0 +1,151 @@
+{
+  "generated_at": "2026-12-21 15:59:15",
+  "note": "Final product-quality accuracy audit (C4 + QA, 21 Dec 2026).",
+  "email_classification": {
+    "cases": 24,
+    "correct": 23,
+    "uncertain_abstentions": 0,
+    "job_related_vs_unrelated": {
+      "tp": 16,
+      "fp": 0,
+      "fn": 1,
+      "precision": 1.0,
+      "recall": 0.941,
+      "f1": 0.97
+    },
+    "per_class": {
+      "assessment": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "info": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "interview": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 1,
+        "precision": 1.0,
+        "recall": 0.667,
+        "f1": 0.8
+      },
+      "offer": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "received": {
+        "tp": 5,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "rejection": {
+        "tp": 3,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "unrelated": {
+        "tp": 7,
+        "fp": 1,
+        "fn": 0,
+        "precision": 0.875,
+        "recall": 1.0,
+        "f1": 0.933
+      }
+    }
+  },
+  "company_extraction": {
+    "cases": 17,
+    "exact_correct": 15,
+    "accuracy": 0.882
+  },
+  "title_extraction": {
+    "cases_with_title": 14,
+    "exact_correct": 12,
+    "accuracy": 0.857,
+    "titles_invented_where_none_stated": 0
+  },
+  "domain_matching": {
+    "cases": 20,
+    "correct": 19,
+    "accuracy": 0.95
+  },
+  "contact_dedupe": {
+    "cases": 6,
+    "correct": 6,
+    "accuracy": 1.0
+  },
+  "ranking_pairs": {
+    "cases": 12,
+    "correct_order": 12,
+    "accuracy": 1.0
+  },
+  "draft_factual_support": {
+    "drafts": 32,
+    "checked_claims (capitalised words + numbers)": 532,
+    "unsupported_claims": 0
+  },
+  "incorrect_results": [
+    {
+      "check": "email class",
+      "subject": "Next steps - ML Engineer interview",
+      "expected": "interview",
+      "got": "unrelated",
+      "raw": "unrelated"
+    },
+    {
+      "check": "job title",
+      "subject": "Next steps - ML Engineer interview",
+      "expected": "ML Engineer",
+      "got": null
+    },
+    {
+      "check": "company",
+      "subject": "Zentrix has invited you to take a coding test",
+      "expected": "Zentrix",
+      "got": null
+    },
+    {
+      "check": "company",
+      "subject": "Regarding your application for Business Analyst",
+      "expected": "Vertex Health",
+      "got": "Vertexhealth"
+    },
+    {
+      "check": "job title",
+      "subject": "Your application was sent to Acme",
+      "expected": "Product Analyst",
+      "got": null
+    },
+    {
+      "check": "domain",
+      "input": "jobs.zoho.com",
+      "expected": [
+        "zoho.com",
+        true
+      ],
+      "got": [
+        "zoho.com",
+        false
+      ]
+    }
+  ]
+}

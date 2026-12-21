@@ -16,7 +16,7 @@ os.environ.setdefault("LANDED_RETENTION_AUTO", "0")   # retention tests call swe
 
 import pytest  # noqa: E402
 
-from app.saas import db, settings  # noqa: E402
+from app.saas import db, outreach, settings  # noqa: E402
 
 
 def unlimited_guests() -> None:
@@ -29,4 +29,22 @@ def unlimited_guests() -> None:
 def _guests_unlimited_for_feature_tests(request):
     if "test_saas" not in request.node.module.__name__:
         unlimited_guests()
+    yield
+
+
+@pytest.fixture(autouse=True)
+def _no_real_email(monkeypatch):
+    """No test can send a real email: Landed's one Gmail send call fails the test unless the test replaced it
+    with a fake. requests.post to Gmail's send URL is blocked as a second line of defence."""
+    def blocked(*a, **k):
+        pytest.fail("a test tried to send a real email through Gmail")
+    monkeypatch.setattr(outreach, "_send_http", blocked)
+    import requests
+    real_post = requests.post
+
+    def guarded_post(url, *a, **k):
+        if "gmail.googleapis.com" in str(url) and "/send" in str(url):
+            pytest.fail("a test tried to call Gmail's send endpoint")
+        return real_post(url, *a, **k)
+    monkeypatch.setattr(requests, "post", guarded_post)
     yield

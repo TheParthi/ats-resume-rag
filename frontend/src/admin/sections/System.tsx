@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import Dialog from "../../components/Dialog";
 import { IconAlert } from "../../builder/icons";
 import { IconCheck } from "../../components/icons";
-import { useLoad, useSave, type BusinessConfig, type SettingsResponse, type SettingsValues } from "../api";
+import { useLoad, useSave, type BusinessConfig, type ContactUsage, type SettingsResponse, type SettingsValues } from "../api";
 import { Field, LoadError, Loading, Panel, SaveBar, SectionHead, Seg, Switch } from "../ui";
 
 /** Local copy of one settings key with dirty tracking and save. */
@@ -57,11 +57,17 @@ export default function System() {
   const bi = useSetting("billing", vals?.billing);
   const gu = useSetting("guests", vals?.guests);
   const bz = useSetting("business", vals?.business);
+  const ou = useSetting("outreach", vals?.outreach);
+  const ci = useSetting("career_intel", vals?.career_intel);
+  const ct = useSetting("contact_intel", vals?.contact_intel);
+  const [liveUsage, setLiveUsage] = useState(false);
+  const usage = useLoad<ContactUsage>(liveUsage ? "/admin/contacts/usage?live=true" : "/admin/contacts/usage");
+  const [confirmSend, setConfirmSend] = useState(false);
   const [confirmMaint, setConfirmMaint] = useState(false);
 
   const head = <SectionHead title="System" sub="Limits that protect the server, maintenance mode, sign-in and billing switches, and what the server has been set up with." />;
   if (error && !data) return (<>{head}<LoadError error={error} onRetry={reload} /></>);
-  if (!data || !rl.v || !mt.v || !au.v || !bi.v || !gu.v || !bz.v) return (<>{head}<Loading /></>);
+  if (!data || !rl.v || !mt.v || !au.v || !bi.v || !gu.v || !bz.v || !ou.v || !ci.v || !ct.v) return (<>{head}<Loading /></>);
 
   const turningOn = mt.v.enabled && !vals!.maintenance.enabled;
 
@@ -259,6 +265,164 @@ export default function System() {
       </Panel>
 
       <BusinessPanel b={bz} states={data.states} />
+
+      <Panel
+        title="Referral emails"
+        sub="Referral emails users write in the Referral tracker and send from their own Gmail. Every email needs the user's approval and a typed recipient confirmation. While sending is off, drafts and approvals work but nothing is sent."
+      >
+        <div className="ad-form">
+          <div className="ad-field">
+            <span className="ad-field-label">Sending</span>
+            <Switch checked={ou.v.send_enabled} onChange={(x) => ou.setV({ ...ou.v, send_enabled: x })} label={ou.v.send_enabled ? "On: approved emails can be sent" : "Off: nothing is sent"} />
+          </div>
+          <Field label="Emails per user per 24 hours" htmlFor="ou-cap" hint="1 to 50.">
+            <input id="ou-cap" type="number" min={1} max={50} value={ou.v.daily_cap} onChange={(e) => ou.setV({ ...ou.v, daily_cap: int(e.target.value) ?? 0 })} />
+          </Field>
+          <Field label="Approval lasts (minutes)" htmlFor="ou-min" hint="1 to 60. After this the user must approve again.">
+            <input id="ou-min" type="number" min={1} max={60} value={ou.v.approval_minutes} onChange={(e) => ou.setV({ ...ou.v, approval_minutes: int(e.target.value) ?? 0 })} />
+          </Field>
+        </div>
+        <SaveBar
+          saving={ou.save.saving}
+          error={ou.save.error}
+          saved={ou.save.saved}
+          dirty={ou.dirty}
+          label={ou.v.send_enabled && !vals!.outreach.send_enabled ? "Turn sending on…" : "Save"}
+          onSave={() => (ou.v.send_enabled && !vals!.outreach.send_enabled ? setConfirmSend(true) : void ou.commit())}
+        />
+        <Dialog
+          open={confirmSend}
+          onClose={() => !ou.save.saving && setConfirmSend(false)}
+          dismissable={!ou.save.saving}
+          tone="danger"
+          title="Turn referral email sending on?"
+          actions={
+            <>
+              <button type="button" className="btn" onClick={() => setConfirmSend(false)} disabled={ou.save.saving}>
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn btn-danger"
+                disabled={ou.save.saving}
+                onClick={async () => {
+                  if (await ou.commit(ou.v, "Referral email sending is on.")) setConfirmSend(false);
+                }}
+              >
+                {ou.save.saving ? "Turning on…" : "Turn on"}
+              </button>
+            </>
+          }
+        >
+          <p>Users will be able to send approved referral emails from their own Gmail. Each email still needs their approval and a typed recipient confirmation.</p>
+          {ou.save.error && (
+            <p className="ad-dlg-error" role="alert">
+              {ou.save.error}
+            </p>
+          )}
+        </Dialog>
+      </Panel>
+
+      <Panel
+        title="Career intelligence"
+        sub="Next actions and insights users see on Career analytics and the dashboard. Nothing here sends email or changes a status: follow-ups become drafts in the referral email outbox, and status changes are suggestions the user accepts."
+      >
+        <div className="ad-form">
+          <Field label="Suggest an application follow-up after (days)" htmlFor="ci-fu" hint="3 to 60. Only when the user emailed the application and got no reply.">
+            <input id="ci-fu" type="number" min={3} max={60} value={ci.v.followup_days} onChange={(e) => ci.setV({ ...ci.v, followup_days: int(e.target.value) ?? 0 })} />
+          </Field>
+          <Field label="Offer “Close — no reply” after (days)" htmlFor="ci-st" hint="7 to 180. Optional for the user, never automatic, and can be undone.">
+            <input id="ci-st" type="number" min={7} max={180} value={ci.v.stale_days} onChange={(e) => ci.setV({ ...ci.v, stale_days: int(e.target.value) ?? 0 })} />
+          </Field>
+          <Field label="Interview prep window (days)" htmlFor="ci-iv" hint="1 to 60.">
+            <input id="ci-iv" type="number" min={1} max={60} value={ci.v.interview_window_days} onChange={(e) => ci.setV({ ...ci.v, interview_window_days: int(e.target.value) ?? 0 })} />
+          </Field>
+          <Field label="Assessment window (days)" htmlFor="ci-as" hint="1 to 30.">
+            <input id="ci-as" type="number" min={1} max={30} value={ci.v.assessment_window_days} onChange={(e) => ci.setV({ ...ci.v, assessment_window_days: int(e.target.value) ?? 0 })} />
+          </Field>
+          <Field label="Smallest group shown as a rate" htmlFor="ci-ms" hint="5 to 100. Smaller groups show “Not enough data”.">
+            <input id="ci-ms" type="number" min={5} max={100} value={ci.v.min_sample} onChange={(e) => ci.setV({ ...ci.v, min_sample: int(e.target.value) ?? 0 })} />
+          </Field>
+          <div className="ad-field">
+            <span className="ad-field-label">Weekly summary</span>
+            <Switch checked={ci.v.digest_enabled} onChange={(x) => ci.setV({ ...ci.v, digest_enabled: x })} label={ci.v.digest_enabled ? "On: in the app only, never emailed" : "Off"} />
+          </div>
+          <div className="ad-field">
+            <span className="ad-field-label">AI wording for follow-ups</span>
+            <Switch checked={false} disabled onChange={() => undefined} label="Off: follow-ups use the template below" />
+          </div>
+          <Field label="Application follow-up template" htmlFor="ci-tpl" hint="Use {company}, {role} and {applied_on}. Users can edit every draft before approving it.">
+            <textarea id="ci-tpl" rows={6} maxLength={2000} value={ci.v.followup_template} onChange={(e) => ci.setV({ ...ci.v, followup_template: e.target.value })} />
+          </Field>
+        </div>
+        <SaveBar saving={ci.save.saving} error={ci.save.error} saved={ci.save.saved} dirty={ci.dirty} onSave={() => void ci.commit()} />
+      </Panel>
+
+      <Panel
+        title="Recruiter contacts"
+        actions={
+          usage.data?.hunter.configured && !liveUsage ? (
+            <button type="button" className="btn" onClick={() => setLiveUsage(true)}>
+              Check Hunter's own numbers (free)
+            </button>
+          ) : undefined
+        }
+        sub="Business emails of recruiters, HR and senior staff from Hunter, and jobs and companies from Headcount Labs. Every lookup is started by a person. Apollo isn't used. Hunter results stay owner-only until Hunter confirms in writing that SaaS users may see them."
+      >
+        {usage.data && (
+          <ul className="ad-alerts">
+            <li className={usage.data.hunter.configured ? "is-ok" : "is-warn"}>
+              {usage.data.hunter.configured ? <IconCheck width={18} height={18} /> : <IconAlert width={18} height={18} />}
+              <span>
+              <strong>Hunter</strong>: {usage.data.hunter.configured ? "key saved" : "no key yet (add it in API keys)"} · {usage.data.hunter.credits_this_month} credits used this month by Landed
+              {usage.data.hunter.provider_used !== null && ` · Hunter reports ${usage.data.hunter.provider_used} of ${usage.data.hunter.provider_available} used`}
+              {usage.data.hunter.live && !usage.data.hunter.live.error && ` · live: ${usage.data.hunter.live.left} credits left under the cap, resets ${usage.data.hunter.live.reset_date ?? "—"}`}
+              {usage.data.hunter.live?.error && ` · live check failed: ${usage.data.hunter.live.error}`}
+              </span>
+            </li>
+            <li className={usage.data.headcount.configured ? "is-ok" : "is-warn"}>
+              {usage.data.headcount.configured ? <IconCheck width={18} height={18} /> : <IconAlert width={18} height={18} />}
+              <span>
+              <strong>Headcount Labs</strong>: {usage.data.headcount.configured ? "key saved" : "no key yet (add it in API keys)"} · {usage.data.headcount.records_this_month.toLocaleString()} records this month · {usage.data.headcount.requests_today} requests today
+              </span>
+            </li>
+          </ul>
+        )}
+        <div className="ad-form">
+          <div className="ad-field">
+            <span className="ad-field-label">Recruiter contacts</span>
+            <Switch checked={ct.v.enabled} onChange={(x) => ct.setV({ ...ct.v, enabled: x })} label={ct.v.enabled ? "On" : "Off"} />
+          </div>
+          <div className="ad-field">
+            <span className="ad-field-label">Who can look up contacts</span>
+            <Switch checked={ct.v.owner_only} onChange={(x) => ct.setV({ ...ct.v, owner_only: x })} label={ct.v.owner_only ? "Only you (owner)" : "Every signed-in user — needs Hunter's written permission first"} />
+          </div>
+          <div className="ad-field">
+            <span className="ad-field-label">Hunter</span>
+            <Switch checked={ct.v.hunter_enabled} onChange={(x) => ct.setV({ ...ct.v, hunter_enabled: x })} label={ct.v.hunter_enabled ? "On" : "Off"} />
+          </div>
+          <Field label="Hunter credits Landed may use per month" htmlFor="ct-cap" hint="Never more than Hunter's allowance minus the reserve below. Free plan: 50.">
+            <input id="ct-cap" type="number" min={0} max={1000} value={ct.v.hunter_monthly_cap} onChange={(e) => ct.setV({ ...ct.v, hunter_monthly_cap: int(e.target.value) ?? 0 })} />
+          </Field>
+          <Field label="Hunter credits always kept in reserve" htmlFor="ct-res" hint="Searches stop before these are touched.">
+            <input id="ct-res" type="number" min={0} max={1000} value={ct.v.hunter_reserve} onChange={(e) => ct.setV({ ...ct.v, hunter_reserve: int(e.target.value) ?? 0 })} />
+          </Field>
+          <Field label="Reuse saved results for (days)" htmlFor="ct-cache" hint="1 to 90. A repeat search within this time costs nothing.">
+            <input id="ct-cache" type="number" min={1} max={90} value={ct.v.cache_days} onChange={(e) => ct.setV({ ...ct.v, cache_days: int(e.target.value) ?? 0 })} />
+          </Field>
+          <div className="ad-field">
+            <span className="ad-field-label">Headcount Labs</span>
+            <Switch checked={ct.v.headcount_enabled} onChange={(x) => ct.setV({ ...ct.v, headcount_enabled: x })} label={ct.v.headcount_enabled ? "On (shown with “Data: Headcount Labs”)" : "Off"} />
+          </div>
+          <Field label="Headcount Labs records per month" htmlFor="ct-rec" hint="Free plan: 100,000. It stops at this number; overage billing is never switched on.">
+            <input id="ct-rec" type="number" min={0} max={100000} value={ct.v.headcount_monthly_records} onChange={(e) => ct.setV({ ...ct.v, headcount_monthly_records: int(e.target.value) ?? 0 })} />
+          </Field>
+          <Field label="Headcount Labs requests per day" htmlFor="ct-day" hint="Free plan: 1,000.">
+            <input id="ct-day" type="number" min={0} max={1000} value={ct.v.headcount_daily_requests} onChange={(e) => ct.setV({ ...ct.v, headcount_daily_requests: int(e.target.value) ?? 0 })} />
+          </Field>
+        </div>
+        <SaveBar saving={ct.save.saving} error={ct.save.error} saved={ct.save.saved} dirty={ct.dirty} onSave={() => void ct.commit()} />
+      </Panel>
 
       <Panel title="Billing" sub={data.integrations.razorpay ? "Razorpay is configured on the server." : "Razorpay isn't configured on the server, so switching billing on has no effect yet."}>
         <div className="ad-form">

@@ -142,6 +142,7 @@
 
 .rs-filter {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
   margin: 18px 0 10px;
@@ -171,9 +172,20 @@
   .rs-split.has-sel {
     grid-template-columns: minmax(300px, 0.9fr) minmax(0, 1.3fr);
     align-items: start;
+    /* Tall enough for the sticky email pane, so the end of a short list never pushes it off screen. */
+    min-height: calc(100vh - var(--nav-h) - 16px);
   }
   .rs-back {
     display: none;
+  }
+  /* The email stays in view beside the list, so opening a row far down never means scrolling back up. */
+  .rs-split.has-sel .rs-detail {
+    position: sticky;
+    top: calc(var(--nav-h) + 16px);
+    max-height: calc(100vh - var(--nav-h) - 32px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-right: 8px;
   }
 }
 @media (max-width: 959px) {
@@ -411,4 +423,312 @@
   .rs-row {
     transition: none;
   }
+}
+
+/* ---- Applications view ---- */
+.rs-tabs {
+  display: flex;
+  gap: 4px;
+  margin: 24px 0 4px;
+  border-bottom: 1px solid var(--border);
+}
+.rs-tab {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.rs-tab.on {
+  border-bottom-color: var(--text);
+  color: var(--text);
+}
+.rs-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 14px 0;
+}
+.rs-chip {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.rs-chip span {
+  margin-left: 4px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.rs-chip.on {
+  border-color: var(--text);
+  background: var(--text);
+  color: #fff;
+}
+.rs-search {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+  max-width: 420px;
+}
+.rs-search label {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+.rs-search input {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--text);
+  font: inherit;
+}
+.rs-search input:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+.rs-chip-review {
+  border-style: dashed;
+}
+.rs-chip.on span {
+  color: inherit;
+}
+.rs-timeline {
+  margin: 0 0 12px;
+  padding: 0 0 0 16px;
+  list-style: none;
+  border-left: 2px solid var(--border);
+  margin-left: 12px;
+}
+.rs-timeline li {
+  border: 0;
+}
+.rs-tl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.rs-tl:hover,
+.rs-tl.on {
+  background: var(--accent-soft);
+}
+.rs-tl time {
+  font-size: 13px;
+  color: var(--muted);
+}
+.rs-tl-what {
+  font-size: 14px;
+  font-weight: 600;
+}
+.rs-tl-sub {
+  grid-column: 2;
+  font-size: 13px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.rs-tab:focus-visible,
+.rs-chip:focus-visible,
+.rs-tl:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+/* ---- Sync progress ---- */
+.rs-progress {
+  display: grid;
+  gap: 8px;
+  margin: 18px 0 0;
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #fff;
+  font-size: 14px;
+}
+.rs-spin {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--border);
+  border-top-color: var(--text);
+  border-radius: 50%;
+  animation: rs-spin 0.8s linear infinite;
+}
+@keyframes rs-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rs-spin {
+    animation: none;
+    border-top-color: var(--border);
+    background: var(--text);
+    transform: scale(0.45);
+  }
+}
+
+.rs-progress-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.rs-progress-num {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.rs-bar {
+  display: block;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--track);
+}
+.rs-bar > span {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: inherit;
+  background: var(--text);
+  transition: width 0.4s var(--ease-out);
+}
+.rs-bar.busy > span {
+  width: 30%;
+  animation: rs-slide 1.2s ease-in-out infinite;
+}
+@keyframes rs-slide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(340%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rs-bar > span {
+    transition: none;
+  }
+  .rs-bar.busy > span {
+    width: 100%;
+    animation: none;
+    opacity: 0.35;
+  }
+}
+
+/* ---- Period switch ---- */
+.rs-seg-label {
+  font-weight: 600;
+}
+.rs-seg {
+  display: inline-flex;
+  padding: 4px;
+  gap: 2px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: #fff;
+}
+.rs-seg-btn {
+  min-height: 40px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out);
+}
+.rs-seg-btn:hover {
+  color: var(--text);
+}
+.rs-seg-btn.on {
+  background: var(--text);
+  color: #fff;
+}
+.rs-seg-btn:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+@media (max-width: 480px) {
+  .rs-seg {
+    display: flex;
+    width: 100%;
+  }
+  .rs-seg-btn {
+    flex: 1;
+    padding: 0 8px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rs-seg-btn {
+    transition: none;
+  }
+}
+
+.rs-showing {
+  margin: 4px 0 0;
+}
+
+.rs-unknown {
+  color: var(--muted);
+  font-style: italic;
+}
+.rs-review-note {
+  margin: 0 0 8px 28px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--amber-bg);
+  color: #7a4d05;
+  font-size: 13px;
+}
+.rs-recheck {
+  margin-left: auto;
+  min-height: 44px;
+}
+
+/* "Find contacts" on an opened application (Recruiter contacts, C3). */
+.rs-find {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin: 4px 0 10px;
+}
+.rs-find .rs-x {
+  display: inline-flex;
+  align-items: center;
+  color: var(--text);
+  text-decoration: none;
+}
+.rs-find .rs-x:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+.rs-find .rs-small {
+  margin: 0;
 }

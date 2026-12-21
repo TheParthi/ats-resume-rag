@@ -43,11 +43,15 @@ KEYS: dict[str, tuple[str, str, bool]] = {
     "GMAIL_CLIENT_ID": ("Gmail OAuth client id", "gmail", False),
     "GMAIL_CLIENT_SECRET": ("Gmail OAuth client secret", "gmail", True),
     "GMAIL_REDIRECT_URI": ("Gmail redirect URI (ends in /auth/gmail/callback)", "gmail", False),
+    # Contact intelligence (C0/C1). Backend only; never sent to a browser.
+    "HUNTER_API_KEY": ("Hunter.io API key", "hunter", True),
+    "HEADCOUNT_API_KEY": ("Headcount Labs API key", "headcount", True),
 }
 GROUPS = {"groq": "Groq (AI, primary)", "gemini": "Google Gemini (AI, fallback)", "razorpay": "Razorpay (payments)",
           "jsearch": "JSearch (job search)", "adzuna": "Adzuna (job search)", "jooble": "Jooble (job search)",
           "careerjet": "Careerjet (job search)", "reddit": "Reddit (career stories)",
-          "gmail": "Gmail (users connect their own Gmail to send)"}
+          "gmail": "Gmail (users connect their own Gmail to send)",
+          "hunter": "Hunter.io (recruiter and HR business emails)", "headcount": "Headcount Labs (jobs and companies)"}
 
 _env_original: dict[str, str | None] = {}
 _lock = threading.Lock()
@@ -145,7 +149,8 @@ def status() -> list[dict]:
 
 def test(group: str) -> dict:
     """A cheap, read-only call that proves the keys work. Never spends AI tokens or money."""
-    needed = {"groq": ["GROQ_API_KEY"], "gemini": ["GEMINI_API_KEY"], "razorpay": ["RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET"]}
+    needed = {"groq": ["GROQ_API_KEY"], "gemini": ["GEMINI_API_KEY"], "razorpay": ["RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET"],
+              "hunter": ["HUNTER_API_KEY"], "headcount": ["HEADCOUNT_API_KEY"]}
     missing = [k for k in needed.get(group, []) if not os.environ.get(k, "").strip()
                and not (k == "GEMINI_API_KEY" and os.environ.get("GOOGLE_API_KEY", "").strip())]
     if missing:
@@ -160,6 +165,11 @@ def test(group: str) -> dict:
         elif group == "razorpay":
             r = requests.get("https://api.razorpay.com/v1/orders", params={"count": 1}, timeout=10,
                              auth=(os.environ.get("RAZORPAY_KEY_ID", ""), os.environ.get("RAZORPAY_KEY_SECRET", "")))
+        elif group == "hunter":        # /v2/account costs no credits
+            r = requests.get("https://api.hunter.io/v2/account", headers={"X-API-KEY": os.environ.get("HUNTER_API_KEY", "")}, timeout=10)
+        elif group == "headcount":     # /v1/jobs/count is free (charges 0 records)
+            r = requests.get("https://api.headcountlabs.com/v1/jobs/count", params={"country": "IN"},
+                             headers={"Authorization": f"Bearer {os.environ.get('HEADCOUNT_API_KEY', '')}"}, timeout=10)
         else:
             return {"ok": None, "detail": "No safe test call for this service; it is checked when it is used."}
     except requests.RequestException as exc:

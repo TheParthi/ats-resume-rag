@@ -228,6 +228,46 @@ class BusinessConfig(_M):
         return self
 
 
+class OutreachConfig(_M):
+    """Referral emails sent from the user's own Gmail (Phase 7). Off until the owner switches it on: while off,
+    drafts and approvals work but the server refuses every send."""
+    send_enabled: bool = False
+    daily_cap: int = Field(default=10, ge=1, le=50)            # per user, rolling 24 hours
+    approval_minutes: int = Field(default=15, ge=1, le=60)     # an approval expires after this
+
+
+class CareerIntelConfig(_M):
+    """Career Intelligence (Phase 9): thresholds for the action list and insights. Nothing here sends email or
+    changes a status by itself; follow-ups become drafts and status changes become suggestions the user accepts."""
+    followup_days: int = Field(default=10, ge=3, le=60)          # no employer reply after your application email
+    stale_days: int = Field(default=30, ge=7, le=180)            # offer "Close - no reply" (optional, reversible)
+    interview_window_days: int = Field(default=14, ge=1, le=60)
+    assessment_window_days: int = Field(default=7, ge=1, le=30)
+    min_sample: int = Field(default=10, ge=5, le=100)
+    digest_enabled: bool = True                                  # in-app weekly summary only, never an email
+    ai_wording: bool = False                                     # off: follow-ups use the editable template
+    followup_template: str = Field(
+        default=("Hi,\n\nI applied for {role} at {company} on {applied_on} and wanted to check whether there is any "
+                 "update on my application. I'm still very interested and happy to share anything else you need."
+                 "\n\nThank you for your time."),
+        min_length=20, max_length=2000)
+
+
+class ContactIntelConfig(_M):
+    """Recruiter & hiring contact intelligence (C0/C1). Every provider call is started by a person; nothing runs in
+    the background. Hunter results stay owner-only until Hunter confirms in writing that SaaS users may see them."""
+    enabled: bool = True
+    owner_only: bool = True                                    # Hunter terms unclear for public SaaS display
+    hunter_enabled: bool = True
+    hunter_monthly_cap: int = Field(default=40, ge=0, le=1000)  # app cap; never above provider allowance minus reserve
+    hunter_reserve: int = Field(default=10, ge=0, le=1000)      # credits always left untouched
+    cache_days: int = Field(default=30, ge=1, le=90)
+    headcount_enabled: bool = True
+    headcount_monthly_records: int = Field(default=90000, ge=0, le=100000)   # free plan: 100,000 / month
+    headcount_daily_requests: int = Field(default=900, ge=0, le=1000)        # free plan: 1,000 / day
+    headcount_page_size: int = Field(default=20, ge=1, le=50)
+
+
 class BillingConfig(_M):
     enabled: bool = False
     statement_name: str = Field(default="Landed", min_length=1, max_length=40)
@@ -259,6 +299,9 @@ DEFAULTS: dict[str, dict] = {
     "guests": GuestConfig().model_dump(),
     "business": BusinessConfig().model_dump(),
     "billing": BillingConfig().model_dump(),
+    "outreach": OutreachConfig().model_dump(),
+    "career_intel": CareerIntelConfig().model_dump(),
+    "contact_intel": ContactIntelConfig().model_dump(),
 }
 
 
@@ -281,7 +324,8 @@ def _validate(key: str, value: dict) -> dict:
                 raise ValueError(f"{k}: {exc}") from exc
         return out
     models = {"maintenance": Maintenance, "ai": AIConfig, "auth": AuthConfig, "billing": BillingConfig,
-              "guests": GuestConfig, "business": BusinessConfig}
+              "guests": GuestConfig, "business": BusinessConfig, "outreach": OutreachConfig, "career_intel": CareerIntelConfig,
+              "contact_intel": ContactIntelConfig}
     if key in models:
         return models[key](**value).model_dump()
     raise KeyError(key)

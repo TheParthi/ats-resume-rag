@@ -151,3 +151,22 @@ export const IconBriefcase = (p: P) => (
     <path d="M3 13h18" />
   </Base>
 );
+
+export const IconChart = (p: P) => (
+  <Base {...p}>
+    <path d="M4 20V4" />
+    <path d="M4 20h16" />
+    <rect x="7" y="12" width="3" height="5" rx="0.5" />
+    <rect x="12" y="8" width="3" height="9" rx="0.5" />
+    <rect x="17" y="5" width="3" height="12" rx="0.5" />
+  </Base>
+);
+
+export const IconContacts = (p: P) => (
+  <Base {...p}>
+    <rect x="3" y="4" width="18" height="16" rx="2" />
+    <circle cx="9.5" cy="10.5" r="2.5" />
+    <path d="M5.5 17c.7-1.8 2.2-2.8 4-2.8s3.3 1 4 2.8" />
+    <path d="M15 9h3M15 12.5h3" />
+  </Base>
+);

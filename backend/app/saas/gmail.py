@@ -182,6 +182,16 @@ def delete_for_user(c, user_id: int) -> str | None:
     row = c.execute("SELECT refresh_token_enc FROM gmail_connections WHERE user_id = ?", (user_id,)).fetchone()
     c.execute("DELETE FROM gmail_connections WHERE user_id = ?", (user_id,))
     c.execute("DELETE FROM oauth_states WHERE purpose = ? AND user_id = ?", (PURPOSE, user_id))
+    for t in ("intel_actions", "intel_suggestions", "intel_labels", "intel_digests"):       # 9: career intelligence
+        c.execute(f"DELETE FROM {t} WHERE user_id = ?", (user_id,))
+    c.execute("DELETE FROM outreach_events WHERE draft_id IN (SELECT id FROM outreach_drafts WHERE user_id = ?)", (user_id,))
+    c.execute("DELETE FROM outreach_drafts WHERE user_id = ?", (user_id,))                    # 7: referral email drafts
+    c.execute("DELETE FROM referral_conversation_events WHERE conversation_id IN "
+              "(SELECT id FROM referral_conversations WHERE user_id = ?)", (user_id,))
+    c.execute("DELETE FROM referral_status_history WHERE conversation_id IN "
+              "(SELECT id FROM referral_conversations WHERE user_id = ?)", (user_id,))
+    for table in ("referral_conversations", "referral_contacts", "referral_prefs"):  # 6: built from that mail
+        c.execute(f"DELETE FROM {table} WHERE user_id = ?", (user_id,))
     for table in ("gmail_message_events", "gmail_messages", "gmail_sync"):     # 4F: everything read from Gmail
         c.execute(f"DELETE FROM {table} WHERE user_id = ?", (user_id,))
     if row and row["refresh_token_enc"]:

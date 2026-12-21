@@ -8,6 +8,7 @@ import { Reveal, CountUp } from "../components/Reveal";
 import InView from "../components/InView";
 import ScanStage from "../components/ScanStage";
 import Stories from "../components/Stories";
+import { UpNextCard } from "./CareerIntel";
 import {
   IconGauge,
   IconKeywords,
@@ -132,6 +133,9 @@ export default function Dashboard() {
           </div>
         )}
       </section>}
+
+      {/* ---------------------------------------- CAREER INTELLIGENCE (Phase 9) */}
+      {user && <UpNextCard />}
 
       {/* ------------------------------------- RECOMMENDED JOBS (resume only) */}
       {resume && (

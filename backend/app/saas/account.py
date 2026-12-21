@@ -14,7 +14,7 @@ from pydantic import BaseModel, ConfigDict
 
 from fastapi.responses import Response
 
-from . import audit, billing, gmail, tracking, db, entitlements, google, invoices, observability, sessions, settings
+from . import audit, billing, contacts, gmail, tracking, db, entitlements, google, invoices, observability, sessions, settings
 
 router = APIRouter()
 CONFIRM = "DELETE MY ACCOUNT"
@@ -100,6 +100,7 @@ def delete_account(req: DeleteIn, request: Request):
                   "AND status = 'active'", (now, user["id"]))
         # Referral tracking is the user's own content with no legal reason to keep it: removed with the account.
         tracking.delete_for_user(c, user["id"])
+        contacts.delete_for_user(c, user["id"])         # saved recruiter contacts are the user's own lookups
         # Gmail permission: stored tokens go with the account; the grant is revoked at Google after commit.
         gmail_token = gmail.delete_for_user(c, user["id"])
         audit.record("account_deleted", actor=user["id"], target=f"user:{user['id']}", ip=request.state.ip, c=c)

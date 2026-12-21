@@ -105,6 +105,13 @@ def _loop() -> None:
                     retention.sweep()
             except Exception as exc:  # noqa: BLE001
                 log.warning("retention scheduling failed: %s", type(exc).__name__)
+        if os.environ.get("LANDED_INTEL_AUTO", os.environ.get("LANDED_RETENTION_AUTO", "1")) != "0":
+            try:
+                from . import intel                       # Phase 9: weekly in-app summary + action list refresh
+                if intel.digest_due():
+                    intel.run_digests()
+            except Exception as exc:  # noqa: BLE001
+                log.warning("intel scheduling failed: %s", type(exc).__name__)
         if time.time() - last_prune > 3600:
             last_prune = time.time()
             try:

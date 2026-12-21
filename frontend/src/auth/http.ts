@@ -8,6 +8,7 @@ export type Result<T> = { ok: true; status: number; data: T } | { ok: false; sta
 /** FastAPI "detail" can be a string or a list of validation errors: always a sentence. */
 export function readableDetail(detail: unknown, status: number): string {
   if (typeof detail === "string" && detail.trim()) return detail;
+  if (detail && typeof detail === "object" && typeof (detail as { message?: unknown }).message === "string") return (detail as { message: string }).message;
   if (Array.isArray(detail) && detail.length) {
     return detail
       .slice(0, 3)
@@ -44,5 +45,6 @@ export async function call<T>(path: string, init?: { method?: string; body?: unk
   }
   if (res.ok) return { ok: true, status: res.status, data: body as T };
   const b = (body ?? {}) as { detail?: unknown; code?: string };
-  return { ok: false, status: res.status, detail: readableDetail(b.detail, res.status), code: b.code };
+  const code = b.code ?? (b.detail && typeof b.detail === "object" ? (b.detail as { code?: string }).code : undefined);
+  return { ok: false, status: res.status, detail: readableDetail(b.detail, res.status), code };
 }

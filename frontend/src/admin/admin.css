@@ -1484,6 +1484,7 @@
 }
 .ad-key-meta {
   color: var(--muted);
+  overflow-wrap: anywhere; /* long non-secret values (OAuth client id) must wrap at 375px */
 }
 .ad-key-warn {
   color: #9e2f2f;

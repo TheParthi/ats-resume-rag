@@ -25,6 +25,8 @@ const TESTABLE: Record<string, string> = {
   groq: "Makes one real request to Groq with the saved key: it lists the available models. No AI is run and nothing is charged.",
   gemini: "Makes one real request to Google with the saved key: it lists the available models. No AI is run and nothing is charged.",
   razorpay: "Makes one real request to Razorpay with the saved keys: it reads one order. Nothing is charged. The result says whether these are test or live keys.",
+  hunter: "Makes one real request to Hunter with the saved key: it reads the account's usage. No search is made and no credit is used.",
+  headcount: "Makes one real request to Headcount Labs with the saved key: it counts jobs. No job records are charged.",
 };
 
 const SOURCE: Record<IntegrationKey["source"], { tone: string; label: string; text: string }> = {

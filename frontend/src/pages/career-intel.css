@@ -1,0 +1,93 @@
+/* Career intelligence: builds on analytics.css, referral-tracker.css and responses.css (cards, chips, tags, buttons). */
+.ci-dash-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.ci-card {
+  margin-top: 0;
+}
+.ci-mini,
+.ci-list {
+  display: grid;
+  gap: 10px;
+  margin: 10px 0;
+  padding: 0;
+  list-style: none;
+}
+.ci-mini li {
+  display: grid;
+  gap: 2px;
+  justify-items: start;
+}
+.ci-link {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+.ci-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.ci-item {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+}
+.ci-item > div:first-child {
+  display: grid;
+  gap: 3px;
+  justify-items: start;
+  min-width: 0;
+  flex: 1 1 320px;
+}
+.ci-item strong {
+  overflow-wrap: anywhere;
+}
+.ci-evidence {
+  overflow-wrap: anywhere;
+}
+.ci-change {
+  font-weight: 600;
+}
+.ci-btns {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px;
+}
+.ci-btns .rt-btn {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+.ci-btns .rt-btn:focus-visible,
+.ci-link:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+.ci-btns .rt-btn:disabled {
+  opacity: 0.55;
+  cursor: progress;
+}
+.ci-sug {
+  border-color: var(--amber);
+  background: var(--amber-bg);
+}
+.ci-groups td {
+  white-space: normal;
+  text-align: left;
+}
+@media (max-width: 760px) {
+  .ci-dash-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ci-btns {
+    width: 100%;
+  }
+}

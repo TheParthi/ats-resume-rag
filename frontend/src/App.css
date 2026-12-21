@@ -2058,8 +2058,8 @@ html {
   color: var(--faint);
 }
 .pager button {
-  min-width: 42px;
-  height: 42px;
+  min-width: 44px;
+  height: 44px;
   padding: 0 10px;
   border: 1px solid var(--border);
   border-radius: 11px;

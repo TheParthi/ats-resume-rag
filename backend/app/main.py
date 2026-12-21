@@ -89,16 +89,21 @@ app.include_router(v2_router)
 
 # Allow the React dev server to call this backend from the browser.
 # (Vite's default address is 5173; we'll tighten this before production.)
+DEV_ORIGINS = ["http://localhost:5173", "http://127.0.0.1:5173",
+               "http://localhost:5174", "http://localhost:4174"]   # dev server / preview on this computer
+
+
+def cors_origins() -> list[str]:
+    """Hosted site(s) from ALLOWED_ORIGINS (comma-separated). The localhost dev origins are allowed only while the site
+    itself is not served over HTTPS (APP_BASE_URL), so a staging or production server never trusts a page on localhost."""
+    hosted = [o.strip().rstrip("/") for o in os.environ.get("ALLOWED_ORIGINS", "").split(",") if o.strip()]
+    public = os.environ.get("APP_BASE_URL", "").strip().lower().startswith("https://")
+    return hosted if public else DEV_ORIGINS + hosted
+
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-        "http://localhost:5174",     # second dev server / preview used locally
-        "http://localhost:4174",
-        # Hosted website(s), comma-separated, e.g. ALLOWED_ORIGINS=https://landed.vercel.app
-        *[o.strip().rstrip("/") for o in os.environ.get("ALLOWED_ORIGINS", "").split(",") if o.strip()],
-    ],
+    allow_origins=cors_origins(),
     allow_methods=["*"],
     allow_headers=["*"],
     allow_credentials=True,     # the sign-in cookie, when the site and the API are on different ports locally

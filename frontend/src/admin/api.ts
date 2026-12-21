@@ -123,6 +123,56 @@ export interface SettingsValues {
   billing: { enabled: boolean; statement_name: string };
   guests: { cookie_identity: boolean; per_network_multiplier: number };
   business: BusinessConfig;
+  outreach: { send_enabled: boolean; daily_cap: number; approval_minutes: number };
+  career_intel: {
+    followup_days: number;
+    stale_days: number;
+    interview_window_days: number;
+    assessment_window_days: number;
+    min_sample: number;
+    digest_enabled: boolean;
+    ai_wording: boolean;
+    followup_template: string;
+  };
+  contact_intel: {
+    enabled: boolean;
+    owner_only: boolean;
+    hunter_enabled: boolean;
+    hunter_monthly_cap: number;
+    hunter_reserve: number;
+    cache_days: number;
+    headcount_enabled: boolean;
+    headcount_monthly_records: number;
+    headcount_daily_requests: number;
+    headcount_page_size: number;
+  };
+}
+
+/** GET /admin/contacts/usage (backend/app/saas/contacts.py usage_summary). Never contains a key. */
+export interface ContactUsage {
+  hunter: {
+    configured: boolean;
+    enabled: boolean;
+    cap: number;
+    reserve: number;
+    credits_this_month: number;
+    searches_this_month: number;
+    cached_this_month: number;
+    provider_used: number | null;
+    provider_available: number | null;
+    live?: { used?: number; available?: number; reset_date?: string | null; limit?: number; left?: number; error?: string };
+  };
+  headcount: {
+    configured: boolean;
+    enabled: boolean;
+    records_cap: number;
+    daily_requests_cap: number;
+    records_this_month: number;
+    requests_today: number;
+    provider_records_used: number | null;
+    provider_records_limit: number | null;
+    attribution: string;
+  };
 }
 
 /** Seller details printed on receipts and invoices (backend/app/saas/settings.py BusinessConfig). */

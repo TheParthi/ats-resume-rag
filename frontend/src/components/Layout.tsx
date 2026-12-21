@@ -23,8 +23,11 @@ import {
   IconBolt,
   IconTarget,
   IconBriefcase,
+  IconChart,
   IconInbox,
+  IconContacts,
 } from "./icons";
+import { useContactsAccess } from "../contacts/access";
 
 const NAV = [
   { to: "/", label: "Dashboard", Icon: IconDashboard, end: true },
@@ -40,10 +43,15 @@ const NAV = [
   { to: "/builder", label: "Builder", Icon: IconSparkle },
   { to: "/tracker", label: "Tracker", Icon: IconList },
   { to: "/responses", label: "Job replies", Icon: IconInbox },
+  { to: "/referrals", label: "Referral tracker", Icon: IconBriefcase },
+  { to: "/analytics", label: "Career analytics", Icon: IconChart },
+  { to: "/contacts", label: "Recruiter contacts", Icon: IconContacts },
 ];
 
 /** Desktop header: the single-purpose AI tools sit under one "Tools" menu so the row fits and lines up. */
-const TOOLS = ["/analyze", "/keywords", "/cover-letter", "/interview", "/referral", "/responses"];
+const TOOLS = ["/analyze", "/keywords", "/cover-letter", "/interview", "/referral", "/responses", "/referrals", "/analytics", "/contacts"];
+/** Pages only some accounts can open; hidden from the menus for everyone else (the backend still enforces it). */
+const GATED = "/contacts";
 const HEADER: (string | "tools")[] = ["/", "/start", "/jobs", "/pulse", "tools", "/templates", "/builder", "/tracker"];
 
 function ToolsMenu() {
@@ -51,6 +59,7 @@ function ToolsMenu() {
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
   const btn = useRef<HTMLButtonElement>(null);
+  const contacts = useContactsAccess();
   const active = TOOLS.some((t) => pathname === t || pathname.startsWith(t + "/"));
   useEffect(() => {
     if (!open) return;
@@ -88,7 +97,7 @@ function ToolsMenu() {
       </button>
       {open && (
         <ul id="topnav-tools" className="topnav-dropdown">
-          {TOOLS.map((to) => {
+          {TOOLS.filter((t) => contacts || t !== GATED).map((to) => {
             const { label, Icon } = NAV.find((n) => n.to === to)!;
             return (
               <li key={to}>
@@ -121,7 +130,8 @@ function TabBar() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
-  const more = NAV.filter((n) => !TABS.includes(n.to));
+  const contacts = useContactsAccess();
+  const more = NAV.filter((n) => !TABS.includes(n.to) && (contacts || n.to !== GATED));
   const close = () => setOpen(false);
   return (
     <>

@@ -13,6 +13,11 @@
 		X-Content-Type-Options nosniff
 		X-Frame-Options DENY
 		Referrer-Policy strict-origin-when-cross-origin
+		# Phase 10A: HTTPS only from now on (browsers ignore this header over plain HTTP), and no camera,
+		# microphone or location for any page. Content-Security-Policy is NOT set yet: it must be tested on
+		# staging first with Google sign-in and Razorpay checkout, or it could block them.
+		Strict-Transport-Security "max-age=31536000"
+		Permissions-Policy `camera=(), microphone=(), geolocation=(), payment=(self "https://checkout.razorpay.com")`
 	}
 	encode gzip
 	request_body {

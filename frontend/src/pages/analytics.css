@@ -1,0 +1,350 @@
+/* Career analytics: builds on responses.css + referral-tracker.css (stat cards, chips, buttons, tokens). */
+.an-filters {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 12px;
+  align-items: end;
+  margin: 8px 0 12px;
+}
+.an-filters label {
+  display: grid;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.an-filters input,
+.an-filters select {
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--text);
+  font: inherit;
+}
+.an-filters input:focus-visible,
+.an-filters select:focus-visible,
+.an-pending a:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+.an-filter-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.an .an-primary {
+  border-color: var(--text);
+  background: var(--text);
+  color: #fff;
+}
+.an-exports {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-bottom: 8px;
+}
+.an-quiet {
+  color: var(--muted);
+  font-size: 14px;
+}
+.an-error {
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--red-bg);
+  color: #8f2a2a;
+}
+.an-loading {
+  height: 240px;
+  border-radius: var(--radius);
+  background: var(--track);
+}
+.an-body.is-loading {
+  opacity: 0.6;
+}
+.an-method {
+  margin: 12px 0 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--accent-soft);
+  font-size: 14px;
+}
+.an-h2 {
+  margin: 28px 0 8px;
+  font-family: var(--font-display);
+  font-size: 22px;
+}
+.an-h2-in {
+  margin-top: 0;
+}
+.an-stats {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.an-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.an-card {
+  margin-top: 12px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+  min-width: 0;
+}
+.an-card h3 {
+  margin: 0 0 4px;
+  font-size: 16px;
+}
+.an-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.an-seg {
+  display: flex;
+  gap: 6px;
+}
+/* funnel */
+.an-funnel {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.an-funnel li {
+  display: grid;
+  grid-template-columns: 9.5em minmax(0, 1fr) 4.5em;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+}
+.an-f-bar {
+  height: 12px;
+  border-radius: 999px;
+  background: var(--track);
+  overflow: hidden;
+}
+.an-f-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--text);
+}
+.an-f-fill.good {
+  background: var(--green);
+}
+.an-f-fill.bad {
+  background: var(--red);
+}
+.an-f-n {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.an-f-n small {
+  display: block;
+  color: var(--muted);
+  font-weight: 400;
+}
+/* rates */
+.an-rates {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+.an-rate {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--bg);
+}
+.an-rate-title {
+  color: var(--muted);
+  font-size: 14px;
+}
+.an-rate strong {
+  font-family: var(--font-display);
+  font-size: 26px;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+.an-rate strong.an-thin {
+  font-family: inherit;
+  font-size: 16px;
+  color: var(--text);
+}
+.an-n {
+  font-size: 13px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.an-note {
+  font-size: 13px;
+  color: var(--muted);
+}
+p.an-thin {
+  color: var(--muted);
+}
+/* trend */
+.an-trend {
+  margin: 12px 0 0;
+}
+.an-cols {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  height: 200px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+.an-col {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  flex: 1 0 28px;
+  min-width: 28px;
+  text-align: center;
+}
+.an-col-n {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.an-col-bar {
+  align-self: end;
+  width: 70%;
+  min-height: 2px;
+  margin: 0 auto;
+  border-radius: 4px 4px 0 0;
+  background: var(--text);
+}
+.an-col-x {
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.an-trend figcaption {
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+/* tables */
+.an-table-wrap {
+  overflow-x: auto;
+  margin-top: 8px;
+}
+.an-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.an-table th,
+.an-table td {
+  padding: 8px 6px;
+  border-bottom: 1px solid var(--border);
+  text-align: right;
+}
+.an-table tbody th {
+  text-transform: none;
+  letter-spacing: normal;
+  font-size: 14px;
+  color: var(--text);
+}
+.an-table th:first-child {
+  text-align: left;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.an-table thead th {
+  color: var(--muted);
+  font-weight: 500;
+  font-size: 13px;
+}
+.an-tag {
+  margin-left: 6px;
+}
+.an-more {
+  margin-top: 10px;
+}
+/* pending */
+.an-pending {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.an-pending li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+.an-pending a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--text);
+  font-weight: 600;
+}
+.an-why {
+  flex-basis: 100%;
+}
+
+@media (max-width: 900px) {
+  .an-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .an-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 560px) {
+  .an-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .an-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .an-rates {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .an-funnel li {
+    grid-template-columns: 7.5em minmax(0, 1fr) 3.5em;
+  }
+}
+.an-table th:first-child {
+  min-width: 9.5em;
+}
+.an-table thead th:not(:first-child),
+.an-table td {
+  white-space: nowrap;
+}
+.an-tag {
+  display: inline-block;
+  white-space: nowrap;
+}
+@media (max-width: 560px) {
+  .an-tag {
+    display: block;
+    width: fit-content;
+    margin: 4px 0 0;
+  }
+  .an-table th,
+  .an-table td {
+    padding: 8px 4px;
+  }
+}
