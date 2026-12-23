@@ -21,6 +21,11 @@ services:
       timeout: 6s
       retries: 12
     restart: unless-stopped
+    logging:                 # 23 Dec 2026: cap container logs (3 x 10 MB each) so they can't fill the 12 GB disk
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
   web:
     build: ./frontend
@@ -34,6 +39,11 @@ services:
     depends_on:
       - backend
     restart: unless-stopped
+    logging:                 # 23 Dec 2026: cap container logs (3 x 10 MB each) so they can't fill the 12 GB disk
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
 volumes:
   appdata:

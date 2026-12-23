@@ -9,6 +9,7 @@ use in the usage ledger and can have a limit; the others can still be switched o
 from __future__ import annotations
 
 import json
+import os
 import threading
 import time
 from typing import Literal
@@ -16,6 +17,12 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from . import db
+
+
+def _open_unless_private_beta() -> bool:
+    """23 Dec 2026: a server started with LANDED_PRIVATE_BETA=1 begins with sign-ups and Apollo OFF, so a fresh
+    database is safe even before deploy/beta_lock.py runs. Without the variable (laptop, tests) they stay on."""
+    return os.environ.get("LANDED_PRIVATE_BETA", "").strip() != "1"
 
 FEATURES: dict[str, dict] = {
     "optimization":   {"label": "Resume optimisation", "metered": True,
@@ -206,7 +213,7 @@ class GuestConfig(_M):
 
 
 class AuthConfig(_M):
-    allow_signups: bool = True
+    allow_signups: bool = Field(default_factory=_open_unless_private_beta)
     session_days: int = Field(default=30, ge=1, le=90)
     idle_days: int = Field(default=7, ge=1, le=30)
     admin_session_minutes: int = Field(default=240, ge=15, le=720)
@@ -311,7 +318,7 @@ class ContactIntelConfig(_M):
     hunter_user_monthly: int = Field(default=5, ge=0, le=1000)          # Hunter credits per person per calendar month
     headcount_user_daily_requests: int = Field(default=50, ge=0, le=1000)  # Headcount requests per person per UTC day
     # 22 Dec 2026 (owner): a second contact source, used when the first finds fewer than `apollo_min_results`.
-    apollo_enabled: bool = True
+    apollo_enabled: bool = Field(default_factory=_open_unless_private_beta)
     apollo_min_results: int = Field(default=3, ge=0, le=10)
     apollo_monthly_credits: int = Field(default=50, ge=0, le=10000)     # app cap on reveal credits per month
     apollo_user_monthly: int = Field(default=5, ge=0, le=1000)          # per person per month (owner exempt)
