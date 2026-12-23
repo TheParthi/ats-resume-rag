@@ -9,6 +9,9 @@
   background: var(--bg);
   color: var(--text);
   box-shadow: 0 30px 80px -24px rgba(22, 21, 15, 0.45);
+  /* A dialog opened from a table cell must not inherit the cell's no-wrap / right alignment. */
+  white-space: normal;
+  text-align: start;
   overflow: auto;
 }
 .dlg-wide {

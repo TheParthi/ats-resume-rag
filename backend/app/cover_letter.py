@@ -22,6 +22,33 @@ _SYS = (
 )
 
 
+# 10H: qualification and scale claims an AI might add. Allowed only when the source text has the same word root.
+CLAIMS = re.compile(r"(?i)\b(certif\w*|licen[cs]ed|ph\.?\s?d|doctorate|master'?s|bachelor'?s|mba|m\.?\s?sc|b\.?\s?tech|"
+                    r"m\.?\s?tech|degree|diploma|award\w*|patent\w*|millions?|billions?|thousands|single-handedly)\b")
+
+
+def new_claims(text: str, source: str) -> list[str]:
+    """Qualification/scale words in `text` whose root (first 5 letters) the source never uses."""
+    low = re.sub(r"[^a-z]", "", source.lower())
+    out = []
+    for m in CLAIMS.finditer(text):
+        root = re.sub(r"[^a-z]", "", m.group(0).lower())[:5]
+        if root and root not in low and m.group(0) not in out:
+            out.append(m.group(0))
+    return out
+
+
+def new_employers(text: str, source: str) -> list[str]:
+    """Organisation names after "at"/"from"/"with" (any case) that the source doesn't contain."""
+    low = source.lower()
+    out = []
+    for m in re.finditer(r"\b(?:at|from|joined|with)\s+([A-Z][\w&.-]+(?:\s+[A-Z][\w&.-]+){0,2})", text):
+        name = m.group(1).rstrip(".")
+        if name.lower() not in low and not any(w.lower() in low for w in name.split() if len(w) > 3):
+            out.append(name)
+    return out
+
+
 def unsupported(letter: str, resume_text: str) -> list[str]:
     """Tools and numbers the letter claims that the resume doesn't contain."""
     r = analyze_text(resume_text)
@@ -30,7 +57,8 @@ def unsupported(letter: str, resume_text: str) -> list[str]:
     _scan_techs(letter, False, named)
     out = [t for t in named if not skills.has(t, r, techs)]
     known = set(re.findall(r"\d+", resume_text))
-    return out + [n for n in dict.fromkeys(re.findall(r"\d+", letter)) if n not in known]
+    nums = [n for n in dict.fromkeys(re.findall(r"\d+", letter)) if n not in known]
+    return list(dict.fromkeys(out + nums + new_claims(letter, resume_text) + new_employers(letter, resume_text)))
 
 
 def cover_letter(resume_text: str, jd_text: str = "", tone: str = "professional", name: str = "") -> dict:

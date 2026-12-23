@@ -410,7 +410,7 @@ def _grouped(rows: list[tuple[str, dict]], min_n: int) -> list[dict]:
         # A response rate only means something where there is proof you applied: an application Landed knows about
         # ONLY because the employer emailed is "acknowledged" by construction, which would inflate the rate.
         proven = [r for r in sure if r["proof"]]
-        resp, inter = sum(r["acknowledged"] for r in proven), sum(r["interview"] for r in sure)
+        resp, inter = sum(r["responded"] for r in proven), sum(r["interview"] for r in sure)
         out.append({"group": k, "applications": len(rs), "measured": len(sure),
                     "response": {"num": resp, "den": len(proven), "pct": round(100 * resp / len(proven), 1) if len(proven) >= min_n else None},
                     "interview": {"num": inter, "den": len(sure), "pct": round(100 * inter / len(sure), 1) if len(sure) >= min_n else None},
@@ -455,7 +455,9 @@ def digest_counts(apps: list[dict], start: float, end: float) -> dict:
     inside = lambda t: start <= t < end  # noqa: E731
     emp = [t for a in apps for t in a["timeline"] if not t["applicant_side"] and inside(t["at"])]
     return {"applications": sum(inside(a["applied_at"]) for a in apps), "replies": len(emp),
-            "interviews": sum(t["category"] in analytics.INTERVIEW for t in emp),
+            # 10H: applications with interview mail this week, not emails (an invite plus two scheduling mails = 1)
+            "interviews": sum(any(not t["applicant_side"] and inside(t["at"]) and t["category"] in analytics.INTERVIEW
+                                  for t in a["timeline"]) for a in apps),
             "assessments": sum(t["category"] in ("online_assessment", "technical_assessment") for t in emp),
             "rejections": sum(t["category"] == "rejection" for t in emp), "offers": sum(t["category"] == "offer" for t in emp)}
 

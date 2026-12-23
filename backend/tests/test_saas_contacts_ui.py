@@ -23,7 +23,7 @@ def test_summary_counts_from_stored_rows(owner, monkeypatch):
     before = f.searches + f.account_calls
     s = cl.get("/me/contacts/summary").json()
     assert s == {"total": 3, "saved": 0, "recruiting": 1, "hiring": 1, "referral": 1, "other": 0,
-                 "verified": 2, "unverified": 1, "companies": 1}
+                 "verified": 2, "unverified": 1, "invalid": 0, "companies": 1}   # 10H: invalid counted apart
     assert f.searches + f.account_calls == before          # no provider call
 
 

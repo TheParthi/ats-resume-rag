@@ -482,6 +482,50 @@ function GmailConnection() {
   );
 }
 
+function DataExport() {
+  const [bodies, setBodies] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState(false);
+  async function go() {
+    setBusy(true);
+    setError(null);
+    setDone(false);
+    const day = new Date().toISOString().slice(0, 10);
+    const err = await downloadPdf(`/me/export?gmail_bodies=${bodies ? 1 : 0}`, `landed-export-${day}`, ".json");
+    setBusy(false);
+    if (err) setError(`Your data didn't download. ${err}`);
+    else setDone(true);
+  }
+  return (
+    <div className="ac-action">
+      <div>
+        <h3>Download your data</h3>
+        <p>
+          One JSON file with everything Landed's server keeps for your account: tracker records, saved contacts, drafted emails,
+          emails read from Gmail and how they were sorted, payments and sign-in history. Never passwords, tokens or keys. Resumes
+          and the resume builder live in this browser, so export them from the builder.
+        </p>
+        <label className="ac-check">
+          <input type="checkbox" checked={bodies} onChange={(e) => setBodies(e.target.checked)} disabled={busy} />
+          Include the text of emails read from Gmail
+        </label>
+        <div aria-live="polite">
+          {error && (
+            <p className="ac-field-error" role="alert">
+              {error}
+            </p>
+          )}
+          {done && <p className="ac-sub">Downloaded. Keep the file somewhere private: it contains your emails and contacts.</p>}
+        </div>
+      </div>
+      <button type="button" className="btn" onClick={go} disabled={busy}>
+        {busy ? "Preparing…" : "Download my data"}
+      </button>
+    </div>
+  );
+}
+
 function SignOutEverywhere() {
   const { refresh } = useAuth();
   const [open, setOpen] = useState(false);
@@ -658,6 +702,7 @@ export default function Account() {
           <h2 id="ac-sec-h">Security and data</h2>
         </div>
         <SignOutEverywhere />
+        <DataExport />
         <DeleteAccount isOwner={user.is_owner} />
       </section>
     </div>

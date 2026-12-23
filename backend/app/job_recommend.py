@@ -30,7 +30,9 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import urljoin, urlparse
 
+import certifi
 import requests
+import urllib3
 
 from . import company_boards
 from .job_tags import _scan_techs, parse_location, years_required
@@ -348,18 +350,66 @@ _CLOSED_TEXT = re.compile(r"(?i)no longer accepting|position has been filled|job
                           r"job (?:posting )?(?:is )?no longer (?:open|active)")
 
 
+ALLOWED_PORTS = {80, 443, 8080, 8443}
+_BLOCKED_NAMES = re.compile(r"(?i)(?:^|\.)(?:localhost|local|localdomain|internal|intranet|lan|home|corp|arpa)\.?$")
+
+
+def _ip_refused(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
+    """True for anything that is not a plain public address, including addresses hidden inside IPv6 forms."""
+    if isinstance(ip, ipaddress.IPv6Address):
+        for inner in (ip.ipv4_mapped, ip.sixtofour, ip.teredo[1] if ip.teredo else None):
+            if inner is not None and _ip_refused(inner):
+                return True
+        if ip in ipaddress.ip_network("64:ff9b::/96") or ip in ipaddress.ip_network("64:ff9b:1::/48"):   # NAT64
+            return _ip_refused(ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF))
+    return (not ip.is_global or ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved
+            or ip.is_multicast or ip.is_unspecified)
+
+
+def _resolve_public(host: str) -> tuple[list[str], str | None]:
+    """Resolve once. Returns (addresses, None) when EVERY address is public, else ([], reason).
+    10I: the caller connects to these exact addresses, so DNS cannot change the answer between check and connect."""
+    if not host or len(host) > 253 or _BLOCKED_NAMES.search(host) or "%" in host:
+        return [], "private or local address refused"
+    try:
+        infos = socket.getaddrinfo(host, None, proto=socket.IPPROTO_TCP)
+    except (OSError, UnicodeError):
+        return [], "host does not resolve"
+    ips: list[str] = []
+    for info in infos:
+        try:
+            ip = ipaddress.ip_address(info[4][0].split("%")[0])
+        except ValueError:
+            return [], "private or local address refused"
+        if _ip_refused(ip):
+            return [], "private or local address refused"
+        if str(ip) not in ips:
+            ips.append(str(ip))
+    return (ips, None) if ips else ([], "host does not resolve")
+
+
 def _safe_host(host: str) -> str | None:
     """None if every address of host is public; else the reason it is refused (SSRF guard)."""
-    try:
-        infos = socket.getaddrinfo(host, None)
-    except OSError:
-        return "host does not resolve"
-    for info in infos:
-        ip = ipaddress.ip_address(info[4][0].split("%")[0])
-        if (ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved
-                or ip.is_multicast or ip.is_unspecified):
-            return "private or local address refused"
-    return None
+    return _resolve_public(host)[1]
+
+
+def _pinned_get(url: str, ip: str):
+    """GET `url` over a connection to the already-checked `ip`. TLS still verifies the certificate for the real
+    hostname (SNI + hostname check), the Host header is the real host, redirects are never followed here."""
+    p = urlparse(url)
+    https = p.scheme == "https"
+    port = p.port or (443 if https else 80)
+    host_header = p.hostname if p.port is None else f"{p.hostname}:{p.port}"
+    target = (p.path or "/") + (f"?{p.query}" if p.query else "")
+    timeout = urllib3.Timeout(connect=5, read=STATUS_TIMEOUT)
+    if https:
+        pool = urllib3.HTTPSConnectionPool(ip, port, timeout=timeout, retries=False, cert_reqs="CERT_REQUIRED",
+                                           ca_certs=certifi.where(), server_hostname=p.hostname,
+                                           assert_hostname=p.hostname)
+    else:
+        pool = urllib3.HTTPConnectionPool(ip, port, timeout=timeout, retries=False)
+    return pool, pool.urlopen("GET", target, headers={**UA, "Host": host_header}, redirect=False,
+                              preload_content=False, retries=False)
 
 
 def _generic_landing(orig: str, final: str) -> bool:
@@ -377,42 +427,53 @@ def _http_check(url: str) -> tuple[str, str]:
         p = urlparse(cur)
         if p.scheme not in ("http", "https") or not p.hostname:
             return "unknown", "only http(s) URLs are checked"
-        bad = _safe_host(p.hostname)
+        if p.username or p.password:
+            return "unknown", "URLs with a user name or password are not checked"
+        try:
+            port = p.port or (443 if p.scheme == "https" else 80)
+        except ValueError:
+            return "unknown", "invalid port"
+        if port not in ALLOWED_PORTS:
+            return "unknown", "unusual port refused"
+        ips, bad = _resolve_public(p.hostname)
         if bad:
             return "unknown", bad
         try:
-            r = requests.get(cur, headers=UA, timeout=STATUS_TIMEOUT, allow_redirects=False,
-                             stream=True)
-        except requests.Timeout:
+            pool, r = _pinned_get(cur, ips[0])
+        except urllib3.exceptions.TimeoutError:
             return "unknown", "timeout"
-        except requests.RequestException:
+        except (urllib3.exceptions.HTTPError, OSError, ValueError):
             return "unknown", "connection error"
         try:
-            if r.is_redirect or r.status_code in (301, 302, 303, 307, 308):
+            if r.status in (301, 302, 303, 307, 308):
                 loc = r.headers.get("Location")
                 if not loc:
-                    return "unknown", f"HTTP {r.status_code} without location"
+                    return "unknown", f"HTTP {r.status} without location"
                 cur = urljoin(cur, loc)
                 continue
-            if r.status_code in (404, 410):
-                return "closed", f"HTTP {r.status_code}"
-            if r.status_code in (401, 403, 429) or r.status_code >= 500:
-                return "unknown", f"HTTP {r.status_code}"
-            if r.status_code != 200:
-                return "unknown", f"HTTP {r.status_code}"
+            if r.status in (404, 410):
+                return "closed", f"HTTP {r.status}"
+            if r.status in (401, 403, 429) or r.status >= 500:
+                return "unknown", f"HTTP {r.status}"
+            if r.status != 200:
+                return "unknown", f"HTTP {r.status}"
             if cur != url and _generic_landing(url, cur):
                 return "closed", "redirected to a general listing page"
             body = b""
-            for chunk in r.iter_content(16384):
-                body += chunk
-                if len(body) > 300_000:
-                    break
+            try:
+                for chunk in r.stream(16384):
+                    body += chunk
+                    if len(body) > 300_000:
+                        break
+            except (urllib3.exceptions.HTTPError, OSError):
+                return "unknown", "connection error"
             m = _CLOSED_TEXT.search(body.decode("utf-8", "ignore"))
             if m:
                 return "closed", f'page says "{m.group(0)}"'
             return "open", "HTTP 200"
         finally:
-            r.close()
+            r.release_conn()
+            pool.close()
     return "unknown", "too many redirects"
 
 

@@ -31,7 +31,7 @@ import requests
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import audit, db, events, invoices, metrics, observability, settings
+from . import audit, cashfree, db, events, invoices, metrics, observability, settings
 
 router = APIRouter(prefix="/billing")
 log = logging.getLogger("uvicorn.error")
@@ -54,8 +54,35 @@ def configured() -> bool:
     return bool(key_id() and _secret())
 
 
+def gateway_state(gateway: str | None = None) -> dict:
+    """10J: is this gateway ready for NEW checkouts in the chosen mode? Test and live are never mixed: a Razorpay
+    key id must start with rzp_test_ in test mode and rzp_live_ in live mode; live also needs the owner's
+    explicit confirmation."""
+    b = settings.get("billing")
+    gateway = gateway or b["gateway"]
+    mode = b["mode"]
+    if gateway == "razorpay":
+        ok = configured()
+        prefix = "rzp_test_" if mode == "test" else "rzp_live_"
+        if ok and not key_id().startswith(prefix):
+            return {"gateway": gateway, "mode": mode, "ready": False,
+                    "reason": f"The Razorpay key id isn't a {mode} key (it must start with {prefix})."}
+    else:
+        ok = cashfree.configured(mode)
+    if not ok:
+        return {"gateway": gateway, "mode": mode, "ready": False, "reason": f"{gateway.capitalize()} {mode} credentials are missing."}
+    if mode == "live" and not b["live_confirmed"]:
+        return {"gateway": gateway, "mode": mode, "ready": False, "reason": "Live mode needs the owner's confirmation."}
+    return {"gateway": gateway, "mode": mode, "ready": True, "reason": None}
+
+
 def available() -> bool:
-    return configured() and settings.get("billing")["enabled"]
+    return settings.get("billing")["enabled"] and gateway_state()["ready"]
+
+
+def cf_client():
+    """The Cashfree client for the current mode (tests replace this)."""
+    return cashfree.Cashfree(settings.get("billing")["mode"])
 
 
 class Razorpay:
@@ -85,6 +112,8 @@ client = Razorpay()
 
 
 def checkout_signature_ok(order_id: str, payment_id: str, signature: str) -> bool:
+    if not _secret():          # 10H: no key configured means nothing can be verified (as webhook_signature_ok)
+        return False
     expected = hmac.new(_secret().encode(), f"{order_id}|{payment_id}".encode(), hashlib.sha256).hexdigest()
     return bool(signature) and hmac.compare_digest(expected, signature)
 
@@ -113,7 +142,9 @@ def plan_public(p: dict) -> dict:
 @router.get("/plans")
 def plans():
     rows = db.all_("SELECT * FROM plans WHERE active = 1 ORDER BY sort, price_minor")
-    return {"enabled": available(), "plans": [plan_public(p) for p in rows], "free": settings.get("tiers")["free"],
+    b = settings.get("billing")
+    return {"enabled": available(), "gateway": b["gateway"], "mode": b["mode"],
+            "plans": [plan_public(p) for p in rows], "free": settings.get("tiers")["free"],
             "features": {k: v["label"] for k, v in settings.FEATURES.items()}}
 
 
@@ -128,6 +159,7 @@ class CheckoutIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     plan: str = Field(min_length=1, max_length=40)
     billing_state: str | None = Field(default=None, pattern=r"^\d{2}$")   # GST place of supply (optional)
+    phone: str | None = Field(default=None, pattern=r"^[6-9]\d{9}$")     # Cashfree asks for the buyer's mobile
 
 
 def charge_for(plan: dict) -> tuple[int, dict]:
@@ -152,6 +184,8 @@ def checkout(req: CheckoutIn, request: Request):
     if req.billing_state and req.billing_state not in settings.STATES:
         raise HTTPException(status_code=422, detail="Unknown state.")
     amount, gst = charge_for(plan)
+    if settings.get("billing")["gateway"] == "cashfree":
+        return _cashfree_checkout(req, user, plan, amount, gst)
     receipt = "rcpt_" + secrets.token_hex(8)
     try:
         order = client.create_order(amount, plan["currency"], receipt,
@@ -174,9 +208,136 @@ def checkout(req: CheckoutIn, request: Request):
                       props={"plan": plan["code"], "amount_minor": amount, "currency": plan["currency"]},
                       dedupe=f"checkout:{pid}", c=c)
     metrics.incr("billing", "checkout_started")
-    return {"key_id": key_id(), "order_id": order["id"], "amount": amount, "currency": plan["currency"],
+    return {"gateway": "razorpay", "key_id": key_id(), "order_id": order["id"], "amount": amount, "currency": plan["currency"],
             "name": settings.get("billing")["statement_name"], "description": plan["name"],
             "prefill": {"email": user["email"] or "", "name": user["name"] or ""}}
+
+
+def _snapshot(plan: dict, amount: int, gst: dict) -> dict:
+    return {"code": plan["code"], "name": plan["name"], "price_minor": plan["price_minor"], "currency": plan["currency"],
+            "period_days": plan["period_days"], "charged_minor": amount, "gst": gst}
+
+
+def _cashfree_checkout(req: CheckoutIn, user: dict, plan: dict, amount: int, gst: dict) -> dict:
+    if not req.phone:
+        raise HTTPException(status_code=422, detail={"code": "phone_needed",
+                                                     "message": "Cashfree needs a 10-digit mobile number for the payment."})
+    from . import sessions
+    order_id = "lnd_" + secrets.token_hex(12)
+    base = sessions.app_base()
+    try:
+        order = cf_client().create_order(
+            order_id, amount, plan["currency"],
+            {"customer_id": f"u{user['id']}", "customer_email": user["email"] or "", "customer_phone": req.phone,
+             "customer_name": (user["name"] or "")[:100]},
+            return_url=f"{base}/pricing?cf_order={order_id}", notify_url=f"{base}/api/billing/cashfree/webhook",
+            idem=order_id)
+    except Exception as exc:  # noqa: BLE001
+        observability.event("payment_problem", logging.WARNING, kind="order_failed", error=type(exc).__name__)
+        metrics.incr("billing", "order_failed")
+        raise HTTPException(status_code=502, detail="Payments aren't working right now. Please try again in a minute.")
+    if order.get("order_id") != order_id or round(float(order.get("order_amount", -1)) * 100) != amount \
+            or order.get("order_currency") != plan["currency"] or not order.get("payment_session_id"):
+        raise HTTPException(status_code=502, detail="The payment provider returned an unexpected order.")
+    now = time.time()
+    with db.tx() as c:
+        pid = c.execute("INSERT INTO payments (user_id, plan_id, plan_snapshot, provider, order_id, amount_minor, currency, "
+                        "status, created_at, updated_at, billing_state) VALUES (?,?,?,?,?,?,?,'created',?,?,?)",
+                        (user["id"], plan["id"], json.dumps(_snapshot(plan, amount, gst)), "cashfree", order_id, amount,
+                         plan["currency"], now, now, req.billing_state)).lastrowid
+        events.record("checkout_started", user_id=user["id"], ref=f"payment:{pid}",
+                      props={"plan": plan["code"], "amount_minor": amount, "currency": plan["currency"]},
+                      dedupe=f"checkout:{pid}", c=c)
+    metrics.incr("billing", "checkout_started")
+    return {"gateway": "cashfree", "mode": settings.get("billing")["mode"], "order_id": order_id,
+            "payment_session_id": order["payment_session_id"], "amount": amount, "currency": plan["currency"]}
+
+
+def _cashfree_settle(pay: dict, source: str) -> str:
+    """Ask Cashfree (never the browser) what happened to this order, and act on it. Returns paid|pending|failed."""
+    try:
+        order = cf_client().get_order(pay["order_id"])
+        payments = cf_client().get_payments(pay["order_id"]) if order.get("order_status") == "PAID" else []
+    except Exception as exc:  # noqa: BLE001
+        observability.event("payment_problem", logging.WARNING, kind="fetch_failed", payment=pay["id"], error=type(exc).__name__)
+        return "pending"
+    if order.get("order_id") != pay["order_id"] or round(float(order.get("order_amount", -1)) * 100) != pay["amount_minor"] \
+            or order.get("order_currency") != pay["currency"]:
+        audit.record("payment_mismatch", target=f"payment:{pay['id']}", details={"source": source})
+        return "failed"
+    status = order.get("order_status")
+    if status == "PAID":
+        ok = [p for p in (payments or []) if isinstance(p, dict) and p.get("payment_status") == "SUCCESS"]
+        if not ok:
+            return "pending"
+        activate(pay["order_id"], "cf_" + str(ok[0].get("cf_payment_id", "")), source)
+        return "paid"
+    if status in ("EXPIRED", "TERMINATED"):
+        _mark_failed(pay["order_id"], f"order {status.lower()}")
+        return "failed"
+    return "pending"
+
+
+def _mark_failed(order_id: str, reason: str) -> None:
+    with db.tx() as c:
+        n = c.execute("UPDATE payments SET status = 'failed', failure_reason = ?, updated_at = ? WHERE order_id = ? "
+                      "AND status = 'created'", (reason[:200], time.time(), order_id)).rowcount
+        if n:
+            row = c.execute("SELECT id, user_id FROM payments WHERE order_id = ?", (order_id,)).fetchone()
+            events.record("payment_failed", user_id=row["user_id"], ref=f"payment:{row['id']}", dedupe=f"payfail:{row['id']}", c=c)
+    if n:
+        metrics.incr("billing", "failed")
+
+
+class CashfreeConfirmIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    order_id: str = Field(pattern=r"^lnd_[0-9a-f]{24}$")
+
+
+@router.post("/cashfree/confirm")
+def cashfree_confirm(req: CashfreeConfirmIn, request: Request):
+    """The browser came back from Cashfree's checkout. Its word is not trusted: the server asks Cashfree."""
+    user = _user(request)
+    pay = db.one("SELECT * FROM payments WHERE order_id = ? AND user_id = ? AND provider = 'cashfree'", (req.order_id, user["id"]))
+    if not pay:
+        raise HTTPException(status_code=404, detail="This payment wasn't found.")
+    if pay["status"] in ("paid", "refunded", "partially_refunded"):
+        return {"status": "paid"}
+    result = _cashfree_settle(dict(pay), "verify")
+    detail = {"pending": "Payment received; we're confirming it with the bank.",
+              "failed": "This payment didn't go through. No plan was started."}.get(result)
+    return {"status": result, **({"detail": detail} if detail else {})}
+
+
+@router.post("/cashfree/webhook")
+async def cashfree_webhook(request: Request):
+    raw = await request.body()
+    mode = settings.get("billing")["mode"]
+    _, secret = cashfree.creds(mode)
+    if not cashfree.signature_ok(raw, request.headers.get("x-webhook-timestamp", ""),
+                                 request.headers.get("x-webhook-signature", ""), secret):
+        metrics.incr("security", "bad_webhook_signature")
+        raise HTTPException(status_code=400, detail="bad signature")
+    try:
+        event = json.loads(raw)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="bad body")
+    event_id = "cf:" + hashlib.sha256(raw).hexdigest()
+    if db.one("SELECT 1 FROM webhook_events WHERE event_id = ?", (event_id,)):
+        return {"ok": True, "duplicate": True}
+    etype = str(event.get("type", ""))[:60]
+    order_id = str(((event.get("data") or {}).get("order") or {}).get("order_id") or "")
+    pay = db.one("SELECT * FROM payments WHERE order_id = ? AND provider = 'cashfree'", (order_id,)) if order_id else None
+    if pay and pay["status"] == "created":
+        if "PAYMENT_SUCCESS" in etype or "PAYMENT_FAILED" in etype or "USER_DROPPED" in etype:
+            # The event only says "look again": the outcome always comes from Cashfree's own order API.
+            result = _cashfree_settle(dict(pay), "webhook")
+            if result == "pending" and ("PAYMENT_FAILED" in etype or "USER_DROPPED" in etype):
+                _mark_failed(order_id, "payment failed" if "FAILED" in etype else "payment cancelled")
+    with db.tx() as c:
+        c.execute("INSERT OR IGNORE INTO webhook_events (event_id, provider, type, received_at) VALUES (?,?,?,?)",
+                  (event_id, "cashfree", etype or "unknown", time.time()))
+    return {"ok": True}
 
 
 def activate(order_id: str, payment_id: str, source: str) -> dict | None:
@@ -340,14 +501,19 @@ def refund(payment_row_id: int, amount_minor: int | None, reason: str, end_plan:
     events.record("refund_requested", user_id=pay["user_id"], ref=f"payment:{pay['id']}",
                   props={"amount_minor": amount, "currency": pay["currency"]})
     try:
-        r = client.refund(pay["payment_id"], amount, {"reason": reason[:200]})
+        if pay["provider"] == "cashfree":
+            cr = cf_client().refund(pay["order_id"], "rf_" + secrets.token_hex(10), amount, reason)
+            st = str(cr.get("refund_status", "PENDING")).upper()
+            r = {"id": cr.get("cf_refund_id") or cr.get("refund_id"), "status": "processed" if st == "SUCCESS" else st.lower()}
+        else:
+            r = client.refund(pay["payment_id"], amount, {"reason": reason[:200]})
     except Exception as exc:  # noqa: BLE001
         with db.tx() as c:
             c.execute("UPDATE payments SET refunded_minor = MAX(0, refunded_minor - ?), updated_at = ? WHERE id = ?",
                       (amount, time.time(), pay["id"]))
         events.record("refund_failed", user_id=pay["user_id"], ref=f"payment:{pay['id']}")
         observability.event("payment_problem", logging.WARNING, kind="refund_failed", payment=pay["id"], error=type(exc).__name__)
-        raise HTTPException(status_code=502, detail=f"The refund failed at Razorpay: {exc}")
+        raise HTTPException(status_code=502, detail=f"The refund failed at {pay['provider'].capitalize()}: {exc}")
     now = time.time()
     with db.tx() as c:
         rid = c.execute("INSERT INTO refunds (payment_id, provider_refund_id, amount_minor, status, reason, created_at, updated_at) "

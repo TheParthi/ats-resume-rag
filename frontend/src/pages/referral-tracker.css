@@ -259,3 +259,51 @@
   width: 20px;
   height: 20px;
 }
+.ob-field .ob-label {
+  color: var(--muted);
+}
+.ob-field label.ob-attach {
+  justify-self: start;
+  color: var(--text);
+  cursor: pointer;
+  position: relative;
+}
+.ob-attach:focus-within {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+.ob-field .ob-file {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  padding: 0;
+  opacity: 0;
+  overflow: hidden;
+}
+.ob-linkrow {
+  display: grid;
+  grid-template-columns: minmax(130px, 170px) minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+.ob-field .ob-linkrow select {
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--text);
+  font: inherit;
+}
+.ob-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+@media (max-width: 560px) {
+  .ob-linkrow { grid-template-columns: 1fr; }
+}

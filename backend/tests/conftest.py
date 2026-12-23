@@ -48,3 +48,24 @@ def _no_real_email(monkeypatch):
         return real_post(url, *a, **k)
     monkeypatch.setattr(requests, "post", guarded_post)
     yield
+
+
+@pytest.fixture(autouse=True)
+def _no_real_ai_calls(monkeypatch):
+    """10I: no test may reach Groq or Gemini, even when the developer's .env has keys. app.llm gets its own copy of
+    `requests` whose get/post fail like a dropped connection (so callers take their normal 'AI is down' path). A test
+    that wants an AI answer replaces ask_llm / _ask_* / llm.requests.post itself, which still works."""
+    import types
+
+    import requests as real_requests
+
+    from app import llm, matching
+
+    def offline(*a, **k):
+        raise real_requests.ConnectionError("tests run offline: no real AI calls")
+    stub = types.SimpleNamespace(**{k: getattr(real_requests, k) for k in dir(real_requests) if not k.startswith("_")})
+    stub.get = stub.post = stub.request = offline
+    monkeypatch.setattr(llm, "requests", stub)
+    matching._AI_REQS.clear()                 # 10I cache: one test's fake AI answer never leaks into another test
+    yield
+    matching._AI_REQS.clear()

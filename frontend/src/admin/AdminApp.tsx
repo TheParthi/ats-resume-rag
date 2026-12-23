@@ -40,6 +40,8 @@ const Ops = lazy(() => import("./sections/Ops"));
 const Analytics = lazy(() => import("./sections/Analytics"));
 const System = lazy(() => import("./sections/System"));
 const Keys = lazy(() => import("./sections/Keys"));
+const AIKeys = lazy(() => import("./sections/AIKeys"));
+const Providers = lazy(() => import("./sections/Providers"));
 const Audit = lazy(() => import("./sections/Audit"));
 
 const NAV = [
@@ -52,9 +54,47 @@ const NAV = [
   { to: "ops", label: "AI & operations", short: "AI & ops", Icon: IconCpu },
   { to: "analytics", label: "Analytics", Icon: IconTrend },
   { to: "system", label: "System", Icon: IconGear },
+  { to: "ai", label: "AI management", short: "AI keys", Icon: IconCpu },
   { to: "keys", label: "API keys", Icon: IconKey },
+  { to: "providers", label: "API & providers", short: "Providers", Icon: IconSliders },
   { to: "audit", label: "Audit log", Icon: IconScroll },
 ];
+
+/** Owner gate scene: a résumé being read, scanned and scored, on the site's own paper-and-ink palette. */
+const CHIPS = ["SQL", "Python", "Leadership", "Power BI", "Stakeholders", "Excel"];
+function GateBackdrop() {
+  return (
+    <div className="ad-gate-scene" aria-hidden="true">
+      <div className="ad-scene-dots" />
+      <div className="ad-scene-sheet">
+        <i className="h" />
+        <i className="s" />
+        {[92, 80, 86, 64, 88, 72, 90, 58].map((w, i) => (
+          <i key={i} className="ln" style={{ width: `${w}%`, animationDelay: `${0.25 * i}s` }} />
+        ))}
+        <span className="ad-scene-scan" />
+      </div>
+      <div className="ad-scene-score">
+        <svg viewBox="0 0 120 120">
+          <circle cx="60" cy="60" r="50" className="track" />
+          <circle cx="60" cy="60" r="50" className="bar" pathLength={100} />
+        </svg>
+        <span>
+          <b>92</b>
+          <small>ATS score</small>
+        </span>
+      </div>
+      <ul className="ad-scene-chips">
+        {CHIPS.map((c, i) => (
+          <li key={c} style={{ animationDelay: `${i * 1.1}s` }}>
+            <svg viewBox="0 0 12 12"><path d="M2.5 6.2 5 8.6 9.5 3.6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            {c}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
 
 type Gate = { kind: "checking" } | { kind: "in"; owner: Owner } | { kind: "out"; note?: string; error?: string };
 
@@ -65,6 +105,7 @@ function OwnerSignIn({ note, error }: { note?: string; error?: string }) {
   const msg = signinErrorMessage(reason);
   return (
     <main className="ad-gate">
+      <GateBackdrop />
       <div className="ad-gate-box">
         <Link to="/" className="ad-gate-brand">
           <img src="/logo.webp" alt="" width={36} height={36} />
@@ -145,6 +186,7 @@ export default function AdminApp() {
   if (gate.kind === "checking") {
     return (
       <main className="ad-gate">
+        <GateBackdrop />
         <div className="ad-gate-box">
           <Loading label="Checking your admin session" />
         </div>
@@ -227,7 +269,9 @@ export default function AdminApp() {
               <Route path="ops" element={<Ops />} />
               <Route path="analytics" element={<Analytics />} />
               <Route path="system" element={<System />} />
+              <Route path="ai" element={<AIKeys />} />
               <Route path="keys" element={<Keys />} />
+              <Route path="providers" element={<Providers />} />
               <Route path="audit" element={<Audit />} />
               <Route path="*" element={<Navigate to="overview" replace />} />
             </Routes>

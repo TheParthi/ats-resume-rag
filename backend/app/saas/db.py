@@ -637,6 +637,91 @@ MIGRATIONS = [
     """
     ALTER TABLE contacts ADD COLUMN saved_at REAL;
     """,
+    # 15: 10J — several AI keys per provider (encrypted, write-only) and a per-key usage ledger. New tables only.
+    # The ledger never holds prompts, answers, resume or email text: provider, model, feature, counts, timings.
+    """
+    CREATE TABLE ai_keys (
+        id INTEGER PRIMARY KEY,
+        provider TEXT NOT NULL CHECK (provider IN ('groq','gemini','openai')),
+        label TEXT NOT NULL,
+        secret_enc TEXT NOT NULL,
+        last4 TEXT NOT NULL,
+        model TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','disabled','invalid','deleted')),
+        priority INTEGER NOT NULL DEFAULT 100,
+        daily_requests INTEGER, monthly_requests INTEGER, monthly_tokens INTEGER,
+        cooldown_until REAL, fail_streak INTEGER NOT NULL DEFAULT 0,
+        last_ok_at REAL, last_error_at REAL, last_error TEXT,
+        created_at REAL NOT NULL, updated_at REAL NOT NULL, created_by INTEGER
+    );
+    CREATE INDEX ai_keys_provider ON ai_keys (provider, status);
+    CREATE TABLE ai_usage (
+        id INTEGER PRIMARY KEY,
+        key_id INTEGER REFERENCES ai_keys(id),
+        provider TEXT NOT NULL, model TEXT NOT NULL DEFAULT '', feature TEXT,
+        user_id INTEGER,
+        state TEXT NOT NULL CHECK (state IN ('pending','ok','failed')),
+        category TEXT,
+        tokens_in INTEGER, tokens_out INTEGER, measured INTEGER NOT NULL DEFAULT 0,
+        est_cost REAL, ms INTEGER, fallback INTEGER NOT NULL DEFAULT 0,
+        created_at REAL NOT NULL
+    );
+    CREATE INDEX ai_usage_key ON ai_usage (key_id, created_at);
+    CREATE INDEX ai_usage_at ON ai_usage (created_at);
+    CREATE INDEX ai_usage_user ON ai_usage (user_id, created_at);
+    """,
+    # 16: one file (résumé PDF / DOCX) attached to a referral email draft. Columns only; nothing existing changes.
+    """
+    ALTER TABLE outreach_drafts ADD COLUMN attach_name TEXT;
+    ALTER TABLE outreach_drafts ADD COLUMN attach_type TEXT;
+    ALTER TABLE outreach_drafts ADD COLUMN attach_size INTEGER;
+    ALTER TABLE outreach_drafts ADD COLUMN attach_sha TEXT;
+    ALTER TABLE outreach_drafts ADD COLUMN attach_data BLOB;
+    """,
+    # 17: where a contact is based, when the contact search says so (it isn't always known). Columns only.
+    """
+    ALTER TABLE contacts ADD COLUMN country TEXT;
+    ALTER TABLE contacts ADD COLUMN city TEXT;
+    """,
+    # 18: several accounts per data provider (Hunter / Apollo / Headcount Labs), the account on every usage row, and
+    # per-person allowance overrides. New tables and nullable columns only; no existing row changes.
+    """
+    CREATE TABLE provider_accounts (
+        id INTEGER PRIMARY KEY,
+        provider TEXT NOT NULL CHECK (provider IN ('hunter','apollo','headcount')),
+        label TEXT NOT NULL,
+        secret_enc TEXT NOT NULL,
+        last4 TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','disabled','invalid','deleted')),
+        priority INTEGER NOT NULL DEFAULT 100,
+        monthly_budget REAL, daily_requests INTEGER,
+        cooldown_until REAL, exhausted_until REAL, fail_streak INTEGER NOT NULL DEFAULT 0,
+        last_ok_at REAL, last_error_at REAL, last_error TEXT, last_check_at REAL,
+        provider_used REAL, provider_available REAL, provider_reset TEXT,
+        created_at REAL NOT NULL, updated_at REAL NOT NULL, created_by INTEGER
+    );
+    CREATE INDEX provider_accounts_p ON provider_accounts (provider, status, priority);
+    ALTER TABLE provider_usage ADD COLUMN account_id INTEGER;
+    ALTER TABLE provider_usage ADD COLUMN feature TEXT;
+    ALTER TABLE provider_usage ADD COLUMN request_id TEXT;
+    ALTER TABLE provider_usage ADD COLUMN attempt INTEGER;
+    ALTER TABLE provider_usage ADD COLUMN fallback_reason TEXT;
+    CREATE INDEX provider_usage_acct ON provider_usage (account_id, created_at);
+    CREATE TABLE provider_main_state (provider TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at REAL NOT NULL);
+    CREATE TABLE user_quota_overrides (
+        user_id INTEGER NOT NULL,
+        feature TEXT NOT NULL,
+        limit_value INTEGER,
+        period TEXT,
+        disabled INTEGER NOT NULL DEFAULT 0,
+        note TEXT,
+        expires_at REAL,
+        created_by INTEGER,
+        created_at REAL NOT NULL,
+        updated_at REAL NOT NULL,
+        PRIMARY KEY (user_id, feature)
+    );
+    """,
 ]
 
 _migrated: set[str] = set()

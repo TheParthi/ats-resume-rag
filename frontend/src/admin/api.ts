@@ -120,7 +120,7 @@ export interface SettingsValues {
     price_currency: string;
   };
   auth: { allow_signups: boolean; session_days: number; idle_days: number; admin_session_minutes: number; admin_idle_minutes: number };
-  billing: { enabled: boolean; statement_name: string };
+  billing: { enabled: boolean; gateway: "razorpay" | "cashfree"; mode: "test" | "live"; live_confirmed: boolean; statement_name: string };
   guests: { cookie_identity: boolean; per_network_multiplier: number };
   business: BusinessConfig;
   outreach: { send_enabled: boolean; daily_cap: number; approval_minutes: number };
@@ -141,6 +141,11 @@ export interface SettingsValues {
     hunter_monthly_cap: number;
     hunter_reserve: number;
     cache_days: number;
+    apollo_enabled: boolean;
+    apollo_min_results: number;
+    apollo_monthly_credits: number;
+    apollo_user_monthly: number;
+    apollo_reveals_per_search: number;
     headcount_enabled: boolean;
     headcount_monthly_records: number;
     headcount_daily_requests: number;
@@ -327,3 +332,99 @@ export interface AdminPlan {
 }
 
 export type { FeatureUsage };
+
+export interface GatewayState {
+  gateway: "razorpay" | "cashfree";
+  mode: "test" | "live";
+  ready: boolean;
+  reason: string | null;
+}
+
+export interface GatewaysView {
+  active: "razorpay" | "cashfree";
+  mode: "test" | "live";
+  live_confirmed: boolean;
+  enabled: boolean;
+  gateways: Record<"razorpay" | "cashfree", GatewayState>;
+}
+
+export interface AIKeyRow {
+  id: number;
+  provider: "groq" | "gemini" | "openai";
+  label: string;
+  masked: string;
+  model: string;
+  status: "active" | "disabled" | "invalid";
+  eligible: boolean;
+  blocked_reason: string | null;
+  priority: number;
+  rate_limited_until: number | null;
+  limits: { daily_requests: number | null; monthly_requests: number | null; monthly_tokens: number | null };
+  usage: { today: number; month: number; month_tokens: number; month_failed: number; month_rate_limited: number; month_est_cost: number | null };
+  monthly_requests_left: number | null;
+  last_ok_at: number | null;
+  last_error_at: number | null;
+  last_error: string | null;
+  created_at: number;
+}
+
+export interface AIProviderConf {
+  label: string;
+  paid: boolean;
+  active_keys: number;
+  enabled: boolean;
+  model: string;
+  fallback_model: string;
+  allowed_models: string[];
+  daily_requests: number | null;
+  monthly_requests: number | null;
+  monthly_tokens: number | null;
+  price_input_per_million: number;
+  price_output_per_million: number;
+  monthly_budget: number;
+  default_model: string | null;
+}
+
+export interface AIPoolConfig {
+  selection: "priority" | "least_used" | "round_robin";
+  order: ("groq" | "gemini" | "openai")[];
+  providers: Record<"groq" | "gemini" | "openai", Omit<AIProviderConf, "label" | "paid" | "active_keys" | "default_model">>;
+  paid_allowed: boolean;
+  global_daily_requests: number | null;
+  global_monthly_requests: number | null;
+  user_daily_requests: number | null;
+  feature_daily_requests: Record<string, number>;
+  feature_routes: Record<string, { provider: "" | "groq" | "gemini" | "openai"; model: string }>;
+  max_attempts: number;
+  cooldown_seconds: number;
+  backoff_seconds: number;
+  breaker_failures: number;
+  breaker_seconds: number;
+}
+
+export interface AIOverview {
+  keys: AIKeyRow[];
+  providers: Record<"groq" | "gemini" | "openai", AIProviderConf>;
+  config: AIPoolConfig;
+  features: Record<string, string>;
+  pool_active: boolean;
+  notes: string[];
+}
+
+export interface AIUsageRow {
+  day: string;
+  provider: string;
+  label: string;
+  model: string;
+  feature: string;
+  requests: number;
+  ok: number;
+  failed: number;
+  limited: number;
+  quota: number;
+  fallback: number;
+  tokens_in: number;
+  tokens_out: number;
+  unmeasured: number;
+  est_cost: number;
+}

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from fastapi import FastAPI
 
-from . import account, admin, analytics, billing, contacts, gate, gmail, google, inbox, integrations, intel, metrics, observability, outreach, referral_intel, settings, tracking
+from . import ai_pool, account, admin, analytics, billing, contacts, export, gate, gmail, google, inbox, integrations, intel, metrics, observability, outreach, referral_intel, settings, tracking
 
 
 def _ai_call(provider: str, model: str, ok: bool, ms: float, tokens_in: int, tokens_out: int) -> None:
@@ -46,7 +46,9 @@ def install(app: FastAPI) -> None:
     app.include_router(contacts.router)
     app.include_router(contacts.admin_router)
     app.include_router(inbox.router)
+    app.include_router(export.router)          # 10G: download my data
     app.add_middleware(gate.SaasGate)
+    ai_pool.install()                          # 10J: admin-managed AI keys (inactive while the pool is empty)
     if _ai_call not in llm.listeners:
         llm.listeners.append(_ai_call)
     if _ai_error not in llm.error_listeners:

@@ -1,5 +1,5 @@
-// Recruiter contacts (C3): business contacts Hunter.io has published for a company, stored, ranked for you and the job.
-// Rules the page keeps: a Hunter search happens only when you press the button, and its cost is shown first;
+// Recruiter contacts (C3): published business contacts for a company (from Landed's contact sources), stored, ranked for you and the job.
+// Rules the page keeps: a search happens only when you press the button, and its cost is shown first;
 // nothing here sends an email or drafts one; every reason shown comes from the stored contact or your application.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -35,6 +35,8 @@ type Contact = {
   source_urls: string[];
   company_domain: string;
   company_name: string | null;
+  country?: string | null;
+  city?: string | null;
   first_discovered_at: number;
   last_checked_at: number;
   saved: boolean;
@@ -46,6 +48,10 @@ type Contact = {
   cautions: string[];
   job_link: boolean;
 };
+// Where contacts are based. Sent to the search as a plain country name.
+const COUNTRIES = ["India", "United States", "United Kingdom", "Canada", "Germany", "Singapore", "United Arab Emirates", "Australia"];
+const NO_PLACE = "__none";
+
 type Ranked = {
   domain: string | null;
   candidate: { bucket: string; stage: string; target_title: string | null; target_field: string | null };
@@ -122,6 +128,7 @@ export default function RecruiterContacts() {
   const [company, setCompany] = useState(params.get("company") ?? "");
   const [domain, setDomain] = useState(params.get("domain") ?? "");
   const [category, setCategory] = useState<Category>("recruiting");
+  const [country, setCountry] = useState("India");
   const [refresh, setRefresh] = useState(false);
   const [appHits, setApps] = useState<AppHit[]>([]);
   const [previewState, setPreviewState] = useState<{ key: string; data?: Preview; err?: string } | null>(null);
@@ -135,6 +142,7 @@ export default function RecruiterContacts() {
   const [group, setGroup] = useState<Group | "">("");
   const [status, setStatus] = useState("");
   const [savedOnly, setSavedOnly] = useState(false);
+  const [place, setPlace] = useState("");
   const [sort, setSort] = useState<"score" | "name" | "checked">("score");
   const [open, setOpen] = useState<number | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -267,6 +275,7 @@ export default function RecruiterContacts() {
     setBusy(true);
     setResult(null);
     const body: Record<string, unknown> = { category, refresh };
+    if (country) body.country = country;
     if (useAppForLookup && app) body.app_key = app.key;
     else body.domain = cleanDomain;
     if (company.trim() && !useAppForLookup) body.company = company.trim().slice(0, 200);
@@ -278,7 +287,7 @@ export default function RecruiterContacts() {
       return;
     }
     const d = r.data;
-    const where = d.cached ? `From Landed's saved copy of Hunter's answer (checked ${day(d.checked_at)}), 0 credits used.` : `Fresh from Hunter just now, ${d.credits_charged} credit${d.credits_charged === 1 ? "" : "s"} used.`;
+    const where = d.cached ? `From Landed's saved results (checked ${day(d.checked_at)}), 0 credits used.` : `Searched just now, ${d.credits_charged} credit${d.credits_charged === 1 ? "" : "s"} used.`;
     setResult({
       tone: "good",
       text:
@@ -288,7 +297,7 @@ export default function RecruiterContacts() {
     setRefresh(false);
     setScopeDomain(d.domain);
     setVersion((v) => v + 1);
-  }, [app, category, cleanDomain, company, refresh, useAppForLookup]);
+  }, [app, category, cleanDomain, company, country, refresh, useAppForLookup]);
 
   async function toggleSave(c: Contact) {
     const r = await call(`/me/contacts/${c.id}/save`, { method: "POST", body: { saved: !c.saved } });
@@ -349,15 +358,20 @@ export default function RecruiterContacts() {
         (!coFilter || c.company_domain === coFilter) &&
         (!group || c.group === group) &&
         (!status || (status === "unverified" ? c.email_status !== "verified" && c.email_status !== "invalid" : c.email_status === status)) &&
-        (!savedOnly || c.saved),
+        (!savedOnly || c.saved) &&
+        (!place || (place === NO_PLACE ? !c.country : (c.country ?? "").toLowerCase() === place.toLowerCase())),
     );
     if (sort === "name") rows.sort((a, b) => (a.name ?? a.email).localeCompare(b.name ?? b.email));
     else if (sort === "checked") rows.sort((a, b) => b.last_checked_at - a.last_checked_at);
     return rows;
-  }, [ranked, text, coFilter, group, status, savedOnly, sort]);
-  const filterKey = [text, coFilter, group, status, savedOnly, sort, scopeDomain, app?.key].join("|");
+  }, [ranked, text, coFilter, group, status, savedOnly, sort, place]);
+  const places = useMemo(
+    () => [...new Set((ranked?.contacts ?? []).map((c) => c.country).filter((v): v is string => !!v))].sort(),
+    [ranked],
+  );
+  const filterKey = [text, coFilter, group, status, savedOnly, sort, place, scopeDomain, app?.key].join("|");
   const paged = usePaged(list, PER_PAGE, filterKey);
-  const filtersOn = !!(text || coFilter || group || status || savedOnly);
+  const filtersOn = !!(text || coFilter || group || status || savedOnly || place);
 
   if (access === "checking") return <div className="rs-page"><div className="rs-skel" role="status" aria-label="Loading recruiter contacts" /></div>;
   if (access !== "ok")
@@ -372,7 +386,7 @@ export default function RecruiterContacts() {
 
   const hunter = prov?.hunter;
   const apps = company.trim().length >= 2 && !app ? appHits : [];
-  const lookupBlocked = !hunter?.configured ? "Hunter isn't set up yet: the owner adds its key in Admin > API keys." : !hunter.enabled ? "Hunter searches are switched off in Admin > System." : null;
+  const lookupBlocked = !hunter?.configured ? "Contact search isn't set up yet." : !hunter.enabled ? "Contact search is switched off right now." : null;
   const scopeName = app ? app.company ?? "this application" : scopeDomain ? companies.find((c) => c.domain === scopeDomain)?.name ?? scopeDomain : null;
   const companyMatches = company.trim().length >= 1 && !app
     ? companies.filter((c) => `${c.name ?? ""} ${c.domain}`.toLowerCase().includes(company.trim().toLowerCase())).slice(0, 6)
@@ -383,7 +397,7 @@ export default function RecruiterContacts() {
     <div className="rs-page rt-page rc-page">
       <PageHeader
         title="Recruiter contacts"
-        subtitle="Business contacts that Hunter.io found on public web pages, ranked for your resume and the job. Searches run only when you press the button, and Landed never emails anyone from here."
+        subtitle="Business contacts from public web pages and business-contact databases, ranked for your resume and the job. Searches run only when you press the button, and Landed never emails anyone from here."
       />
 
       {summary && (
@@ -425,7 +439,15 @@ export default function RecruiterContacts() {
               id="rc-company"
               type="search"
               value={company}
-              onChange={(e) => setCompany(e.target.value)}
+              onChange={(e) => {
+                const v = e.target.value;
+                // A website pasted into the name box: move it to the domain box and keep just the name.
+                const host = v.trim().replace(/^[a-z]+:\/\//i, "").replace(/^www\./i, "").split(/[/?#]/)[0];
+                if (/^(https?:\/\/|www\.)/i.test(v.trim()) && looksLikeDomain(host)) {
+                  setDomain(host.toLowerCase());
+                  setCompany(host.split(".")[0].replace(/^./, (ch) => ch.toUpperCase()));
+                } else setCompany(v);
+              }}
               placeholder="e.g. Freshworks"
               autoComplete="off"
               maxLength={120}
@@ -497,6 +519,17 @@ export default function RecruiterContacts() {
               ))}
             </div>
           </fieldset>
+          <div className="rc-field">
+            <label htmlFor="rc-country">Based in</label>
+            <select id="rc-country" value={country} onChange={(e) => setCountry(e.target.value)}>
+              {COUNTRIES.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+              <option value="">Any country</option>
+            </select>
+          </div>
         </div>
 
         <div className="rc-cost" aria-live="polite">
@@ -509,11 +542,11 @@ export default function RecruiterContacts() {
               <p>
                 {preview.cached ? (
                   <>
-                    <strong>Free:</strong> Landed has Hunter's answer for this search from {day(preview.cached_at)}.
+                    <strong>Free:</strong> Landed already has results for this search from {day(preview.cached_at)}.
                   </>
                 ) : (
                   <>
-                    <strong>Costs up to 1 Hunter credit.</strong> {preview.credits_used} of {preview.cap} used this month, about {preview.credits_left_estimate} left
+                    <strong>Costs up to 1 search credit.</strong> {preview.credits_used} of {preview.cap} used this month, about {preview.credits_left_estimate} left
                     ({preview.reserve} kept in reserve).
                   </>
                 )}
@@ -521,7 +554,7 @@ export default function RecruiterContacts() {
               {(preview.cached || refresh) && (
                 <label className="rc-check">
                   <input type="checkbox" checked={refresh} onChange={(e) => setRefresh(e.target.checked)} />
-                  Ask Hunter again for newer results (1 credit)
+                  Search again for newer results (1 credit)
                 </label>
               )}
             </>
@@ -538,12 +571,12 @@ export default function RecruiterContacts() {
               disabled={busy || !!lookupBlocked || !preview || (preview.credits_needed > 0 && preview.credits_left_estimate < 1)}
               onClick={() => (preview && preview.credits_needed > 0 ? setConfirming(true) : void runLookup())}
             >
-              {busy ? "Searching…" : preview?.credits_needed ? "Search Hunter" : "Show saved results"}
+              {busy ? "Searching…" : preview?.credits_needed ? "Search contacts" : "Show saved results"}
             </button>
           ) : (
-            <div className="rc-confirm" role="group" aria-label="Confirm Hunter search">
+            <div className="rc-confirm" role="group" aria-label="Confirm contact search">
               <span>
-                Use 1 Hunter credit to search {cleanDomain} for {CATS.find(([k]) => k === category)![1].toLowerCase()}?
+                Use 1 search credit to search {cleanDomain} for {CATS.find(([k]) => k === category)![1].toLowerCase()}?
               </span>
               <button type="button" className="rt-btn rc-primary" onClick={() => void runLookup()} disabled={busy}>
                 {busy ? "Searching…" : "Yes, use 1 credit"}
@@ -613,6 +646,18 @@ export default function RecruiterContacts() {
             </select>
           </div>
           <div className="rc-field">
+            <label htmlFor="rc-place">Country</label>
+            <select id="rc-place" value={place} onChange={(e) => setPlace(e.target.value)}>
+              <option value="">All countries</option>
+              {places.map((p) => (
+                <option key={p} value={p}>
+                  {p}
+                </option>
+              ))}
+              <option value={NO_PLACE}>Location not listed</option>
+            </select>
+          </div>
+          <div className="rc-field">
             <label htmlFor="rc-sort">Sort</label>
             <select id="rc-sort" value={sort} onChange={(e) => setSort(e.target.value as typeof sort)}>
               <option value="score">Best match first</option>
@@ -654,8 +699,8 @@ export default function RecruiterContacts() {
               {lookupBlocked
                 ? lookupBlocked
                 : scopeName
-                  ? "Run a Hunter search above. Hunter only lists people whose work email appears on public pages, so small companies may have none."
-                  : "Type a company above and press the button to search Hunter. Nothing is searched automatically."}
+                  ? "Run a search above. Only people whose work email appears on public pages can be found, so some companies have none."
+                  : "Type a company above and press the button to search. Nothing is searched automatically."}
             </p>
           </div>
         ) : list.length === 0 ? (
@@ -687,8 +732,12 @@ export default function RecruiterContacts() {
                       <span className="rs-row-meta">
                         <span className={`rs-tag rs-tag-${STATUS_TONE[c.email_status]}`}>{STATUS_LABEL[c.email_status]}</span>
                         <span className="rs-tag">{c.role_label}</span>
+                        <span className={"rs-tag" + (c.country ? "" : " rs-unknown")}>
+                          {c.country ? [c.city, c.country].filter(Boolean).join(", ") : "Location not listed"}
+                        </span>
                         {c.job_link && <span className="rs-tag rs-tag-good">In this application's emails</span>}
                         {c.saved && <span className="rs-tag">Shortlisted</span>}
+                        {c.email_type === "generic" && <span className="rs-tag rs-tag-warn">Shared inbox, not a person</span>}
                         <span className="rc-email">{c.email}</span>
                         <span>Checked {day(c.last_checked_at)}</span>
                       </span>
@@ -721,7 +770,7 @@ export default function RecruiterContacts() {
                           <dt>Email status</dt>
                           <dd>
                             {STATUS_LABEL[c.email_status]}
-                            {c.verification_status ? ` (Hunter: ${c.verification_status})` : ""}
+                            
                             {c.confidence != null ? ` · confidence ${c.confidence}%` : ""}
                           </dd>
                           <dt>Department</dt>
@@ -734,7 +783,7 @@ export default function RecruiterContacts() {
                           </dd>
                           <dt>Source</dt>
                           <dd>
-                            Hunter.io, found on {c.source_urls.length} public page{c.source_urls.length === 1 ? "" : "s"}
+                            {c.source_urls.length ? `Found on ${c.source_urls.length} public page${c.source_urls.length === 1 ? "" : "s"}` : "Landed's contact search"}
                           </dd>
                           <dt>First found</dt>
                           <dd>{day(c.first_discovered_at)}</dd>

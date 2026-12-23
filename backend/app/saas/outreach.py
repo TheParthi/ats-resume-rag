@@ -32,7 +32,7 @@ from email.message import EmailMessage
 from email.utils import parseaddr
 
 import requests
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, File, HTTPException, Request, UploadFile
 from pydantic import BaseModel, ConfigDict, Field
 
 from . import audit, db, gmail, inbox, metrics, settings
@@ -80,7 +80,10 @@ class ResolveIn(_In):
 
 def fingerprint(d: dict) -> str:
     """What an approval covers: recipient, subject, body and the conversation it replies in."""
-    raw = json.dumps([d["to_addr"].strip().lower(), d["subject"], d["body"], d.get("thread_id") or ""], ensure_ascii=False)
+    parts = [d["to_addr"].strip().lower(), d["subject"], d["body"], d.get("thread_id") or ""]
+    if d.get("attach_sha"):                          # the attached file is part of what was approved
+        parts.append(d["attach_sha"])
+    raw = json.dumps(parts, ensure_ascii=False)
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 
@@ -112,6 +115,9 @@ def build_raw(d: dict, message_id: str | None) -> str:
         m["In-Reply-To"] = message_id
         m["References"] = message_id
     m.set_content(d["body"])
+    if d.get("attach_data"):
+        main, sub = (d.get("attach_type") or "application/octet-stream").split("/", 1)
+        m.add_attachment(bytes(d["attach_data"]), maintype=main, subtype=sub, filename=d.get("attach_name") or "attachment")
     return base64.urlsafe_b64encode(m.as_bytes()).decode("ascii")
 
 
@@ -163,6 +169,7 @@ def shape(d: dict, now: float | None = None) -> dict:
         "approval_expires_at": (d["approved_at"] + _cfg()["approval_minutes"] * 60) if st == "approved" else None,
         "approval_expired": d["status"] == "approved" and st == "draft",
         "sent_at": d["sent_at"], "gmail_id": d["gmail_id"], "error": d["error"],
+        "attachment": ({"name": d["attach_name"], "size": d["attach_size"]} if d.get("attach_name") else None),
         "created_at": d["created_at"], "updated_at": d["updated_at"],
         "events": [dict(e) for e in events],
     }
@@ -457,4 +464,58 @@ def resolve(draft_id: int, body: ResolveIn, request: Request):
             c.execute("UPDATE outreach_drafts SET status = 'draft', approved_hash = NULL, approved_at = NULL, error = NULL, "
                       "updated_at = ? WHERE id = ?", (now, draft_id))
             _event(c, draft_id, "confirmed_not_sent", "by you")
+    return shape(_own(user["id"], draft_id))
+
+
+# ---- one attached file (résumé or another document) --------------------------------------------------------------
+RESUME_OFFER = "I'd be happy to share my resume."           # the composer's wording; swapped when a file is attached / removed
+RESUME_ATTACHED = "I've attached my resume for reference."
+ATTACH_MAX = 4 * 1024 * 1024                       # keeps the whole email well inside Gmail's request size
+ATTACH_TYPES = {".pdf": ("application/pdf", b"%PDF-"),
+                ".docx": ("application/vnd.openxmlformats-officedocument.wordprocessingml.document", b"PK\x03\x04")}
+
+
+def _safe_name(name: str) -> str:
+    base = re.sub(r"[^A-Za-z0-9 ._()-]", "_", (name or "").replace("\\", "/").rsplit("/", 1)[-1]).strip(" .")
+    return base[:120] or "attachment"
+
+
+@router.post("/drafts/{draft_id}/attachment")
+async def attach(draft_id: int, request: Request, file: UploadFile = File(...)):
+    user = _user(request)
+    name = _safe_name(file.filename or "")
+    ext = "." + name.rsplit(".", 1)[-1].lower() if "." in name else ""
+    if ext not in ATTACH_TYPES:
+        raise HTTPException(status_code=422, detail="Attach a PDF or Word (.docx) file.")
+    data = await file.read(ATTACH_MAX + 1)
+    if len(data) > ATTACH_MAX:
+        raise HTTPException(status_code=413, detail="The file is over 4 MB. Attach a smaller file or share a link in the message.")
+    ctype, magic = ATTACH_TYPES[ext]
+    if not data.startswith(magic):
+        raise HTTPException(status_code=422, detail=f"That file isn't a real {ext[1:].upper()} file.")
+    sha, now = hashlib.sha256(data).hexdigest(), time.time()
+    with db.tx() as c:
+        d = _own(user["id"], draft_id, c)
+        if d["status"] not in EDITABLE:
+            raise HTTPException(status_code=409, detail="This email can't be changed any more.")
+        body = d["body"].replace(RESUME_OFFER, RESUME_ATTACHED) if ext and name else d["body"]
+        c.execute("UPDATE outreach_drafts SET attach_name = ?, attach_type = ?, attach_size = ?, attach_sha = ?, attach_data = ?, "
+                  "body = ?, status = CASE WHEN status = 'approved' THEN 'draft' ELSE status END, approved_hash = NULL, "
+                  "updated_at = ? WHERE id = ?", (name, ctype, len(data), sha, data, body, now, draft_id))
+        _event(c, draft_id, "attached", ext[1:])
+    return shape(_own(user["id"], draft_id))
+
+
+@router.delete("/drafts/{draft_id}/attachment")
+def detach(draft_id: int, request: Request):
+    user = _user(request)
+    with db.tx() as c:
+        d = _own(user["id"], draft_id, c)
+        if d["status"] not in EDITABLE:
+            raise HTTPException(status_code=409, detail="This email can't be changed any more.")
+        c.execute("UPDATE outreach_drafts SET attach_name = NULL, attach_type = NULL, attach_size = NULL, attach_sha = NULL, "
+                  "attach_data = NULL, body = ?, status = CASE WHEN status = 'approved' THEN 'draft' ELSE status END, "
+                  "approved_hash = NULL, updated_at = ? WHERE id = ?",
+                  (d["body"].replace(RESUME_ATTACHED, RESUME_OFFER), time.time(), draft_id))
+        _event(c, draft_id, "detached", "")
     return shape(_own(user["id"], draft_id))

@@ -24,7 +24,7 @@ export const INVOICE_KIND: Record<Invoice["kind"], string> = {
 };
 
 /** Download a PDF from our API. Resolves to null on success, or a sentence explaining what went wrong. */
-export async function downloadPdf(path: string, filename: string): Promise<string | null> {
+export async function downloadPdf(path: string, filename: string, ext = ".pdf"): Promise<string | null> {
   let res: Response;
   try {
     res = await fetch(`${API_BASE}${path}`);
@@ -43,7 +43,7 @@ export async function downloadPdf(path: string, filename: string): Promise<strin
   const url = URL.createObjectURL(await res.blob());
   const a = document.createElement("a");
   a.href = url;
-  a.download = filename.endsWith(".pdf") ? filename : `${filename}.pdf`;
+  a.download = filename.endsWith(ext) ? filename : `${filename}${ext}`;
   document.body.appendChild(a);
   a.click();
   a.remove();

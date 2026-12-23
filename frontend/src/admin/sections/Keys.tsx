@@ -18,6 +18,7 @@ const ABOUT: Record<string, string> = {
   jooble: "Job listings for Job search.",
   careerjet: "Job listings for Job search.",
   reddit: "Career stories on Pulse.",
+  apollo: "Extra recruiter and HR contacts when Hunter finds too few. Users never see the name. Searching people is free; each email revealed costs about 1 Apollo credit.",
 };
 
 /** Services with a safe test call (the backend has none for the others). */

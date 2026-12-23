@@ -92,6 +92,15 @@ def _nums(text: str) -> set[str]:
     return out
 
 
+# Ordinary words that follow "at/for/joined" in a bullet and are never an employer name.
+COMMON_AFTER_PREP = {"the", "our", "all", "each", "every", "both", "new", "internal", "external", "customers", "clients",
+                     "users", "teams", "team", "scale", "speed", "launch", "release", "production", "reporting", "use",
+                     "analysis", "review", "least", "most", "data", "testing", "faster", "better", "improved", "and", "with",
+                     "this", "that", "their", "them", "its", "his", "her", "multiple", "several", "various", "daily",
+                     "weekly", "monthly", "quarterly", "end", "cross", "key", "core", "business", "stakeholders",
+                     "management", "leadership", "a", "an"}
+
+
 def validate_rewrite(before: str, after: str, allowed: str) -> str | None:
     """None if `after` says nothing that `allowed` (the source text) doesn't support; else the reason it doesn't."""
     if not after.strip():
@@ -104,6 +113,13 @@ def validate_rewrite(before: str, after: str, allowed: str) -> str | None:
     new_num = _nums(after) - _nums(allowed)
     if new_num:
         return "It added a number that isn't in the resume: " + ", ".join(sorted(new_num)) + "."
+    from .cover_letter import new_claims       # 10H: certifications, degrees, "millions", lowercase employers
+    added = new_claims(after, allowed)
+    if added:
+        return f"It claimed something the resume doesn't show (“{added[0]}”)."
+    lowered = re.search(r"\b(?:at|joined)\s+([a-z][a-z0-9&-]{2,})\b", after)     # "built ... at google"
+    if lowered and lowered.group(1) not in COMMON_AFTER_PREP and lowered.group(1) not in allowed.lower():
+        return f"It named “{lowered.group(1)}”, which isn't in the original."
     low = allowed.lower()
     for m in UPGRADE.finditer(after):
         root = m.group(0).lower()[:4]

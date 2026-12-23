@@ -162,8 +162,52 @@ def allowance(ident: Identity, feature: str, now: float, sub: dict | None) -> di
             anchor, term = sub["starts_at"], (sub["starts_at"], sub["ends_at"])
         else:
             a, bucket, source, anchor, term = settings.get("tiers")["free"][feature], "free", "Free", ident.created_at, None
+    if not ident.guest:
+        o = _override(ident.user_id, feature, now)
+        if o:                     # the owner's per-person setting wins over the plan / free tier (same usage bucket)
+            a = {**a, "enabled": not o["disabled"], "limit": o["limit_value"], "period": o["period"] or a["period"]}
+            source = "Personal allowance"
     start, resets = window(a["period"], a.get("custom_days"), now, anchor, term)
     return {**a, "bucket": bucket, "source": source, "start": start, "resets_at": resets}
+
+
+def _is_owner(user_id: int) -> bool:
+    from . import sessions
+    u = db.one("SELECT * FROM users WHERE id = ?", (user_id,))
+    return bool(u and sessions.is_owner(dict(u)))
+
+
+def _override(user_id: int, feature: str, now: float) -> dict | None:
+    row = db.one("SELECT * FROM user_quota_overrides WHERE user_id = ? AND feature = ? AND "
+                 "(expires_at IS NULL OR expires_at > ?)", (user_id, feature, now))
+    return dict(row) if row else None
+
+
+def set_override(user_id: int, feature: str, *, limit: int | None, disabled: bool, period: str | None,
+                 note: str | None, expires_at: float | None, actor: int | None) -> None:
+    if feature not in settings.FEATURES:
+        raise ValueError("Unknown feature.")
+    if period not in (None, "day", "week", "month", "lifetime"):
+        raise ValueError("Unknown period.")
+    now = time.time()
+    with db.tx() as c:
+        c.execute("INSERT INTO user_quota_overrides (user_id, feature, limit_value, period, disabled, note, expires_at, "
+                  "created_by, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT(user_id, feature) DO UPDATE "
+                  "SET limit_value = excluded.limit_value, period = excluded.period, disabled = excluded.disabled, "
+                  "note = excluded.note, expires_at = excluded.expires_at, created_by = excluded.created_by, "
+                  "updated_at = excluded.updated_at",
+                  (user_id, feature, limit, period, int(disabled), (note or "")[:200] or None, expires_at, actor, now, now))
+
+
+def clear_override(user_id: int, feature: str) -> bool:
+    with db.tx() as c:
+        return bool(c.execute("DELETE FROM user_quota_overrides WHERE user_id = ? AND feature = ?",
+                              (user_id, feature)).rowcount)
+
+
+def overrides(user_id: int) -> list[dict]:
+    return db.all_("SELECT feature, limit_value, period, disabled, note, expires_at, updated_at FROM user_quota_overrides "
+                   "WHERE user_id = ? ORDER BY feature", (user_id,))
 
 
 def _used(c, subject: str, feature: str, bucket: str, start: float, now: float) -> int:
@@ -297,7 +341,13 @@ def summary(ident: Identity, now: float | None = None) -> dict:
     sub = None if ident.guest else active_subscription(ident.user_id, now)
     switches = settings.get("features")
     out = []
+    ci = settings.get("contact_intel")
+    hide = set()
+    if not ci["enabled"] or (ci["owner_only"] and not (ident.user_id and _is_owner(ident.user_id))):
+        hide.add("contact_search")              # people who can't use contact search aren't shown its allowance
     for feature, meta in settings.FEATURES.items():
+        if feature in hide:
+            continue
         a = allowance(ident, feature, now, sub)
         enabled = switches[feature]["enabled"] and a["enabled"]
         used = _used(c, ident.subject, feature, a["bucket"], a["start"], now) if records(feature, a) else None

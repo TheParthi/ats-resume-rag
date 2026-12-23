@@ -682,3 +682,392 @@ def invoice_pdf(invoice_id: int):
     if not inv:
         raise HTTPException(status_code=404, detail="No such invoice.")
     return invoice_response(inv)
+
+
+# --------------------------------------------------------------------------- #
+# 10J: AI management (several keys per provider, write-only, usage per key)
+# --------------------------------------------------------------------------- #
+class AIKeyIn(_In):
+    provider: str = Field(pattern="^(groq|gemini|openai)$")
+    label: str = Field(min_length=1, max_length=80)
+    secret: str = Field(min_length=16, max_length=400)
+    model: str = Field(default="", max_length=120, pattern=r"^[A-Za-z0-9._/:-]*$")
+    priority: int = Field(default=100, ge=0, le=10000)
+    daily_requests: int | None = Field(default=None, ge=0, le=10_000_000)
+    monthly_requests: int | None = Field(default=None, ge=0, le=100_000_000)
+    monthly_tokens: int | None = Field(default=None, ge=0, le=10_000_000_000)
+
+
+class AIKeyPatch(_In):
+    label: str | None = Field(default=None, min_length=1, max_length=80)
+    secret: str | None = Field(default=None, min_length=16, max_length=400)     # replace; never read back
+    model: str | None = Field(default=None, max_length=120, pattern=r"^[A-Za-z0-9._/:-]*$")
+    status: str | None = Field(default=None, pattern="^(active|disabled)$")
+    priority: int | None = Field(default=None, ge=0, le=10000)
+    daily_requests: int | None = Field(default=None, ge=0, le=10_000_000)
+    monthly_requests: int | None = Field(default=None, ge=0, le=100_000_000)
+    monthly_tokens: int | None = Field(default=None, ge=0, le=10_000_000_000)
+    clear_limits: list[str] = Field(default_factory=list, max_length=3)
+
+
+@router.get("/ai")
+def ai_overview():
+    from . import ai_pool
+    return {"keys": ai_pool.key_rows(), "providers": ai_pool.providers_view(), "config": settings.get("ai_pool"),
+            "features": {k: v["label"] for k, v in settings.FEATURES.items()},
+            "pool_active": ai_pool.pool.active(),
+            "notes": ["Keys are write-only: after saving, only the label and the last 4 characters are shown.",
+                      "OpenAI is a paid API, billed separately from any ChatGPT subscription. It is used only when "
+                      "paid AI is allowed, OpenAI is switched on, and prices and a monthly budget are set.",
+                      "Only add keys you're allowed to use together. Several free accounts do not add up to a "
+                      "bigger free allowance, and Landed never rotates keys to get around a provider's limits.",
+                      "While no key is added here, AI uses the single keys in API keys / the server's .env."]}
+
+
+@router.post("/ai/keys")
+def ai_key_add(body: AIKeyIn, request: Request):
+    from . import ai_pool
+    try:
+        kid = ai_pool.add_key(body.provider, body.label, body.secret, model=body.model, priority=body.priority,
+                              daily_requests=body.daily_requests, monthly_requests=body.monthly_requests,
+                              monthly_tokens=body.monthly_tokens, actor=request.state.admin["id"], ip=request.state.ip)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    return {"ok": True, "key": next(k for k in ai_pool.key_rows() if k["id"] == kid)}
+
+
+@router.patch("/ai/keys/{kid}")
+def ai_key_edit(kid: int, body: AIKeyPatch, request: Request):
+    from . import ai_pool
+    changes = {k: v for k, v in body.model_dump(exclude={"secret", "clear_limits"}).items() if v is not None}
+    for k in body.clear_limits:
+        if k not in ("daily_requests", "monthly_requests", "monthly_tokens"):
+            raise HTTPException(status_code=422, detail="Unknown limit.")
+        changes[k] = None
+    try:
+        ai_pool.update_key(kid, changes, secret=body.secret, actor=request.state.admin["id"], ip=request.state.ip)
+    except LookupError:
+        raise HTTPException(status_code=404, detail="No such key.")
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    return {"ok": True, "key": next(k for k in ai_pool.key_rows() if k["id"] == kid)}
+
+
+@router.delete("/ai/keys/{kid}")
+def ai_key_delete(kid: int, request: Request):
+    from . import ai_pool
+    try:
+        ai_pool.delete_key(kid, actor=request.state.admin["id"], ip=request.state.ip)
+    except LookupError:
+        raise HTTPException(status_code=404, detail="No such key.")
+    return {"ok": True}
+
+
+@router.post("/ai/keys/{kid}/test")
+def ai_key_test(kid: int, request: Request):
+    """One tiny real request with this key, only when the owner presses Test. Records usage like any call."""
+    from .. import llm
+    from . import ai_pool
+    row = db.one("SELECT * FROM ai_keys WHERE id = ? AND status != 'deleted'", (kid,))
+    if not row:
+        raise HTTPException(status_code=404, detail="No such key.")
+    secret = ai_pool._dec(row["secret_enc"])
+    if not secret:
+        raise HTTPException(status_code=409, detail="This key can't be read any more (the server secret changed). Enter it again.")
+    model = ai_pool._model_for(row["provider"], row, None)
+    if not model:
+        raise HTTPException(status_code=409, detail="Choose a model for this key first.")
+    if row["provider"] in ai_pool.PAID and not settings.get("ai_pool")["paid_allowed"]:
+        raise HTTPException(status_code=409, detail="Paid AI is switched off. Allow it first to test an OpenAI key.")
+    t0 = time.time()
+    with db.tx() as c:
+        uid = c.execute("INSERT INTO ai_usage (key_id, provider, model, feature, user_id, state, created_at) "
+                        "VALUES (?,?,?,?,?,'pending',?)", (kid, row["provider"], model, "admin_test",
+                                                           request.state.admin["id"], t0)).lastrowid
+    cand = {"key_id": kid, "provider": row["provider"], "model": model, "usage_id": uid}
+    try:
+        _, tin, tout = llm._ask_direct(row["provider"], secret, model, "Reply with the single word OK.", None, 0.0)
+        ai_pool.pool.finish(cand, ok=True, category="ok", ms=(time.time() - t0) * 1000, fallback=False,
+                            tokens_in=tin, tokens_out=tout)
+        result = {"ok": True, "message": f"{row['provider']} answered with model {model}."}
+    except llm.LLMHTTPError as exc:
+        ai_pool.pool.finish(cand, ok=False, category=exc.category, ms=(time.time() - t0) * 1000, fallback=False,
+                            retry_after=exc.retry_after)
+        result = {"ok": False, "category": exc.category, "message": str(exc)[:300]}
+    audit.record("ai_key_tested", actor=request.state.admin["id"], target=f"ai_key:{kid}",
+                 details={"ok": result["ok"]}, ip=request.state.ip)
+    return result
+
+
+@router.get("/ai/usage")
+def ai_usage(provider: str | None = None, key_id: int | None = None, model: str | None = None,
+             feature: str | None = None, state: str | None = None, days: int = 30):
+    from . import ai_pool
+    days = max(1, min(366, days))
+    return ai_pool.usage_report(provider, key_id, model, feature, state, since=time.time() - days * UTC_DAY)
+
+
+@router.get("/billing/gateways")
+def billing_gateways():
+    """10J: readiness of each gateway in the current mode. Never returns a secret: only whether one is set."""
+    from . import billing
+    b = settings.get("billing")
+    return {"active": b["gateway"], "mode": b["mode"], "live_confirmed": b["live_confirmed"], "enabled": b["enabled"],
+            "gateways": {g: billing.gateway_state(g) for g in ("razorpay", "cashfree")}}
+
+
+# ---- 22 Dec 2026: API & provider management (data accounts, routing preview, unified usage, user quotas) ------------
+class ProviderAccountIn(_In):
+    provider: str = Field(pattern="^(hunter|apollo|headcount)$")
+    label: str = Field(min_length=1, max_length=80)
+    secret: str = Field(min_length=16, max_length=400)          # write-only; never returned
+    priority: int = Field(default=100, ge=1, le=10000)
+    monthly_budget: float | None = Field(default=None, ge=0, le=10_000_000)
+    daily_requests: int | None = Field(default=None, ge=0, le=10_000_000)
+
+
+class ProviderAccountPatch(_In):
+    provider: str | None = Field(default=None, pattern="^(hunter|apollo|headcount)$")   # needed for the main key (id 0)
+    label: str | None = Field(default=None, min_length=1, max_length=80)
+    secret: str | None = Field(default=None, min_length=16, max_length=400)
+    status: str | None = Field(default=None, pattern="^(active|disabled)$")
+    priority: int | None = Field(default=None, ge=1, le=10000)
+    monthly_budget: float | None = Field(default=None, ge=0, le=10_000_000)
+    daily_requests: int | None = Field(default=None, ge=0, le=10_000_000)
+    clear_limits: list[str] = Field(default_factory=list, max_length=2)
+
+
+CAPABILITIES = [
+    {"capability": "contact_discovery", "label": "Contact discovery (work emails of people at a company)",
+     "providers": ["hunter", "apollo"], "fallback": "Between Hunter and Apollo, in the order set below."},
+    {"capability": "company_job_data", "label": "Company, headcount and job counts",
+     "providers": ["headcount"], "fallback": "Between Headcount Labs accounts only. No other connected API gives "
+                                             "the same data, so there is no provider-level fallback."},
+    {"capability": "ai_inference", "label": "AI (analysis, rewriting, letters)",
+     "providers": ["groq", "gemini", "openai"], "fallback": "Managed in AI management: keys, models, order, budgets."},
+]
+
+
+def _routing_preview() -> list[dict]:
+    from . import ai_pool, data_accounts
+    out = []
+    plans = {"contact_discovery": settings.get("data_providers")["contact_order"], "company_job_data": ["headcount"]}
+    for cap, order in plans.items():
+        steps = []
+        for p in order:
+            for a in data_accounts.route(p):
+                steps.append({"provider": p, "provider_label": data_accounts.LABELS[p], "account": a["label"],
+                              "account_id": a["id"], "state": a["blocked"] or "ready"})
+        ready = [s for s in steps if s["state"] == "ready"]
+        out.append({"capability": cap, "steps": steps, "primary": ready[0] if ready else None,
+                    "next": ready[1] if len(ready) > 1 else None})
+    ai = settings.get("ai_pool")
+    steps = [{"provider": k["provider"], "provider_label": ai_pool.LABELS[k["provider"]], "account": k["label"],
+              "account_id": k["id"], "state": k["blocked_reason"] or "ready"}
+             for p in ai["order"] for k in ai_pool.key_rows() if k["provider"] == p]
+    ready = [s for s in steps if s["state"] == "ready"]
+    out.append({"capability": "ai_inference", "steps": steps, "primary": ready[0] if ready else None,
+                "next": ready[1] if len(ready) > 1 else None,
+                "note": None if steps else "No pooled AI keys: AI uses the single keys from API keys."})
+    return out
+
+
+@router.get("/providers")
+def providers_overview():
+    from . import data_accounts
+    return {"accounts": data_accounts.account_rows(), "config": settings.get("data_providers"),
+            "contact_intel": settings.get("contact_intel"), "capabilities": CAPABILITIES,
+            "routing": _routing_preview(),
+            "notes": [
+                "Keys are write-only. After saving, only the label and the last 4 characters are shown.",
+                "The main key is the one in Admin › API keys. It is always tried first; extra accounts follow by priority.",
+                "A second or later account is used only after you confirm, per provider, that each account is "
+                "separately entitled under that provider's terms. Landed never rotates accounts to stretch a free tier "
+                "or get around a provider's limits.",
+                "'Provider reported' numbers come from the provider itself (Hunter's account endpoint, Headcount "
+                "Labs' response headers). Apollo doesn't report a balance to Landed, so only your budget and Landed's "
+                "own count are shown for it.",
+                "Used this month counts credits (Hunter, Apollo) or records (Headcount Labs) recorded by Landed. "
+                "Answers from the saved copy cost nothing.",
+            ]}
+
+
+@router.post("/providers/accounts")
+def provider_account_add(body: ProviderAccountIn, request: Request):
+    from . import data_accounts
+    try:
+        aid = data_accounts.add_account(body.provider, body.label, body.secret, priority=body.priority,
+                                        monthly_budget=body.monthly_budget, daily_requests=body.daily_requests,
+                                        actor=request.state.admin["id"], ip=request.state.ip)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    return {"ok": True, "account": next(a for a in data_accounts.account_rows() if a["id"] == aid)}
+
+
+@router.patch("/providers/accounts/{aid}")
+def provider_account_edit(aid: int, body: ProviderAccountPatch, request: Request):
+    from . import data_accounts
+    changes = {k: v for k, v in body.model_dump(exclude={"secret", "clear_limits", "provider"}).items() if v is not None}
+    for k in body.clear_limits:
+        if k not in ("monthly_budget", "daily_requests"):
+            raise HTTPException(status_code=422, detail="Unknown limit.")
+        changes[k] = None
+    try:
+        data_accounts.update_account(aid, changes, secret=body.secret, actor=request.state.admin["id"],
+                                     ip=request.state.ip, provider=body.provider)
+    except LookupError:
+        raise HTTPException(status_code=404, detail="No such account.")
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    return {"ok": True}
+
+
+@router.delete("/providers/accounts/{aid}")
+def provider_account_delete(aid: int, request: Request):
+    from . import data_accounts
+    if aid == data_accounts.MAIN:
+        raise HTTPException(status_code=422, detail="The main key is removed in Admin › API keys.")
+    try:
+        data_accounts.delete_account(aid, actor=request.state.admin["id"], ip=request.state.ip)
+    except LookupError:
+        raise HTTPException(status_code=404, detail="No such account.")
+    return {"ok": True}
+
+
+@router.post("/providers/accounts/{aid}/test")
+def provider_account_test(aid: int, request: Request, provider: str | None = None):
+    """Hunter only: its account endpoint is free and reports the real balance. Apollo and Headcount Labs have no
+    free check that Landed has confirmed, so their keys are proven on the first real search instead."""
+    from . import contacts, data_accounts
+    if aid == data_accounts.MAIN:
+        acct = next((a for a in data_accounts.accounts(provider or "") if a["id"] == aid), None) if provider in data_accounts.PROVIDERS else None
+    else:
+        acct = db.one("SELECT * FROM provider_accounts WHERE id = ? AND status != 'deleted'", (aid,))
+        acct = dict(acct) if acct else None
+    if not acct:
+        raise HTTPException(status_code=404, detail="No such account.")
+    if acct["provider"] != "hunter":
+        return {"ok": None, "message": "No free connection check is available for this provider. The key is checked "
+                                       "on the first real search (and marked invalid if refused)."}
+    key = data_accounts._env("HUNTER_API_KEY") if aid == data_accounts.MAIN else data_accounts._dec(acct["secret_enc"])
+    if not key:
+        raise HTTPException(status_code=409, detail="This key can't be read any more. Enter it again.")
+    token = data_accounts._current.set({"id": aid, "provider": "hunter", "key": key, "attempt": 1, "fallback_reason": None})
+    try:
+        a = contacts.hunter_account()
+        result = {"ok": True, "message": f"Connected. The provider reports {a['used']:g} of {a['available']:g} "
+                                         f"credits used this period.", "used": a["used"], "available": a["available"]}
+    except contacts.ProviderError as exc:
+        if exc.code == "auth":
+            data_accounts._mark("hunter", aid, status="invalid", last_error="auth", last_error_at=time.time())
+        result = {"ok": False, "message": exc.message, "code": exc.code}
+    finally:
+        data_accounts._current.reset(token)
+    audit.record("provider_account_tested", actor=request.state.admin["id"], target=f"provider_account:{aid}",
+                 details={"ok": result["ok"]}, ip=request.state.ip)
+    return result
+
+
+@router.get("/providers/usage")
+def provider_usage_report(provider: str | None = None, account_id: int | None = None, feature: str | None = None,
+                          user_id: int | None = None, status: str | None = Query(default=None, pattern="^(ok|failed|cached)$"),
+                          days: int = 30):
+    """One table for every external API: data providers (provider_usage) and AI (ai_usage)."""
+    days = max(1, min(366, days))
+    since = time.time() - days * UTC_DAY
+    w, a = ["created_at >= ?"], [since]
+    if provider:
+        w.append("provider = ?"); a.append(provider)                       # noqa: E702
+    if account_id is not None:
+        w.append("COALESCE(account_id, 0) = ?"); a.append(account_id)      # noqa: E702
+    if feature:
+        w.append("feature = ?"); a.append(feature)                         # noqa: E702
+    if user_id is not None:
+        w.append("user_id = ?"); a.append(user_id)                         # noqa: E702
+    if status == "ok":
+        w.append("ok = 1 AND cached = 0")
+    elif status == "failed":
+        w.append("ok = 0")
+    elif status == "cached":
+        w.append("cached = 1")
+    data = db.all_("SELECT provider, COALESCE(account_id, 0) AS account_id, COALESCE(feature, '') AS feature, "  # noqa: S608
+                   "COUNT(*) AS requests, SUM(ok = 1 AND cached = 0) AS ok, SUM(ok = 0) AS failed, SUM(cached) AS cached, "
+                   "SUM(fallback_reason IS NOT NULL) AS fallback, ROUND(SUM(credits), 2) AS credits, SUM(records) AS records "
+                   f"FROM provider_usage WHERE {' AND '.join(w)} GROUP BY 1, 2, 3 ORDER BY 1, 2, 3", tuple(a))
+    labels = {r["id"]: r["label"] for r in db.all_("SELECT id, label FROM provider_accounts")}
+    for r in data:
+        r["account"] = "Main key" if r["account_id"] == 0 else labels.get(r["account_id"], f"Account {r['account_id']}")
+        r["kind"] = "data"
+    aw, aa = ["u.created_at >= ?"], [since]
+    if provider:
+        aw.append("u.provider = ?"); aa.append(provider)                   # noqa: E702
+    if account_id is not None:
+        aw.append("u.key_id = ?"); aa.append(account_id)                   # noqa: E702
+    if feature:
+        aw.append("u.feature = ?"); aa.append(feature)                     # noqa: E702
+    if user_id is not None:
+        aw.append("u.user_id = ?"); aa.append(user_id)                     # noqa: E702
+    if status == "ok":
+        aw.append("u.state = 'ok'")
+    elif status == "failed":
+        aw.append("u.state = 'failed'")
+    elif status == "cached":
+        aw.append("0")
+    ai = db.all_("SELECT u.provider, COALESCE(u.key_id, 0) AS account_id, COALESCE(k.label, 'Single key') AS account, "  # noqa: S608
+                 "COALESCE(u.feature, '') AS feature, COUNT(*) AS requests, SUM(u.state = 'ok') AS ok, "
+                 "SUM(u.state = 'failed') AS failed, 0 AS cached, SUM(u.fallback) AS fallback, "
+                 "SUM(COALESCE(u.tokens_in,0) + COALESCE(u.tokens_out,0)) AS tokens, ROUND(SUM(COALESCE(u.est_cost,0)), 4) AS est_cost "
+                 f"FROM ai_usage u LEFT JOIN ai_keys k ON k.id = u.key_id WHERE {' AND '.join(aw)} GROUP BY 1, 2, 3, 4 ORDER BY 1, 2", tuple(aa))
+    for r in ai:
+        r["kind"] = "ai"
+    rows = data + ai
+    total = {"requests": sum(r["requests"] or 0 for r in rows), "ok": sum(r["ok"] or 0 for r in rows),
+             "failed": sum(r["failed"] or 0 for r in rows), "cached": sum(r["cached"] or 0 for r in rows),
+             "fallback": sum(r["fallback"] or 0 for r in rows),
+             "est_cost": round(sum(r.get("est_cost") or 0 for r in ai), 4)}
+    return {"rows": rows, "total": total, "days": days,
+            "notes": ["Credits and records are Landed's own count of what each provider charged. Cost is an estimate "
+                      "for paid AI only (from the prices you entered); the provider's bill is the real figure.",
+                      "Before 22 Dec 2026 data-provider rows weren't tagged with an account or feature; they show as "
+                      "'Main key' with no feature."]}
+
+
+class QuotaOverrideIn(_In):
+    feature: str = Field(min_length=1, max_length=40)
+    limit: int | None = Field(default=None, ge=0, le=1_000_000)          # None = no limit
+    disabled: bool = False
+    period: str | None = Field(default=None, pattern="^(day|week|month|lifetime)$")
+    note: str = Field(default="", max_length=200)
+    expires_days: int | None = Field(default=None, ge=1, le=3660)
+
+
+@router.get("/users/{uid}/quotas")
+def user_quotas(uid: int):
+    u = _user_or_404(uid)
+    return {"overrides": entitlements.overrides(uid),
+            "allowances": entitlements.summary(entitlements.for_user(u)) if u["status"] != "deleted" else None,
+            "features": {k: v["label"] for k, v in settings.FEATURES.items() if v["metered"]}}
+
+
+@router.put("/users/{uid}/quotas")
+def user_quota_set(uid: int, body: QuotaOverrideIn, request: Request):
+    _user_or_404(uid)
+    if body.feature not in settings.FEATURES or not settings.FEATURES[body.feature]["metered"]:
+        raise HTTPException(status_code=422, detail="Unknown or unmetered feature.")
+    exp = time.time() + body.expires_days * UTC_DAY if body.expires_days else None
+    entitlements.set_override(uid, body.feature, limit=body.limit, disabled=body.disabled, period=body.period,
+                              note=body.note, expires_at=exp, actor=request.state.admin["id"])
+    audit.record("quota_override_set", actor=request.state.admin["id"], target=f"user:{uid}",
+                 details={"feature": body.feature, "limit": body.limit, "disabled": body.disabled, "period": body.period,
+                          "expires_days": body.expires_days, "note": body.note}, ip=request.state.ip)
+    return {"ok": True, "overrides": entitlements.overrides(uid)}
+
+
+@router.delete("/users/{uid}/quotas/{feature}")
+def user_quota_clear(uid: int, feature: str, request: Request):
+    _user_or_404(uid)
+    if not entitlements.clear_override(uid, feature):
+        raise HTTPException(status_code=404, detail="No personal allowance for that feature.")
+    audit.record("quota_override_cleared", actor=request.state.admin["id"], target=f"user:{uid}",
+                 details={"feature": feature}, ip=request.state.ip)
+    return {"ok": True, "overrides": entitlements.overrides(uid)}

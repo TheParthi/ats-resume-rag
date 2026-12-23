@@ -69,7 +69,11 @@ def app_row(a: dict) -> dict:
     return {
         "key": a["key"], "company": company, "job_title": a["job_title"], "req_id": a["req_id"],
         "stage": a["stage"], "stage_label": a["stage_label"], "applied_at": a["applied_at"], "last_at": a["last_at"],
-        "acknowledged": bool(employer), "assessment": bool(cats & set(ASSESSMENT)) or a["stage"] == "assessment",
+        "acknowledged": bool(employer),
+        # 10H: a real response is an employer email other than the automatic "we received it" receipt; response
+        # rates use this, so automatic receipts can no longer make every application look answered.
+        "responded": any(t["category"] not in AUTO_ACK for t in employer),
+        "assessment": bool(cats & set(ASSESSMENT)) or a["stage"] == "assessment",
         "interview": bool(cats & set(INTERVIEW)) or a["stage"] == "interview",
         "rejected": a["stage"] == "rejected", "offer": a["stage"] == "offer",
         "response_days": round((first_reply - proof[0]["at"]) / 86400, 1) if first_reply else None,
@@ -123,7 +127,7 @@ def app_summary(rows: list[dict]) -> dict:
         "conversion": {
             # Only applications with proof YOU applied (your own email or a job-board confirmation). An entry Landed
             # knows about only from an employer email has "responded" by construction and would inflate the rate.
-            "response": rate(sum(r["acknowledged"] for r in sure if r["proof"]), sum(1 for r in sure if r["proof"])),
+            "response": rate(sum(r["responded"] for r in sure if r["proof"]), sum(1 for r in sure if r["proof"])),
             "interview": rate(sum(r["interview"] for r in sure), len(sure)),
             "offer": rate(sum(r["offer"] for r in sure), len(sure)),
         },
@@ -159,13 +163,14 @@ def ref_summary(rows: list[dict]) -> dict:
     return {
         "conversations": len(rows), "contacts": len({r["contact_key"] for r in rows if r["contact_key"]}),
         "requests_sent": sum(r["request_sent"] for r in rows),
-        "awaiting": sum(r["status"] in AWAITING for r in rows), "responses": sum(r["responded"] for r in rows),
+        "awaiting": sum(r["status"] in AWAITING for r in rows), "responses": sum(r["responded"] for r in rows if r["request_sent"]),
         "resume_requested": by["resume_requested"], "promised": by["referral_promised"],
         "submitted": by["referral_submitted"], "declined": by["declined"], "followup_needed": by["followup_needed"],
         "review": sum(r["needs_review"] for r in rows), "statuses": by,
         "linked": len(linked),
         "to_interview": rate(sum(r["linked_interview"] for r in linked), len(linked)),
-        "response_rate": rate(sum(r["responded"] for r in rows if not r["needs_review"]),
+        # 10H: numerator and denominator are the same set (requests you sent), so the rate can't pass 100%.
+        "response_rate": rate(sum(r["responded"] for r in rows if not r["needs_review"] and r["request_sent"]),
                               sum(1 for r in rows if not r["needs_review"] and r["request_sent"])),
         "monthly": _trend([r["started_at"] for r in rows], month_key),
     }

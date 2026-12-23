@@ -326,7 +326,8 @@
   font-weight: 400;
   color: var(--muted);
 }
-.pr-state select {
+.pr-state select,
+.pr-state input {
   width: 100%;
   max-width: 340px;
   min-height: 44px;

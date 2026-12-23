@@ -34,6 +34,9 @@ FEATURES: dict[str, dict] = {
                                "can still use the browser's own Print command (see the setup guide)."},
     "job_ai":         {"label": "AI job insights", "metered": True,
                        "help": "Recommended jobs and the AI summary of a job posting."},
+    "contact_search": {"label": "Contact searches", "metered": True,
+                       "help": "Company contact searches that needed a new lookup. A search answered from the saved "
+                               "copy is free; one search counts once however many sources it used."},
     "inbox_ai":       {"label": "AI reading of job replies", "metered": True,
                        "help": "AI summary of one job email from the user's own Gmail, on request. Reading and "
                                "rule-based sorting of replies is not metered."},
@@ -156,6 +159,47 @@ class AIConfig(_M):
     price_currency: str = Field(default="USD", pattern=r"^[A-Z]{3}$")
 
 
+_MODEL_ID = r"^[A-Za-z0-9._/:-]*$"
+
+
+class AIProviderPool(_M):
+    enabled: bool = True
+    model: str = Field(default="", max_length=120, pattern=_MODEL_ID)            # "" = the built-in default
+    fallback_model: str = Field(default="", max_length=120, pattern=_MODEL_ID)
+    allowed_models: list[str] = Field(default_factory=list, max_length=50)       # [] = any; retired ids can be removed
+    daily_requests: int | None = Field(default=None, ge=0, le=10_000_000)
+    monthly_requests: int | None = Field(default=None, ge=0, le=100_000_000)
+    monthly_tokens: int | None = Field(default=None, ge=0, le=10_000_000_000)
+    price_input_per_million: float = Field(default=0, ge=0, le=1000)            # owner-entered, for ESTIMATES only
+    price_output_per_million: float = Field(default=0, ge=0, le=1000)
+    monthly_budget: float = Field(default=0, ge=0, le=100000)                    # in price_currency; 0 = no paid spend
+
+
+class AIFeatureRoute(_M):
+    provider: Literal["", "groq", "gemini", "openai"] = ""
+    model: str = Field(default="", max_length=120, pattern=_MODEL_ID)
+
+
+class AIPoolConfig(_M):
+    """10J: several keys per AI provider, chosen by eligibility (limits, cool-downs), never to dodge a provider's
+    own limits. OpenAI is a PAID API: it is used only when switched on AND given a budget and prices."""
+    selection: Literal["priority", "least_used", "round_robin"] = "priority"
+    order: list[Literal["groq", "gemini", "openai"]] = Field(default_factory=lambda: ["groq", "gemini", "openai"])
+    providers: dict[Literal["groq", "gemini", "openai"], AIProviderPool] = Field(default_factory=lambda: {
+        "groq": AIProviderPool(), "gemini": AIProviderPool(), "openai": AIProviderPool(enabled=False)})
+    paid_allowed: bool = False                     # master switch for any paid provider (OpenAI)
+    global_daily_requests: int | None = Field(default=None, ge=0, le=10_000_000)
+    global_monthly_requests: int | None = Field(default=None, ge=0, le=100_000_000)
+    user_daily_requests: int | None = Field(default=None, ge=0, le=100_000)      # per signed-in person (owner exempt)
+    feature_daily_requests: dict[str, int] = Field(default_factory=dict)
+    feature_routes: dict[str, AIFeatureRoute] = Field(default_factory=dict)
+    max_attempts: int = Field(default=4, ge=1, le=10)
+    cooldown_seconds: int = Field(default=60, ge=5, le=86400)
+    backoff_seconds: float = Field(default=0.5, ge=0, le=10)
+    breaker_failures: int = Field(default=3, ge=1, le=50)       # consecutive failures that pause a key
+    breaker_seconds: int = Field(default=300, ge=10, le=86400)
+
+
 class GuestConfig(_M):
     cookie_identity: bool = True                                 # count guests per browser (signed cookie), not per IP
     per_network_multiplier: int = Field(default=3, ge=1, le=100)  # whole network ceiling = guest limit x this
@@ -262,14 +306,42 @@ class ContactIntelConfig(_M):
     hunter_monthly_cap: int = Field(default=40, ge=0, le=1000)  # app cap; never above provider allowance minus reserve
     hunter_reserve: int = Field(default=10, ge=0, le=1000)      # credits always left untouched
     cache_days: int = Field(default=30, ge=1, le=90)
+    # 10I fair use: each person's share of the shared budgets above (the owner is not limited by these). Answers from the
+    # saved copy are free and never count.
+    hunter_user_monthly: int = Field(default=5, ge=0, le=1000)          # Hunter credits per person per calendar month
+    headcount_user_daily_requests: int = Field(default=50, ge=0, le=1000)  # Headcount requests per person per UTC day
+    # 22 Dec 2026 (owner): a second contact source, used when the first finds fewer than `apollo_min_results`.
+    apollo_enabled: bool = True
+    apollo_min_results: int = Field(default=3, ge=0, le=10)
+    apollo_monthly_credits: int = Field(default=50, ge=0, le=10000)     # app cap on reveal credits per month
+    apollo_user_monthly: int = Field(default=5, ge=0, le=1000)          # per person per month (owner exempt)
+    apollo_reveals_per_search: int = Field(default=3, ge=0, le=10)      # most new emails one search may reveal
     headcount_enabled: bool = True
     headcount_monthly_records: int = Field(default=90000, ge=0, le=100000)   # free plan: 100,000 / month
     headcount_daily_requests: int = Field(default=900, ge=0, le=1000)        # free plan: 1,000 / day
     headcount_page_size: int = Field(default=20, ge=1, le=50)
 
 
+class DataProvidersConfig(_M):
+    """22 Dec 2026: several accounts per data provider (contact search, company data) and the order sources are tried.
+    A further account is used ONLY when the owner has confirmed that account is separately entitled under the
+    provider's terms (`multi_account_confirmed`). Until then only the first usable account is ever used, so account
+    rotation can never be used to stretch a free tier or dodge a provider's limits."""
+    multi_account_confirmed: dict[Literal["hunter", "apollo", "headcount"], bool] = Field(
+        default_factory=lambda: {"hunter": False, "apollo": False, "headcount": False})
+    contact_order: list[Literal["hunter", "apollo"]] = Field(default_factory=lambda: ["hunter", "apollo"], min_length=1)
+    max_accounts_per_request: int = Field(default=3, ge=1, le=10)   # bounded: never loops through every account
+    cooldown_seconds: int = Field(default=60, ge=5, le=86400)       # after a rate limit
+    breaker_failures: int = Field(default=3, ge=1, le=50)            # consecutive failures that rest an account
+    breaker_seconds: int = Field(default=300, ge=10, le=86400)
+    backoff_seconds: float = Field(default=0.3, ge=0, le=10)         # wait before trying the next account
+
+
 class BillingConfig(_M):
     enabled: bool = False
+    gateway: Literal["razorpay", "cashfree"] = "razorpay"      # 10J: the one gateway used for NEW checkouts
+    mode: Literal["test", "live"] = "test"                     # live only after the owner confirms it
+    live_confirmed: bool = False
     statement_name: str = Field(default="Landed", min_length=1, max_length=40)
 
 
@@ -285,10 +357,10 @@ DEFAULTS: dict[str, dict] = {
         "guest": {**_UNLIMITED, "ats_analysis": _a(3, "day"), "jd_analysis": _a(3, "day"),
                   "optimization": _a(0, "day"), "cover_letter": _a(0, "day"), "interview_prep": _a(0, "day"), "referral_assist": _a(0, "day"),
                   "export_docx": _a(0, "day"), "export_pdf": _a(0, "day"), "job_ai": _a(30, "day"),
-                  "inbox_ai": _a(0, "day")},
+                  "inbox_ai": _a(0, "day"), "contact_search": _a(0, "day")},
         "free": {**_UNLIMITED, "optimization": _a(3), "ats_analysis": _a(30), "jd_analysis": _a(30),
                  "cover_letter": _a(5), "interview_prep": _a(5), "referral_assist": _a(3, "day"), "export_docx": _a(10), "export_pdf": _a(10),
-                 "job_ai": _a(100, "day"), "inbox_ai": _a(20, "day")},
+                 "job_ai": _a(100, "day"), "inbox_ai": _a(20, "day"), "contact_search": _a(5)},
     },
     "rate_limits": {"ai": {"per_visitor_10min": 20, "site_per_day": 600},
                     "search": {"per_visitor_10min": 60, "site_per_day": 2000},
@@ -302,6 +374,8 @@ DEFAULTS: dict[str, dict] = {
     "outreach": OutreachConfig().model_dump(),
     "career_intel": CareerIntelConfig().model_dump(),
     "contact_intel": ContactIntelConfig().model_dump(),
+    "ai_pool": AIPoolConfig().model_dump(),
+    "data_providers": DataProvidersConfig().model_dump(),
 }
 
 
@@ -325,7 +399,7 @@ def _validate(key: str, value: dict) -> dict:
         return out
     models = {"maintenance": Maintenance, "ai": AIConfig, "auth": AuthConfig, "billing": BillingConfig,
               "guests": GuestConfig, "business": BusinessConfig, "outreach": OutreachConfig, "career_intel": CareerIntelConfig,
-              "contact_intel": ContactIntelConfig}
+              "contact_intel": ContactIntelConfig, "ai_pool": AIPoolConfig, "data_providers": DataProvidersConfig}
     if key in models:
         return models[key](**value).model_dump()
     raise KeyError(key)

@@ -506,13 +506,21 @@ def classify(parsed: dict, referrals: list[dict]) -> dict:
         cat, conf = "general_update", 0.55
     else:
         cat, top = best[0]
-        if scores.get("rejection", 0) >= 0.8 and scores.get("offer", 0) < 0.9 and cat != "rejection":
+        # 10H: rejection words next to a real scheduling/still-reviewing signal ("we regret ... share your availability
+        # for a new slot") must not be filed as a rejection without a person looking.
+        mixed = (scores.get("rejection", 0) >= 0.8 and scores.get("offer", 0) < 0.9
+                 and max(scores.get("interview_scheduling", 0), scores.get("application_under_review", 0)) >= 0.6)
+        if scores.get("rejection", 0) >= 0.8 and scores.get("offer", 0) < 0.9 and cat != "rejection" and not mixed:
             # "Thank you for completing the assessment ... we have decided to move forward with other candidates"
             cat, top = "rejection", scores["rejection"]
         conf = min(0.95, 0.35 + 0.3 * top + 0.15 * min(job, 1.0))
         evidence = [f'"{s}"' for s in found[cat][:4]] + evidence
         opposite = min(scores.get("offer", 0), scores.get("rejection", 0)) >= 0.9
-        if opposite or (len(best) > 1 and best[1][1] >= top * 0.85 and {cat, best[1][0]} == {"offer", "rejection"}):
+        if mixed:
+            other = max(("interview_scheduling", "application_under_review"), key=lambda k: scores.get(k, 0))
+            evidence.insert(0, f"conflicting signals: {CATEGORIES['rejection']} vs {CATEGORIES[other]}")
+            cat, conf = "uncertain", 0.4
+        elif opposite or (len(best) > 1 and best[1][1] >= top * 0.85 and {cat, best[1][0]} == {"offer", "rejection"}):
             # e.g. "unfortunately ... next round": opposite meanings, so a person must look
             cat, conf = "uncertain", 0.4
             evidence.insert(0, f"conflicting signals: {CATEGORIES[best[0][0]]} vs {CATEGORIES[best[1][0]]}")

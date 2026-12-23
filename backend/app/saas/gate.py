@@ -25,8 +25,8 @@ from . import entitlements, keys, metrics, observability, sessions, settings
 from .entitlements import Denied
 
 SAFE = {"GET", "HEAD", "OPTIONS"}
-CSRF_EXEMPT = {"/billing/webhook"}
-MAINTENANCE_OPEN = ("/health", "/auth/", "/me", "/config/public", "/admin", "/billing/webhook")
+CSRF_EXEMPT = {"/billing/webhook", "/billing/cashfree/webhook"}          # signed by the provider instead
+MAINTENANCE_OPEN = ("/health", "/auth/", "/me", "/config/public", "/admin", "/billing/webhook", "/billing/cashfree/webhook")
 GUEST_COOKIE = "landed_guest"
 GUEST_RE = re.compile(r"^[A-Za-z0-9_-]{22}\.[0-9a-f]{16}$")
 
@@ -181,6 +181,9 @@ class SaasGate:
             await send(msg)
 
         token = entitlements.CURRENT.set(reservation)
+        from .. import llm
+        ai_token = llm.call_context.set({"feature": feature, "user_id": user["id"] if user else None,   # 10J: no text
+                                         "owner": bool(user and sessions.is_owner(user))})
         failed = None
         try:
             await self.app(scope, receive, send_wrapper)
@@ -191,6 +194,7 @@ class SaasGate:
             if failed or status >= 500:
                 observability.server_error(method, path, status, failed, (time.perf_counter() - t0) * 1000)
             entitlements.CURRENT.reset(token)
+            llm.call_context.reset(ai_token)
             if reservation is not None:
                 await to_thread.run_sync(entitlements.finish, reservation, status < 400)
                 if reservation.id is not None and not reservation.replay and status < 400:

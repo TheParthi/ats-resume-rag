@@ -15,7 +15,7 @@ Rules this module keeps:
 - Stored contacts are never deleted because a later search returned fewer people.
 - Keys stay on the server (admin Integrations panel, encrypted). Errors never include a URL or a key.
 - Owner-only by default: Hunter's terms don't yet clearly allow showing results to every SaaS user.
-- Apollo is not used.
+- A second source (saas/apollo.py) fills in when the first finds too few people. Users never see provider names.
 """
 from __future__ import annotations
 
@@ -27,6 +27,7 @@ import os
 import re
 import threading
 import time
+import uuid
 from collections import Counter
 
 import requests
@@ -83,13 +84,21 @@ def cfg() -> dict:
 
 
 def _key(name: str) -> str:
-    return (os.environ.get(name) or "").strip()
+    from . import data_accounts
+    k = data_accounts.key_for(name)          # the account chosen for this request, when one is active
+    return k if k is not None else (os.environ.get(name) or "").strip()
+
+
+def _configured(provider: str) -> bool:
+    from . import data_accounts
+    return data_accounts.configured(provider)
 
 
 def delete_for_user(c, user_id: int) -> None:
     c.execute("DELETE FROM contact_job_links WHERE user_id = ?", (user_id,))
     c.execute("DELETE FROM contacts WHERE user_id = ?", (user_id,))
     c.execute("DELETE FROM contact_companies WHERE user_id = ?", (user_id,))
+    c.execute("DELETE FROM user_quota_overrides WHERE user_id = ?", (user_id,))
     c.execute("UPDATE provider_usage SET user_id = NULL WHERE user_id = ?", (user_id,))
 
 
@@ -118,10 +127,18 @@ def normalize_domain(raw: str | None) -> str | None:
     return registrable(s)
 
 
-def unusable(domain: str) -> str | None:
-    """Why a domain can't be an employer's, or None when it can."""
+# Companies whose own domain is also a public mail service: fine when the person TYPES it as the employer.
+MAIL_AND_EMPLOYER = {"zoho.com"}
+
+
+def unusable(domain: str, typed: bool = False) -> str | None:
+    """Why a domain can't be an employer's, or None when it can. `typed` = the person entered it as the company."""
     from . import inbox
-    if domain in FREE_MAIL:
+    if domain.endswith(".jobs"):
+        main = domain.rsplit(".", 1)[0] + ".com"
+        return (f"{domain} is a careers site, which usually lists only a shared jobs inbox. "
+                f"Use the company's main website instead, e.g. {main}.")
+    if domain in FREE_MAIL and not (typed and domain in MAIL_AND_EMPLOYER):
         return "That is a personal email provider, not a company domain."
     if any(domain == v or domain.endswith("." + v) for v in VENDOR_DOMAINS):
         return "That domain belongs to a hiring system or mail service, not to the employer."
@@ -176,11 +193,38 @@ def _day_start(now: float | None = None) -> float:
 def record_usage(provider: str, operation: str, user_id: int | None, target: str | None, *, credits: float = 0,
                  records: int = 0, cached: bool = False, ok: bool = True, status: str | None = None,
                  provider_used: float | None = None, provider_available: float | None = None) -> None:
+    from . import data_accounts
+    t = data_accounts.usage_tags()
     with db.tx() as c:
         c.execute("INSERT INTO provider_usage (provider, operation, user_id, target, credits, records, cached, ok, status, "
-                  "provider_used, provider_available, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                  "provider_used, provider_available, created_at, account_id, feature, request_id, attempt, fallback_reason) "
+                  "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                   (provider, operation, user_id, target, credits, records, int(cached), int(ok), status,
-                   provider_used, provider_available, time.time()))
+                   provider_used, provider_available, time.time(), None if cached else t["account_id"], t["feature"],
+                   t["request_id"], t["attempt"], t["fallback_reason"]))
+
+
+def user_hunter_credits(user_id: int, now: float | None = None) -> float:
+    """Hunter credits this person's own searches used this calendar month (cached answers cost 0)."""
+    return float(db.scalar("SELECT COALESCE(SUM(credits),0) FROM provider_usage WHERE provider = 'hunter' AND user_id = ? "
+                           "AND created_at >= ?", (user_id, _month_start(now))) or 0)
+
+
+def user_headcount_requests(user_id: int, now: float | None = None) -> int:
+    return int(db.scalar("SELECT COUNT(*) FROM provider_usage WHERE provider = 'headcount' AND cached = 0 AND user_id = ? "
+                         "AND created_at >= ?", (user_id, _day_start(now))) or 0)
+
+
+def user_share(user_id: int, exempt: bool = False) -> dict:
+    """This person's fair-use position, for the page. `exempt` = the owner (only the shared caps apply)."""
+    c = cfg()
+    h_used, hc_used = user_hunter_credits(user_id), user_headcount_requests(user_id)
+    return {"exempt": exempt,
+            "hunter": {"used": round(h_used, 2), "limit": None if exempt else c["hunter_user_monthly"],
+                       "left": None if exempt else max(0.0, c["hunter_user_monthly"] - h_used), "resets": "1st of each month"},
+            "headcount": {"requests_today": hc_used, "limit": None if exempt else c["headcount_user_daily_requests"],
+                          "left": None if exempt else max(0, c["headcount_user_daily_requests"] - hc_used),
+                          "resets": "00:00 UTC"}}
 
 
 def usage_summary() -> dict:
@@ -196,14 +240,14 @@ def usage_summary() -> dict:
                    "AND provider_used IS NOT NULL ORDER BY id DESC LIMIT 1")
     c = cfg()
     return {
-        "hunter": {"configured": bool(_key("HUNTER_API_KEY")), "enabled": c["hunter_enabled"],
+        "hunter": {"configured": _configured("hunter"), "enabled": c["hunter_enabled"],
                    "cap": c["hunter_monthly_cap"], "reserve": c["hunter_reserve"],
                    "credits_this_month": round(float(h.get("credits") or 0), 2), "searches_this_month": h.get("calls") or 0,
                    "cached_this_month": h.get("cached") or 0,
                    "provider_used": last["provider_used"] if last else None,
                    "provider_available": last["provider_available"] if last else None,
                    "provider_checked_at": last["created_at"] if last else None},
-        "headcount": {"configured": bool(_key("HEADCOUNT_API_KEY")), "enabled": c["headcount_enabled"],
+        "headcount": {"configured": _configured("headcount"), "enabled": c["headcount_enabled"],
                       "records_cap": c["headcount_monthly_records"], "daily_requests_cap": c["headcount_daily_requests"],
                       "records_this_month": hc.get("records") or 0, "requests_today": hd or 0,
                       "provider_records_used": hlast["provider_used"] if hlast else None,
@@ -242,19 +286,19 @@ def _hunter_get(path: str, params: dict | None = None) -> requests.Response:
         return requests.get(f"{HUNTER}{path}", params=params or {}, headers={"X-API-KEY": _key("HUNTER_API_KEY")},
                             timeout=TIMEOUT)
     except requests.Timeout:
-        raise ProviderError("timeout", "Hunter didn't answer in time. Nothing was saved or charged; try again later.", 504)
+        raise ProviderError("timeout", "Contact search didn't answer in time. Nothing was saved or charged; try again later.", 504)
     except requests.RequestException as exc:      # str(exc) can contain the URL: never shown or logged
-        raise ProviderError("unreachable", f"Couldn't reach Hunter ({type(exc).__name__}).", 502)
+        raise ProviderError("unreachable", "Contact search couldn't be reached. Try again later.", 502)
 
 
 def _hunter_fail(r: requests.Response) -> ProviderError:
     if r.status_code == 401:
-        return ProviderError("auth", "Hunter refused the API key. Check it in Admin > API keys.", 502)
+        return ProviderError("auth", "Contact search isn't available right now (the owner has been told).", 502)
     if r.status_code == 429:
-        return ProviderError("rate_limited", "Hunter's rate or usage limit was reached. Try again later.", 429)
+        return ProviderError("rate_limited", "Contact search has reached its limit for now. Try again later.", 429)
     if r.status_code in (400, 422):
-        return ProviderError("bad_request", "Hunter couldn't search that domain.", 422)
-    return ProviderError("provider_error", f"Hunter answered with HTTP {r.status_code}.", 502)
+        return ProviderError("bad_request", "That company website couldn't be searched.", 422)
+    return ProviderError("provider_error", "Contact search had a problem. Try again later.", 502)
 
 
 def hunter_account() -> dict:
@@ -264,16 +308,24 @@ def hunter_account() -> dict:
         raise _hunter_fail(r)
     try:
         cr = r.json()["data"]["requests"]["credits"]
-        return {"used": float(cr["used"]), "available": float(cr["available"]),
-                "reset_date": r.json()["data"].get("reset_date")}
+        out = {"used": float(cr["used"]), "available": float(cr["available"]),
+               "reset_date": r.json()["data"].get("reset_date")}
     except (ValueError, KeyError, TypeError):
-        raise ProviderError("usage_unknown", "Hunter's usage figures couldn't be read, so no search was made.", 502)
+        raise ProviderError("usage_unknown", "Contact search couldn't check its remaining allowance, so no search was made.", 502)
+    from . import data_accounts
+    data_accounts.note_provider_numbers(out["used"], out["available"], out["reset_date"])
+    return out
 
 
-def hunter_allowance(acct: dict) -> dict:
+def hunter_allowance(acct: dict, per_account: bool = False) -> dict:
+    """`per_account`: several accounts are set up, so the account's own room is checked separately (by the provider's
+    numbers) and this is only the platform-wide monthly cap."""
     c = cfg()
     local = float(db.scalar("SELECT COALESCE(SUM(credits),0) FROM provider_usage WHERE provider = 'hunter' AND created_at >= ?",
                             (_month_start(),)) or 0)
+    if per_account:
+        limit = float(c["hunter_monthly_cap"])
+        return {"limit": limit, "used": local, "left": max(0.0, limit - local)}
     limit = min(float(c["hunter_monthly_cap"]), acct["available"] - float(c["hunter_reserve"]))
     used = max(acct["used"], local)            # whichever is more cautious
     return {"limit": limit, "used": used, "left": max(0.0, limit - used)}
@@ -320,12 +372,16 @@ def _status_for(p: dict) -> str:
     return "provider_found"
 
 
-def hunter_domain_search(user_id: int, domain: str, category: str, refresh: bool = False) -> dict:
+def hunter_domain_search(user_id: int, domain: str, category: str, refresh: bool = False, exempt: bool = False,
+                         cache_only: bool = False) -> dict:
+    """`exempt` = the owner: only the shared caps apply. Everyone else also has a monthly personal share, and only the
+    owner can force a fresh search past the saved copy (10I fair use)."""
     c = cfg()
+    refresh = refresh and exempt
     if not c["hunter_enabled"]:
-        raise ProviderError("disabled", "Hunter lookups are switched off in Admin > System.", 409)
+        raise ProviderError("disabled", "Contact search is switched off right now.", 409)
     if not _key("HUNTER_API_KEY"):
-        raise ProviderError("not_configured", "Add the Hunter API key in Admin > API keys first.", 409)
+        raise ProviderError("not_configured", "Contact search isn't set up yet.", 409)
     params = {"domain": domain, "limit": 10, **CATEGORIES[category]["params"]}
     if not refresh:
         hit = cache_get("hunter", "domain-search", params)
@@ -333,14 +389,35 @@ def hunter_domain_search(user_id: int, domain: str, category: str, refresh: bool
             record_usage("hunter", "domain-search", user_id, domain, cached=True, status="cache")
             return {"data": hit[0], "cached": True, "fetched_at": hit[1], "credits": 0.0}
     with _hunter_lock:                       # check + spend + record as one step
+        if not refresh:                      # 10I: someone else may have just searched the same thing while we waited
+            hit = cache_get("hunter", "domain-search", params)
+            if hit:
+                record_usage("hunter", "domain-search", user_id, domain, cached=True, status="cache")
+                return {"data": hit[0], "cached": True, "fetched_at": hit[1], "credits": 0.0}
+        if cache_only:
+            record_usage("hunter", "domain-search", user_id, domain, ok=False, status="user_cap")
+            raise ProviderError("user_cap", "You've used this month's new contact searches. Saved contacts and companies "
+                                "someone has already searched still work. Your allowance resets next period.", 429)
+        if not exempt:
+            mine = user_hunter_credits(user_id)
+            if mine + 1 > c["hunter_user_monthly"]:
+                record_usage("hunter", "domain-search", user_id, domain, ok=False, status="user_cap")
+                raise ProviderError("user_cap", f"You've used your share of new contact searches this month ({mine:g} of "
+                                    f"{c['hunter_user_monthly']} credits). Saved contacts and companies someone has already "
+                                    f"searched still work. Your share resets on the 1st.", 429)
+        from . import data_accounts
+        if not data_accounts.can_spend(1):
+            raise ProviderError("account_budget", "Contact search has reached its limit for now.", 429)
         acct = hunter_account()
-        allow = hunter_allowance(acct)
+        allow = hunter_allowance(acct, per_account=data_accounts.active())
+        if data_accounts.active() and acct["available"] - float(c["hunter_reserve"]) - acct["used"] < 1:
+            record_usage("hunter", "domain-search", user_id, domain, ok=False, status="account_exhausted",
+                         provider_used=acct["used"], provider_available=acct["available"])
+            raise ProviderError("account_exhausted", "Contact search has reached its limit for now.", 429)
         if allow["left"] < 1:
             record_usage("hunter", "domain-search", user_id, domain, ok=False, status="cap_reached",
                          provider_used=acct["used"], provider_available=acct["available"])
-            raise ProviderError("cap_reached", f"The free Hunter allowance set for this month is used up "
-                                f"({allow['used']:g} of {allow['limit']:g} credits; {c['hunter_reserve']} kept in reserve). "
-                                f"Saved contacts are still here. Hunter resets on {acct.get('reset_date') or 'its next billing date'}.", 429)
+            raise ProviderError("cap_reached", "This month's contact search allowance is used up. Saved contacts are still here; it resets next month.", 429)
         r = _hunter_get("/domain-search", params)
         if r.status_code != 200:
             err = _hunter_fail(r)
@@ -350,7 +427,7 @@ def hunter_domain_search(user_id: int, domain: str, category: str, refresh: bool
             data = r.json()
         except ValueError:
             record_usage("hunter", "domain-search", user_id, domain, ok=False, status="bad_json")
-            raise ProviderError("provider_error", "Hunter sent an answer that couldn't be read.", 502)
+            raise ProviderError("provider_error", "Contact search sent an answer that couldn't be read.", 502)
         try:
             after = hunter_account()
             charged = max(0.0, after["used"] - acct["used"])
@@ -359,7 +436,7 @@ def hunter_domain_search(user_id: int, domain: str, category: str, refresh: bool
             charged, pu, pa = 1.0, None, None     # can't confirm: count the most a search costs
         record_usage("hunter", "domain-search", user_id, domain, credits=charged, status="ok",
                      provider_used=pu, provider_available=pa)
-    fetched = cache_put("hunter", "domain-search", params, data)
+        fetched = cache_put("hunter", "domain-search", params, data)   # 10I: inside the lock, so a waiting duplicate sees it
     return {"data": data, "cached": False, "fetched_at": fetched, "credits": charged}
 
 
@@ -374,9 +451,12 @@ def upsert_company(user_id: int, domain: str, name: str | None, source: str, evi
     return db.scalar("SELECT id FROM contact_companies WHERE user_id = ? AND domain = ?", (user_id, domain))
 
 
-def store_people(user_id: int, company_id: int, domain: str, people: list[dict], category: str) -> list[int]:
+def store_people(user_id: int, company_id: int, domain: str, people: list[dict], category: str,
+                 provider: str = "hunter") -> list[int]:
     """Insert or refresh each person by normalized email. Never deletes; keeps the first-discovered time and merges
-    source URLs. A person is never merged with another by name alone."""
+    source URLs. A full name (first + last) already saved at the same company *by the other source* is treated as the same
+    person, so two sources never list one person twice. Within one source, two addresses under one name stay apart
+    (they can be two people); a single-word name is never merged."""
     now, ids = time.time(), []
     with db.tx() as c:
         for p in people:
@@ -385,6 +465,19 @@ def store_people(user_id: int, company_id: int, domain: str, people: list[dict],
                 continue
             full = " ".join(x for x in (p.get("first_name"), p.get("last_name")) if x) or None
             old = c.execute("SELECT id, source_urls FROM contacts WHERE user_id = ? AND email_norm = ?", (user_id, norm)).fetchone()
+            if not old and full and len(full.split()) >= 2:
+                # Same full name at the same company from the other source = the same person. Keep the address we
+                # already have (it isn't overwritten) and only fill in what was missing, so nobody is listed twice.
+                same = c.execute("SELECT id FROM contacts WHERE user_id = ? AND company_id = ? AND lower(full_name) = ? "
+                                 "AND source_provider != ?", (user_id, company_id, full.lower(), provider)).fetchone()
+                if same:
+                    c.execute("UPDATE contacts SET job_title = COALESCE(job_title, ?), seniority = COALESCE(seniority, ?), "
+                              "linkedin_url = COALESCE(linkedin_url, ?), country = COALESCE(country, ?), "
+                              "city = COALESCE(city, ?), updated_at = ? WHERE id = ?",
+                              (p.get("position"), p.get("seniority"), p.get("linkedin"), p.get("country"), p.get("city"),
+                               now, same["id"]))
+                    ids.append(same["id"])
+                    continue
             if old:
                 srcs = list(dict.fromkeys(json.loads(old["source_urls"] or "[]") + p["sources"]))[:20]
                 c.execute("UPDATE contacts SET full_name = COALESCE(?, full_name), first_name = COALESCE(?, first_name), "
@@ -393,22 +486,25 @@ def store_people(user_id: int, company_id: int, domain: str, people: list[dict],
                           "email_status = ?, verification_status = COALESCE(?, verification_status), "
                           "verification_date = COALESCE(?, verification_date), email_confidence = COALESCE(?, email_confidence), "
                           "email_type = COALESCE(?, email_type), linkedin_url = COALESCE(?, linkedin_url), source_urls = ?, "
+                          "country = COALESCE(?, country), city = COALESCE(?, city), "
                           "last_checked_at = ?, updated_at = ? WHERE id = ?",
                           (full, p.get("first_name"), p.get("last_name"), p.get("position"), p.get("department"),
                            p.get("seniority"), _status_for(p), p.get("verification_status"), p.get("verification_date"),
-                           p.get("confidence"), p.get("type"), p.get("linkedin"), json.dumps(srcs), now, now, old["id"]))
+                           p.get("confidence"), p.get("type"), p.get("linkedin"), json.dumps(srcs), p.get("country"), p.get("city"),
+                           now, now, old["id"]))
                 ids.append(old["id"])
             else:
                 cur = c.execute(
                     "INSERT INTO contacts (user_id, company_id, full_name, first_name, last_name, job_title, department, "
                     "seniority, category, business_email, email_norm, email_status, verification_status, verification_date, "
                     "email_confidence, email_type, linkedin_url, source_provider, source_urls, discovery_method, "
-                    "first_discovered_at, last_checked_at, created_at, updated_at) "
-                    "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    "first_discovered_at, last_checked_at, created_at, updated_at, country, city) "
+                    "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                     (user_id, company_id, full, p.get("first_name"), p.get("last_name"), p.get("position"),
                      p.get("department"), p.get("seniority"), category, p["email"].strip(), norm, _status_for(p),
                      p.get("verification_status"), p.get("verification_date"), p.get("confidence"), p.get("type"),
-                     p.get("linkedin"), "hunter", json.dumps(p["sources"][:20]), "hunter_domain_search", now, now, now, now))
+                     p.get("linkedin"), provider, json.dumps(p["sources"][:20]), "hunter_domain_search" if provider == "hunter" else f"{provider}_search", now, now, now, now,
+                     p.get("country"), p.get("city")))
                 ids.append(cur.lastrowid)
     return ids
 
@@ -434,11 +530,12 @@ def contact_out(r: dict) -> dict:
             "title": r["job_title"], "department": r["department"], "seniority": r["seniority"], "category": r["category"],
             "email": r["business_email"], "email_status": r["email_status"], "verification_status": r["verification_status"],
             "confidence": r["email_confidence"], "email_type": r["email_type"], "linkedin_url": r["linkedin_url"],
-            "source": r["source_provider"], "source_urls": json.loads(r["source_urls"] or "[]"),
+            "source": "contact_search", "source_urls": json.loads(r["source_urls"] or "[]"),
             "company_domain": r.get("domain"), "company_name": r.get("company_name"),
+            "country": r.get("country"), "city": r.get("city"),
             "first_discovered_at": r["first_discovered_at"], "last_checked_at": r["last_checked_at"],
             "saved": bool(r.get("saved_at")), "saved_at": r.get("saved_at"),
-            "note": "Found by Hunter on public pages. A verified address works; it doesn't prove the person still works there."}
+            "note": "Found by Landed's contact search. A verified address works; it doesn't prove the person still works there."}
 
 
 def list_contacts(user_id: int, domain: str | None = None) -> list[dict]:
@@ -457,13 +554,22 @@ def _known(field):
 
 
 def _headcount_call(method: str, path: str, user_id: int | None, target: str | None, *, params: dict | None = None,
-                    body: dict | None = None, free: bool = False) -> dict:
+                    body: dict | None = None, free: bool = False, exempt: bool = False) -> dict:
+    """With account fallback (data_accounts.run): the next Headcount account answers when one is used up or busy."""
+    from . import data_accounts
+    return data_accounts.run("headcount", lambda: _headcount_once(method, path, user_id, target, params=params, body=body,
+                                                                  free=free, exempt=exempt))
+
+
+def _headcount_once(method: str, path: str, user_id: int | None, target: str | None, *, params: dict | None = None,
+                    body: dict | None = None, free: bool = False, exempt: bool = False) -> dict:
     c = cfg()
     if not c["headcount_enabled"]:
         raise ProviderError("disabled", "Headcount Labs is switched off in Admin > System.", 409)
     if not _key("HEADCOUNT_API_KEY"):
         raise ProviderError("not_configured", "Add the Headcount Labs API key in Admin > API keys first.", 409)
     assert "overage" not in path
+    from . import data_accounts
     with _headcount_lock:
         if not free:
             month = int(db.scalar("SELECT COALESCE(SUM(records),0) FROM provider_usage WHERE provider = 'headcount' "
@@ -471,15 +577,25 @@ def _headcount_call(method: str, path: str, user_id: int | None, target: str | N
             if month + c["headcount_page_size"] > c["headcount_monthly_records"]:
                 raise ProviderError("cap_reached", f"The Headcount Labs record cap for this month is reached ({month:,} of "
                                     f"{c['headcount_monthly_records']:,}).", 429)
+            from . import data_accounts
+            aid = data_accounts.current_account_id()
             last = db.one("SELECT provider_used, provider_available FROM provider_usage WHERE provider = 'headcount' "
-                          "AND provider_used IS NOT NULL AND created_at >= ? ORDER BY id DESC LIMIT 1", (_month_start(),))
+                          "AND provider_used IS NOT NULL AND created_at >= ? AND " +
+                          ("account_id = ?" if aid else "account_id IS NULL") + " ORDER BY id DESC LIMIT 1",
+                          (_month_start(), aid) if aid else (_month_start(),))
             if last and last["provider_available"] is not None and \
                     last["provider_available"] - last["provider_used"] < c["headcount_page_size"]:
-                raise ProviderError("cap_reached", "Headcount Labs' free monthly records are used up.", 429)
+                raise ProviderError("account_exhausted" if data_accounts.active() else "cap_reached",
+                                    "Headcount Labs' free monthly records are used up.", 429)
+            if not data_accounts.can_spend(c["headcount_page_size"]):
+                raise ProviderError("account_budget", "Headcount Labs' budget for this account is used up.", 429)
         today = db.scalar("SELECT COUNT(*) FROM provider_usage WHERE provider = 'headcount' AND cached = 0 AND created_at >= ?",
                           (_day_start(),)) or 0
         if today >= c["headcount_daily_requests"]:
             raise ProviderError("cap_reached", "Today's Headcount Labs request cap is reached. It resets at 00:00 UTC.", 429)
+        if user_id is not None and not exempt and user_headcount_requests(user_id) >= c["headcount_user_daily_requests"]:
+            raise ProviderError("user_cap", f"You've used your {c['headcount_user_daily_requests']} job-data searches for "
+                                "today. Earlier results are still shown. Your share resets at 00:00 UTC.", 429)
         try:
             r = requests.request(method, f"{HEADCOUNT}{path}", params=params, json=body, timeout=TIMEOUT,
                                  headers={"Authorization": f"Bearer {_key('HEADCOUNT_API_KEY')}", "Accept": "application/json"})
@@ -498,6 +614,7 @@ def _headcount_call(method: str, path: str, user_id: int | None, target: str | N
         record_usage("headcount", path.split("?")[0], user_id, target, records=charged, ok=r.status_code == 200,
                      status=str(r.status_code), provider_used=num("x-data-records-used"),
                      provider_available=num("x-data-records-limit"))
+        data_accounts.note_provider_numbers(num("x-data-records-used"), num("x-data-records-limit"))
     if r.status_code == 429:
         raise ProviderError("rate_limited", "Headcount Labs' limit was reached (its free plan stops instead of charging).", 429)
     if r.status_code == 401:
@@ -583,13 +700,15 @@ class LookupIn(BaseModel):
     app_key: str | None = Field(default=None, max_length=200)
     company: str | None = Field(default=None, max_length=200)
     category: str = Field(default="recruiting", pattern="^(recruiting|hiring|engineering)$")
+    country: str | None = Field(default=None, max_length=40, pattern="^[A-Za-z][A-Za-z .-]*$")
     refresh: bool = False
 
 
 @router.get("/providers")
 def providers(request: Request):
-    _user(request)
-    return {**usage_summary(), "categories": {k: v["label"] for k, v in CATEGORIES.items()}}
+    user = _user(request)
+    return {**usage_summary(), "you": user_share(user["id"], sessions.is_owner(user)),
+            "categories": {k: v["label"] for k, v in CATEGORIES.items()}}
 
 
 @router.post("/resolve")
@@ -600,7 +719,7 @@ def resolve(body: LookupIn, request: Request):
         d = normalize_domain(body.domain)
         if not d:
             raise HTTPException(status_code=422, detail="That doesn't look like a company website or domain.")
-        bad = unusable(d) or _own_domain(user, d)
+        bad = unusable(d, typed=True) or _own_domain(user, d)
         return {"domain": None if bad else d, "source": "typed", "reason": bad}
     if body.app_key:
         _, ev = domain_from_application(user["id"], body.app_key)
@@ -616,7 +735,7 @@ def lookup(body: LookupIn, request: Request):
         domain = normalize_domain(body.domain)
         if not domain:
             raise HTTPException(status_code=422, detail="That doesn't look like a company website or domain.")
-        bad = unusable(domain) or _own_domain(user, domain)
+        bad = unusable(domain, typed=True) or _own_domain(user, domain)
         if bad:
             raise HTTPException(status_code=422, detail=bad)
         ev = {"source": "typed", "evidence": "Typed by you."}
@@ -628,24 +747,82 @@ def lookup(body: LookupIn, request: Request):
                                                          "candidates": ev.get("candidates", [])})
     else:
         raise HTTPException(status_code=422, detail="Give a company website or pick an application.")
-    try:
-        res = hunter_domain_search(user["id"], domain, body.category, refresh=body.refresh)
-    except ProviderError as exc:
-        _fail(exc)
-    org, people = parse_domain_search(res["data"])
-    name = body.company or (app or {}).get("company") or org
+    from . import apollo, data_accounts, entitlements
+    from .contact_rank import GROUP, contact_role
+    owner = sessions.is_owner(user)
+    # One person operation = at most one use of their "Contact searches" allowance, however many sources or accounts
+    # it took. It is reserved first and committed only if a new (non-saved) lookup was made; otherwise released.
+    res, cache_only = None, False
+    if not owner:
+        try:
+            res = entitlements.reserve(entitlements.for_user(user), "contact_search", uuid.uuid4().hex,
+                                       f"{domain}|{body.category}|{body.country or ''}")
+        except entitlements.Denied as d:
+            if d.code != "quota_exceeded":
+                raise HTTPException(status_code=d.status, detail={"code": d.code, "message": d.message})
+            cache_only = True                         # allowance used up: saved answers still work, nothing new
+    want = (body.country or "").strip().lower() or None
+    fits = {"recruiting": "Recruiting", "hiring": "Hiring", "engineering": "Referral"}[body.category]
+
+    def relevant() -> int:
+        # Only real people in the right role (and country, when one is picked) count as "enough". Shared inboxes and
+        # unrelated roles don't, so the next source still fills in when the first one returns mostly noise.
+        return len([k for k in list_contacts(user["id"], domain)
+                    if k["email_type"] != "generic"
+                    and GROUP[contact_role(k["title"], k["department"], k["seniority"])] == fits
+                    and (not want or (k.get("country") or "").lower() == want)])
+
+    name = body.company or (app or {}).get("company")
     cid = upsert_company(user["id"], domain, name, ev.get("source", "typed"), ev.get("evidence"))
-    ids = store_people(user["id"], cid, domain, people, body.category)
+    errors, ids, credits, cached, fetched, live = [], [], 0.0, True, time.time(), False
+    try:
+        with data_accounts.request("contact_search"):
+            for i, source in enumerate(data_accounts.cfg()["contact_order"]):
+                # The first source always runs (Hunter answers repeats from its saved copy for free). A later source runs
+                # only while fewer than `apollo_min_results` relevant people are saved, so a good first answer costs
+                # nothing more.
+                if i > 0 and relevant() >= cfg()["apollo_min_results"]:
+                    break
+                try:
+                    if source == "hunter":
+                        r = data_accounts.run("hunter", lambda: hunter_domain_search(
+                            user["id"], domain, body.category, refresh=body.refresh, exempt=owner, cache_only=cache_only))
+                        org, people = parse_domain_search(r["data"])
+                        if org and not name:
+                            name = org
+                            upsert_company(user["id"], domain, name, ev.get("source", "typed"), ev.get("evidence"))
+                        ids += store_people(user["id"], cid, domain, people, body.category)
+                        credits += r["credits"]
+                        cached, fetched, live = cached and r["cached"], r["fetched_at"], live or not r["cached"]
+                    elif source == "apollo":
+                        if not apollo.enabled() or cache_only:
+                            continue
+                        known = {k["email"].lower() for k in list_contacts(user["id"], domain)}
+                        more = data_accounts.run("apollo", lambda: apollo.find(
+                            user["id"], domain, body.category, known=set(known), exempt=owner,
+                            refresh=body.refresh and owner, country=body.country))
+                        ids += store_people(user["id"], cid, domain, more["people"], body.category, provider="apollo")
+                        credits += more["credits"]
+                        cached = cached and more["credits"] == 0
+                        live = live or more["credits"] > 0
+                except ProviderError as exc:
+                    errors.append(exc)                        # try the next compatible source
+    finally:
+        if res is not None:
+            entitlements.finish(res, live)           # charged once, only when something new was looked up
+    first_err, extra_err = (errors[0] if errors else None), (errors[1] if len(errors) > 1 else None)
+    if not ids and (first_err or extra_err):
+        _fail(first_err or extra_err)
     linked = link_to_application(user["id"], body.app_key, ids, ev.get("addresses", [])) if app else 0
-    if not res["cached"]:
+    if not cached:
         audit.record("contacts_lookup", actor=user["id"], target=f"domain:{domain}",
-                     details={"category": body.category, "found": len(ids), "credits": res["credits"]}, ip=request.state.ip)
-    found = [c for c in list_contacts(user["id"], domain) if c["id"] in set(ids)]
+                     details={"category": body.category, "found": len(ids), "credits": credits}, ip=request.state.ip)
+    found = [c for c in list_contacts(user["id"], domain) if c["id"] in set(ids) or c["category"] == body.category]
     return {"domain": domain, "domain_source": ev.get("source"), "domain_evidence": ev.get("evidence"),
-            "company": name, "category": body.category, "cached": res["cached"],
-            "checked_at": res["fetched_at"], "credits_charged": res["credits"], "linked_to_application": linked,
+            "company": name, "category": body.category, "cached": cached,
+            "checked_at": fetched, "credits_charged": credits, "linked_to_application": linked,
             "contacts": found, "found": len(found),
-            "message": (None if found else "Hunter has no published business emails for this group at this domain.")}
+            "message": (None if found else "No published work emails were found for this group at this company.")}
 
 
 @router.get("")
@@ -725,7 +902,8 @@ def summary(request: Request):
     return {"total": len(rows), "saved": sum(1 for r in rows if r["saved"]),
             "recruiting": groups["Recruiting"], "hiring": groups["Hiring"], "referral": groups["Referral"],
             "other": groups["Other"], "verified": sum(1 for r in rows if r["email_status"] == "verified"),
-            "unverified": sum(1 for r in rows if r["email_status"] != "verified"),
+            "unverified": sum(1 for r in rows if r["email_status"] not in ("verified", "invalid")),
+            "invalid": sum(1 for r in rows if r["email_status"] == "invalid"),
             "companies": len({r["company_domain"] for r in rows})}
 
 
@@ -778,7 +956,7 @@ def preview(body: LookupIn, request: Request):
         domain = normalize_domain(body.domain)
         if not domain:
             raise HTTPException(status_code=422, detail="That doesn't look like a company website or domain.")
-        bad = unusable(domain) or _own_domain(user, domain)
+        bad = unusable(domain, typed=True) or _own_domain(user, domain)
         if bad:
             raise HTTPException(status_code=422, detail=bad)
     elif body.app_key:
@@ -798,12 +976,15 @@ def preview(body: LookupIn, request: Request):
         limit = min(limit, float(u["provider_available"]) - float(u["reserve"]))
         used = max(used, float(u["provider_used"] or 0))
     usable = max(0.0, limit - used)
-    return {"domain": domain, "category": body.category, "cached": bool(hit), "cached_at": hit[1] if hit else None,
+    share = user_share(user["id"], sessions.is_owner(user))
+    if share["hunter"]["left"] is not None:
+        usable = min(usable, share["hunter"]["left"])
+    return {"you": share, "domain": domain, "category": body.category, "cached": bool(hit), "cached_at": hit[1] if hit else None,
             "credits_needed": 0 if hit else 1, "credits_used": u["credits_this_month"], "cap": u["cap"],
             "reserve": u["reserve"], "credits_left_estimate": usable,
             "configured": u["configured"], "enabled": u["enabled"],
             "note": ("Answered from the saved copy: costs nothing." if hit else
-                     "A new Hunter search costs up to 1 credit. Hunter's own numbers are checked again just before it runs.")}
+                     "A new search costs up to 1 credit, plus up to a few more if extra people are looked up. Limits are checked again just before it runs.")}
 
 
 class JobsIn(BaseModel):
@@ -820,10 +1001,16 @@ def jobs_count(request: Request, company: str | None = None, q: str | None = Non
     """Free on Headcount Labs (charges 0 records)."""
     user = _user(request)
     params = {k: v for k, v in {"company": company, "q": q, "country": country.upper()}.items() if v}
-    try:
-        d = _headcount_call("GET", "/v1/jobs/count", user["id"], company or q, params=params, free=True)
-    except ProviderError as exc:
-        _fail(exc)
+    hit = cache_get("headcount", "jobs/count", params)          # 10I: counts are reused too (each call is a request)
+    if hit:
+        d = hit[0]
+    else:
+        try:
+            d = _headcount_call("GET", "/v1/jobs/count", user["id"], company or q, params=params, free=True,
+                                exempt=sessions.is_owner(user))
+        except ProviderError as exc:
+            _fail(exc)
+        cache_put("headcount", "jobs/count", params, d)
     return {"count": d.get("count"), "as_of": d.get("snapshot_watermark"), "attribution": ATTRIBUTION}
 
 
@@ -834,13 +1021,14 @@ def jobs(body: JobsIn, request: Request):
         raise HTTPException(status_code=422, detail="Give a company, a title or search words.")
     q = {k: v for k, v in {"company": body.company, "q": body.q, "title": body.title,
                            "country": (body.country or "").upper() or None, "limit": cfg()["headcount_page_size"]}.items() if v}
-    hit = None if body.refresh else cache_get("headcount", "jobs/search", q)
+    hit = None if (body.refresh and sessions.is_owner(user)) else cache_get("headcount", "jobs/search", q)
     if hit:
         record_usage("headcount", "/v1/jobs/search", user["id"], body.company or body.q, cached=True, status="cache")
         data, fetched, cached = hit[0], hit[1], True
     else:
         try:
-            data = _headcount_call("POST", "/v1/jobs/search", user["id"], body.company or body.q, body=q)
+            data = _headcount_call("POST", "/v1/jobs/search", user["id"], body.company or body.q, body=q,
+                                   exempt=sessions.is_owner(user))
         except ProviderError as exc:
             _fail(exc)
         fetched, cached = cache_put("headcount", "jobs/search", q, data), False
@@ -864,7 +1052,8 @@ def company_search(body: CompanySearchIn, request: Request):
         data, cached = hit[0], True
     else:
         try:
-            data = _headcount_call("POST", "/v1/companies/search", user["id"], body.name, body=q)
+            data = _headcount_call("POST", "/v1/companies/search", user["id"], body.name, body=q,
+                                   exempt=sessions.is_owner(user))
         except ProviderError as exc:
             _fail(exc)
         cache_put("headcount", "companies/search", q, data)

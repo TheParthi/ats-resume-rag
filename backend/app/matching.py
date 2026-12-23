@@ -14,6 +14,9 @@ UNVERIFIED (claimed, but no example of using it), MISSING.
 from __future__ import annotations
 
 import json
+import hashlib
+import threading
+from collections import OrderedDict
 import re
 
 from . import evidence, skills
@@ -131,11 +134,31 @@ def _tidy(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip(" ,;:.-")
 
 
+_AI_REQS: "OrderedDict[str, list[dict]]" = OrderedDict()     # 10I: same job text -> same AI reading (and no re-spend)
+_AI_REQS_MAX = 256
+_AI_REQS_LOCK = threading.Lock()
+
+
+def _ai_requirements(jd: str) -> list[dict]:
+    key = hashlib.sha256(jd.encode("utf-8", "ignore")).hexdigest()
+    with _AI_REQS_LOCK:
+        if key in _AI_REQS:
+            _AI_REQS.move_to_end(key)
+            return [dict(q) for q in _AI_REQS[key]]
+    reqs = _with_ai(jd)                                    # failures are not cached: the next call may succeed
+    if reqs:
+        with _AI_REQS_LOCK:
+            _AI_REQS[key] = [dict(q) for q in reqs]
+            while len(_AI_REQS) > _AI_REQS_MAX:
+                _AI_REQS.popitem(last=False)
+    return reqs
+
+
 def requirements(jd: str, use_llm: bool = True) -> tuple[list[dict], str]:
     source, reqs = "rules", []
     if use_llm:
         try:
-            reqs, source = _with_ai(jd), "llm"
+            reqs, source = _ai_requirements(jd), "llm"
         except (LLMError, ValueError, KeyError, TypeError):
             reqs = []
     rules = _with_rules(jd)

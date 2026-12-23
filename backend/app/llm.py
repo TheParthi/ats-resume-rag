@@ -58,6 +58,23 @@ class LLMError(Exception):
     """Raised with a human-readable message when the LLM can't be used."""
 
 
+class LLMHTTPError(LLMError):
+    """10J: a provider answered with an error. `category` decides what the key pool does next:
+    auth (key refused: stop using it), quota (billing/credit used up), rate_limited (wait), transient (5xx/timeout),
+    model (model id not available), bad_request (anything else)."""
+
+    def __init__(self, message: str, status: int | None, category: str, retry_after: float | None = None):
+        super().__init__(message)
+        self.status, self.category, self.retry_after = status, category, retry_after
+
+
+OPENAI_BASE = "https://api.openai.com/v1"
+# 10J: who is asking, set by the SaaS gate for each request (feature name, user id, owner?). Never prompt text.
+call_context: contextvars.ContextVar[dict] = contextvars.ContextVar("llm_call_context", default={})
+# 10J: the admin-managed key pool (app/saas/ai_pool.py). None, or a pool with no keys, keeps the .env behaviour.
+pool = None
+
+
 # Set by the admin panel (app/saas): switch AI off, change the first provider, or override a model.
 # Empty values mean "use .env". Listeners get (provider, model, ok, ms, tokens_in, tokens_out) per call.
 overrides: dict = {"enabled": True, "primary": "", "groq_model": "", "gemini_model": ""}
@@ -261,6 +278,8 @@ def ask_llm(prompt: str, system: str | None = None, temperature: float = 0.4) ->
     """
     if not overrides.get("enabled", True):
         raise LLMError("AI features are switched off by the site owner right now.")
+    if pool is not None and pool.active():
+        return _ask_pooled(prompt, system, temperature)
     primary = overrides.get("primary") or PROVIDER
     second = "gemini" if primary == "groq" else "groq"
     errors = []
@@ -282,6 +301,125 @@ def ask_llm(prompt: str, system: str | None = None, temperature: float = 0.4) ->
                     pass
             errors.append(str(exc))
     raise LLMError(" | ".join(errors) or "No AI provider is configured.")
+
+
+# --------------------------------------------------------------------------- #
+# 10J: admin-managed keys (several per provider), with bounded failover
+# --------------------------------------------------------------------------- #
+def _retry_after(resp) -> float | None:
+    try:
+        return max(0.0, float(resp.headers.get("Retry-After", "")))
+    except (TypeError, ValueError):
+        return None
+
+
+def _classify(provider: str, resp) -> LLMHTTPError:
+    status = resp.status_code
+    msg = _describe_http_error(resp)
+    try:
+        err = (resp.json() or {}).get("error") or {}
+    except ValueError:
+        err = {}
+    err = err if isinstance(err, dict) else {}
+    code, etype = str(err.get("code") or ""), str(err.get("type") or err.get("status") or "")
+    text = (str(err.get("message") or "")).lower()
+    if status in (401, 403) or (status == 400 and ("api key not valid" in text or code == "API_KEY_INVALID")):
+        return LLMHTTPError(msg, status, "auth")
+    if status == 429:
+        billing = etype == "insufficient_quota" or code in (
+            "insufficient_quota", "credit_balance_exhausted", "organization_spend_limit_exceeded",
+            "project_spend_limit_exceeded", "api_key_spend_limit_exceeded", "organization_usage_limit_exceeded")
+        return LLMHTTPError(msg, status, "quota" if billing else "rate_limited", _retry_after(resp))
+    if status == 404:
+        return LLMHTTPError(msg, status, "model")
+    if status >= 500:
+        return LLMHTTPError(msg, status, "transient", _retry_after(resp))
+    return LLMHTTPError(msg, status, "bad_request")
+
+
+def _ask_direct(provider: str, key: str, model: str, prompt: str, system: str | None,
+                temperature: float) -> tuple[str, int | None, int | None]:
+    """ONE request with this key and model. No retries here: the pool decides what to try next.
+    Returns (text, input tokens, output tokens); tokens are None when the provider didn't report them."""
+    try:
+        if provider == "gemini":
+            body: dict = {"contents": [{"parts": [{"text": prompt}]}], "generationConfig": {"temperature": temperature}}
+            if system:
+                body["systemInstruction"] = {"parts": [{"text": system}]}
+            resp = requests.post(f"{GEMINI_BASE}/models/{model}:generateContent", headers={"x-goog-api-key": key},
+                                 json=body, timeout=REQUEST_TIMEOUT)
+        elif provider in ("groq", "openai"):
+            base = GROQ_BASE if provider == "groq" else OPENAI_BASE
+            messages = ([{"role": "system", "content": system}] if system else []) + [{"role": "user", "content": prompt}]
+            resp = requests.post(f"{base}/chat/completions", headers={"Authorization": f"Bearer {key}"},
+                                 json={"model": model, "messages": messages, "temperature": temperature},
+                                 timeout=REQUEST_TIMEOUT)
+        else:
+            raise LLMHTTPError(f"Unknown AI provider {provider}.", None, "bad_request")
+    except requests.RequestException as exc:
+        raise LLMHTTPError(f"{provider.capitalize()} could not be reached ({type(exc).__name__}).", None, "transient") from exc
+    if resp.status_code != 200:
+        raise _classify(provider, resp)
+    try:
+        data = resp.json()
+        if provider == "gemini":
+            meta = data.get("usageMetadata") or {}
+            text = data["candidates"][0]["content"]["parts"][0]["text"].strip()
+            return text, meta.get("promptTokenCount"), meta.get("candidatesTokenCount")
+        usage = data.get("usage") or {}
+        return data["choices"][0]["message"]["content"].strip(), usage.get("prompt_tokens"), usage.get("completion_tokens")
+    except (ValueError, KeyError, IndexError, TypeError, AttributeError):
+        raise LLMHTTPError(f"{provider.capitalize()} gave no answer.", 200, "bad_request")
+
+
+def _ask_pooled(prompt: str, system: str | None, temperature: float) -> str:
+    ctx = call_context.get() or {}
+    tried: set = set()
+    first_provider = None
+    errors: list[str] = []
+    attempts = pool.max_attempts()
+    for n in range(attempts):
+        cand = pool.acquire(ctx, exclude=tried)            # reserves a ledger row; raises LLMError when nothing is eligible
+        if cand is None:
+            break
+        tried.add(cand["key_id"])
+        first_provider = first_provider or cand["provider"]
+        fallback = cand["provider"] != first_provider or n > 0
+        t0 = time.perf_counter()
+        try:
+            text, tin, tout = _ask_direct(cand["provider"], cand["key"], cand["model"], prompt, system, temperature)
+        except LLMHTTPError as exc:
+            ms = (time.perf_counter() - t0) * 1000
+            pool.finish(cand, ok=False, category=exc.category, ms=ms, fallback=fallback, retry_after=exc.retry_after)
+            for fn in list(listeners):
+                try:
+                    fn(cand["provider"], cand["model"], False, ms, 0, 0)
+                except Exception:  # noqa: BLE001
+                    pass
+            for fn in list(error_listeners):
+                try:
+                    fn(cand["provider"], str(exc))
+                except Exception:  # noqa: BLE001
+                    pass
+            errors.append(f"{cand['provider']}: {exc.category}")
+            if exc.category == "transient" and n + 1 < attempts:
+                time.sleep(min(pool.backoff() * (2 ** n), 4.0))
+            continue
+        ms = (time.perf_counter() - t0) * 1000
+        pool.finish(cand, ok=True, category="ok", ms=ms, fallback=fallback, tokens_in=tin, tokens_out=tout)
+        _note_tokens(tin, tout)
+        for fn in list(listeners):
+            try:
+                fn(cand["provider"], cand["model"], True, ms, int(tin or 0), int(tout or 0))
+            except Exception:  # noqa: BLE001
+                pass
+        _tokens.set((0, 0))
+        _used.set(_used.get() + (f"{cand['provider']}/{cand['model']}" + (" (fallback)" if fallback else ""),))
+        return text
+    if not tried:
+        raise LLMError("No AI key is available right now (all are switched off, paused or at their limits).")
+    raise LLMError("The AI service is busy or unavailable right now. Please try again in a few minutes. ("
+                   + ", ".join(errors[-4:]) + ")")
 
 
 def used_models() -> list[str]:

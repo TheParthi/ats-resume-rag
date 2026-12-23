@@ -228,6 +228,25 @@
   flex: none;
   min-height: 44px;
 }
+/* Data export: one option under the description; the whole row is the tap target (>= 44px). */
+.ac-action .ac-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  margin-top: 6px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.ac-action .ac-check input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--text);
+}
+.ac-action .ac-sub {
+  margin-top: 6px;
+}
 /* .btn-primary is full width app-wide; in an action row it sizes to its label (phones stack and stretch it). */
 .ac-action .btn-primary {
   width: auto;

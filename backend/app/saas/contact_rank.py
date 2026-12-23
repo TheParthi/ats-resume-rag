@@ -179,11 +179,11 @@ def rank(contacts: list[dict], profile: dict | None, job: dict | None, links: di
         st = c.get("email_status")
         if st == "invalid":
             score -= 40
-            cautions.append("Hunter marked this address invalid.")
-            reasons.append({"points": -40, "text": "Email address marked invalid.", "evidence": "Hunter verification: invalid."})
+            cautions.append("This address was marked invalid.")
+            reasons.append({"points": -40, "text": "Email address marked invalid.", "evidence": "Email check: invalid."})
         elif st == "verified":
             score += 6
-            reasons.append({"points": 6, "text": "Email address verified by Hunter (it accepts mail; this doesn't prove "
+            reasons.append({"points": 6, "text": "Email address verified (it accepts mail; this doesn't prove "
                                                  "they still work there).", "evidence": f"Verified {c.get('verification_status') or ''}".strip() + "."})
         elif c.get("verification_status") == "accept_all":
             score += 2

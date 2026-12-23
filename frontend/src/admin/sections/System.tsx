@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import Dialog from "../../components/Dialog";
 import { IconAlert } from "../../builder/icons";
 import { IconCheck } from "../../components/icons";
-import { useLoad, useSave, type BusinessConfig, type ContactUsage, type SettingsResponse, type SettingsValues } from "../api";
+import { useLoad, useSave, type BusinessConfig, type GatewaysView, type ContactUsage, type SettingsResponse, type SettingsValues } from "../api";
 import { Field, LoadError, Loading, Panel, SaveBar, SectionHead, Seg, Switch } from "../ui";
 
 /** Local copy of one settings key with dirty tracking and save. */
@@ -64,6 +64,8 @@ export default function System() {
   const usage = useLoad<ContactUsage>(liveUsage ? "/admin/contacts/usage?live=true" : "/admin/contacts/usage");
   const [confirmSend, setConfirmSend] = useState(false);
   const [confirmMaint, setConfirmMaint] = useState(false);
+  const [confirmLive, setConfirmLive] = useState(false);
+  const gw = useLoad<GatewaysView>("/admin/billing/gateways");
 
   const head = <SectionHead title="System" sub="Limits that protect the server, maintenance mode, sign-in and billing switches, and what the server has been set up with." />;
   if (error && !data) return (<>{head}<LoadError error={error} onRetry={reload} /></>);
@@ -268,7 +270,7 @@ export default function System() {
 
       <Panel
         title="Referral emails"
-        sub="Referral emails users write in the Referral tracker and send from their own Gmail. Every email needs the user's approval and a typed recipient confirmation. While sending is off, drafts and approvals work but nothing is sent."
+        sub="Referral emails users write in the Referral tracker and send from their own Gmail. While sending is on, pressing “Approve &amp; send” sends that exact email straight away (daily limit and repeat-contact wait still apply). While it's off, drafts and approvals work but nothing is sent."
       >
         <div className="ad-form">
           <div className="ad-field">
@@ -314,7 +316,7 @@ export default function System() {
             </>
           }
         >
-          <p>Users will be able to send approved referral emails from their own Gmail. Each email still needs their approval and a typed recipient confirmation.</p>
+          <p>Users will be able to send approved referral emails from their own Gmail. Each email is sent the moment they press “Approve &amp; send” on it.</p>
           {ou.save.error && (
             <p className="ad-dlg-error" role="alert">
               {ou.save.error}
@@ -367,7 +369,7 @@ export default function System() {
             </button>
           ) : undefined
         }
-        sub="Business emails of recruiters, HR and senior staff from Hunter, and jobs and companies from Headcount Labs. Every lookup is started by a person. Apollo isn't used. Hunter results stay owner-only until Hunter confirms in writing that SaaS users may see them."
+        sub="Business emails of recruiters, HR and senior staff from Hunter, and jobs and companies from Headcount Labs. Every lookup is started by a person. Apollo fills in when Hunter finds too few; users never see which source was used. Results stay owner-only until Hunter confirms in writing that SaaS users may see them."
       >
         {usage.data && (
           <ul className="ad-alerts">
@@ -411,6 +413,27 @@ export default function System() {
             <input id="ct-cache" type="number" min={1} max={90} value={ct.v.cache_days} onChange={(e) => ct.setV({ ...ct.v, cache_days: int(e.target.value) ?? 0 })} />
           </Field>
           <div className="ad-field">
+            <span className="ad-field-label">Apollo (extra contacts)</span>
+            <Switch checked={ct.v.apollo_enabled} onChange={(x) => ct.setV({ ...ct.v, apollo_enabled: x })} label={ct.v.apollo_enabled ? "On, when Hunter finds too few" : "Off"} />
+            <p className="ad-hint">Needs the Apollo key in API keys. Users never see which source found a contact.</p>
+          </div>
+          {ct.v.apollo_enabled && (
+            <>
+              <Field label="Use Apollo when Hunter finds fewer than" htmlFor="ct-amin" hint="People saved for that company and group.">
+                <input id="ct-amin" type="number" min={0} max={10} value={ct.v.apollo_min_results} onChange={(e) => ct.setV({ ...ct.v, apollo_min_results: int(e.target.value) ?? 0 })} />
+              </Field>
+              <Field label="Apollo credits per month" htmlFor="ct-acap" hint="About 1 credit per email revealed. Searching people is free.">
+                <input id="ct-acap" type="number" min={0} max={10000} value={ct.v.apollo_monthly_credits} onChange={(e) => ct.setV({ ...ct.v, apollo_monthly_credits: int(e.target.value) ?? 0 })} />
+              </Field>
+              <Field label="Apollo credits per person per month" htmlFor="ct-auser" hint="You are not limited by this.">
+                <input id="ct-auser" type="number" min={0} max={1000} value={ct.v.apollo_user_monthly} onChange={(e) => ct.setV({ ...ct.v, apollo_user_monthly: int(e.target.value) ?? 0 })} />
+              </Field>
+              <Field label="Most emails revealed per search" htmlFor="ct-aper" hint="0 to 10.">
+                <input id="ct-aper" type="number" min={0} max={10} value={ct.v.apollo_reveals_per_search} onChange={(e) => ct.setV({ ...ct.v, apollo_reveals_per_search: int(e.target.value) ?? 0 })} />
+              </Field>
+            </>
+          )}
+          <div className="ad-field">
             <span className="ad-field-label">Headcount Labs</span>
             <Switch checked={ct.v.headcount_enabled} onChange={(x) => ct.setV({ ...ct.v, headcount_enabled: x })} label={ct.v.headcount_enabled ? "On (shown with “Data: Headcount Labs”)" : "Off"} />
           </div>
@@ -424,7 +447,7 @@ export default function System() {
         <SaveBar saving={ct.save.saving} error={ct.save.error} saved={ct.save.saved} dirty={ct.dirty} onSave={() => void ct.commit()} />
       </Panel>
 
-      <Panel title="Billing" sub={data.integrations.razorpay ? "Razorpay is configured on the server." : "Razorpay isn't configured on the server, so switching billing on has no effect yet."}>
+      <Panel title="Billing" sub="Paid plans go on sale only when the chosen gateway has keys for the chosen mode.">
         <div className="ad-form">
           <div className="ad-field">
             <span className="ad-field-label">Paid plans</span>
@@ -433,8 +456,91 @@ export default function System() {
           <Field label="Name on the payment screen" htmlFor="bi-name" hint="Shown in Razorpay Checkout. 1 to 40 characters.">
             <input id="bi-name" type="text" maxLength={40} value={bi.v.statement_name} onChange={(e) => bi.setV({ ...bi.v, statement_name: e.target.value })} />
           </Field>
+          <div className="ad-field">
+            <span className="ad-field-label">Payment gateway for new checkouts</span>
+            <Seg
+              label="Payment gateway"
+              value={bi.v.gateway}
+              onChange={(x) => bi.setV({ ...bi.v, gateway: x })}
+              options={[
+                { value: "razorpay", label: "Razorpay" },
+                { value: "cashfree", label: "Cashfree" },
+              ]}
+            />
+            <p className="ad-hint">Payments already taken stay with the gateway that took them, including their refunds.</p>
+          </div>
+          <div className="ad-field">
+            <span className="ad-field-label">Mode</span>
+            <Seg
+              label="Payment mode"
+              value={bi.v.mode}
+              onChange={(x) => bi.setV({ ...bi.v, mode: x, live_confirmed: x === "live" ? bi.v.live_confirmed : false })}
+              options={[
+                { value: "test", label: "Test" },
+                { value: "live", label: "Live" },
+              ]}
+            />
+            <p className="ad-hint">Test and live use separate keys in API keys. Live needs your confirmation before any checkout starts.</p>
+          </div>
         </div>
-        <SaveBar saving={bi.save.saving} error={bi.save.error} saved={bi.save.saved} dirty={bi.dirty} onSave={() => void bi.commit()} />
+        {gw.data && (
+          <ul className="ad-alerts">
+            {(["razorpay", "cashfree"] as const).map((g) => {
+              const st = gw.data!.gateways[g];
+              return (
+                <li key={g} className={st.ready ? "is-ok" : "is-warn"}>
+                  <strong>{g === "razorpay" ? "Razorpay" : "Cashfree"}</strong> ({st.mode}):{" "}
+                  {st.ready ? "ready for checkouts." : st.reason}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        <SaveBar
+          saving={bi.save.saving}
+          error={bi.save.error}
+          saved={bi.save.saved}
+          dirty={bi.dirty}
+          label={bi.v.mode === "live" && !bi.v.live_confirmed ? "Switch to live…" : "Save changes"}
+          onSave={() => (bi.v.mode === "live" && !bi.v.live_confirmed ? setConfirmLive(true) : void bi.commit().then(() => gw.reload()))}
+        />
+        <Dialog
+          open={confirmLive}
+          onClose={() => !bi.save.saving && setConfirmLive(false)}
+          dismissable={!bi.save.saving}
+          tone="danger"
+          title="Take real payments?"
+          actions={
+            <>
+              <button type="button" className="btn" onClick={() => setConfirmLive(false)} disabled={bi.save.saving}>
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn btn-danger"
+                disabled={bi.save.saving}
+                onClick={async () => {
+                  if (await bi.commit({ ...bi.v, live_confirmed: true }, "Live mode is on.")) {
+                    setConfirmLive(false);
+                    gw.reload();
+                  }
+                }}
+              >
+                {bi.save.saving ? "Switching…" : "Yes, use live keys"}
+              </button>
+            </>
+          }
+        >
+          <p>
+            New checkouts will charge real money through {bi.v.gateway === "razorpay" ? "Razorpay" : "Cashfree"} with its live keys. Check
+            your prices, legal pages and refund policy first. You can switch back to test at any time.
+          </p>
+          {bi.save.error && (
+            <p className="ad-dlg-error" role="alert">
+              {bi.save.error}
+            </p>
+          )}
+        </Dialog>
       </Panel>
 
       <Panel

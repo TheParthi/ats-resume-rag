@@ -8,6 +8,7 @@ import { useLoad, useSave, type AdminPlan, type Payment, type SettingsResponse, 
 import { CancelSubscription, ConfirmAction, RefundPayment } from "../dialogs";
 import { IconBack } from "../icons";
 import { AuditDetails, auditWhen, actionLabel } from "./auditText";
+import PersonalAllowances from "./PersonalAllowances";
 import { Empty, LoadError, Loading, Panel, SectionHead, Status, n } from "../ui";
 
 function deviceOf(ua: string | null): string {
@@ -282,6 +283,8 @@ export default function UserView() {
       <Panel title="Current allowances" sub="Exactly what this person sees on their account page.">
         {data.allowances ? <AllowanceLedger features={data.allowances.features} compact /> : <Empty>Not available for a deleted account.</Empty>}
       </Panel>
+
+      {data.user.status !== "deleted" && <PersonalAllowances uid={uid} onChange={reload} />}
 
       <div className="ad-cols">
         <Panel title="Usage, all time">

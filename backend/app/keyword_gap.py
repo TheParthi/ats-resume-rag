@@ -1,6 +1,11 @@
 """
 Which of a job's keywords the resume really contains, with the line that proves each one.
-Uses the same requirement list and skill check as the job match, so the two pages agree.
+Uses the job match's rule-based requirement reader and the same skill check.
+
+10I: the keyword list comes from rules only (no AI). The AI reader varied between runs on identical input (provider
+non-determinism even at temperature 0, and the automatic model fallback), so the same resume and job could score 50%
+on one click and 60% on the next, and every click spent AI quota. Rules give the same answer every time; nothing here
+is generated, every keyword is a word or tool from the job text.
 """
 from __future__ import annotations
 
@@ -14,7 +19,7 @@ from .scoring import ACTION
 def keyword_gap(resume_text: str, jd_text: str) -> dict:
     r = analyze_text(resume_text)
     techs = skills.techs_by_line(r)
-    reqs, _ = requirements(jd_text)
+    reqs, _ = requirements(jd_text, use_llm=False)
     names: list[str] = []
     for q in reqs:
         text = q["text"]
@@ -36,4 +41,5 @@ def keyword_gap(resume_text: str, jd_text: str) -> dict:
         else:
             missing.append(n)
     return {"coverage_percent": round(100 * len(present) / len(names)) if names else 0, "total": len(names),
-            "present": present, "missing": missing, "evidence": evidence}
+            "present": present, "missing": missing, "evidence": evidence,
+            "method": "rules"}                    # extracted from the job text; no AI suggestions in this result

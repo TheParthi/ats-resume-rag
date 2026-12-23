@@ -30,6 +30,11 @@ KEYS: dict[str, tuple[str, str, bool]] = {
     "RAZORPAY_KEY_ID": ("Razorpay key id", "razorpay", False),
     "RAZORPAY_KEY_SECRET": ("Razorpay key secret", "razorpay", True),
     "RAZORPAY_WEBHOOK_SECRET": ("Razorpay webhook secret", "razorpay", True),
+    # 10J: Cashfree PG. Test (sandbox) and live credentials are separate names, so they can never be mixed up.
+    "CASHFREE_TEST_APP_ID": ("Cashfree TEST app id (sandbox)", "cashfree", False),
+    "CASHFREE_TEST_SECRET_KEY": ("Cashfree TEST secret key (sandbox)", "cashfree", True),
+    "CASHFREE_LIVE_APP_ID": ("Cashfree LIVE app id", "cashfree", False),
+    "CASHFREE_LIVE_SECRET_KEY": ("Cashfree LIVE secret key", "cashfree", True),
     "JSEARCH_API_KEY": ("JSearch (RapidAPI) key", "jsearch", True),
     "JSEARCH_MONTHLY_BUDGET": ("JSearch calls per month", "jsearch", False),
     "ADZUNA_APP_ID": ("Adzuna app id", "adzuna", False),
@@ -45,13 +50,15 @@ KEYS: dict[str, tuple[str, str, bool]] = {
     "GMAIL_REDIRECT_URI": ("Gmail redirect URI (ends in /auth/gmail/callback)", "gmail", False),
     # Contact intelligence (C0/C1). Backend only; never sent to a browser.
     "HUNTER_API_KEY": ("Hunter.io API key", "hunter", True),
+    "APOLLO_API_KEY": ("Apollo.io API key", "apollo", True),
     "HEADCOUNT_API_KEY": ("Headcount Labs API key", "headcount", True),
 }
 GROUPS = {"groq": "Groq (AI, primary)", "gemini": "Google Gemini (AI, fallback)", "razorpay": "Razorpay (payments)",
+          "cashfree": "Cashfree (payments)",
           "jsearch": "JSearch (job search)", "adzuna": "Adzuna (job search)", "jooble": "Jooble (job search)",
           "careerjet": "Careerjet (job search)", "reddit": "Reddit (career stories)",
           "gmail": "Gmail (users connect their own Gmail to send)",
-          "hunter": "Hunter.io (recruiter and HR business emails)", "headcount": "Headcount Labs (jobs and companies)"}
+          "hunter": "Hunter.io (recruiter and HR business emails)", "apollo": "Apollo.io (extra contact search)", "headcount": "Headcount Labs (jobs and companies)"}
 
 _env_original: dict[str, str | None] = {}
 _lock = threading.Lock()
@@ -165,6 +172,16 @@ def test(group: str) -> dict:
         elif group == "razorpay":
             r = requests.get("https://api.razorpay.com/v1/orders", params={"count": 1}, timeout=10,
                              auth=(os.environ.get("RAZORPAY_KEY_ID", ""), os.environ.get("RAZORPAY_KEY_SECRET", "")))
+        elif group == "cashfree":      # 10J: reading an order id that can't exist: 404 = keys accepted, 401 = refused
+            from . import cashfree, settings as _settings
+            mode = _settings.get("billing")["mode"]
+            app_id, secret = cashfree.creds(mode)
+            if not (app_id and secret):
+                return {"ok": False, "detail": f"Not set: the Cashfree {mode.upper()} app id and secret key."}
+            r = requests.get(f"{cashfree.BASES[mode]}/orders/landed_connection_test_0", timeout=10,
+                             headers={"x-client-id": app_id, "x-client-secret": secret, "x-api-version": cashfree.API_VERSION})
+            if r.status_code in (200, 404):
+                return {"ok": True, "detail": f"Accepted ({mode} mode)."}
         elif group == "hunter":        # /v2/account costs no credits
             r = requests.get("https://api.hunter.io/v2/account", headers={"X-API-KEY": os.environ.get("HUNTER_API_KEY", "")}, timeout=10)
         elif group == "headcount":     # /v1/jobs/count is free (charges 0 records)

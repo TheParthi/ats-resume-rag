@@ -239,7 +239,7 @@ function Applications({ version, sel, onOpen, days }: { version: number; sel: nu
                       >
                         Find contacts at {a.company}
                       </Link>
-                      <span className="rs-small">Shows contacts you've saved; a new Hunter search only runs if you ask.</span>
+                      <span className="rs-small">Shows contacts you've saved; a new search only runs if you ask.</span>
                     </p>
                   )}
                   <ol className="rs-timeline" aria-label={`Emails with ${a.company ?? "this employer"}`}>

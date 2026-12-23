@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import Dialog from "../components/Dialog";
 import { call } from "../auth/http";
+import { API_BASE } from "../config";
 import { date } from "../auth/format";
 
 export type Draft = {
@@ -21,6 +22,7 @@ export type Draft = {
   approval_expired: boolean;
   sent_at: number | null;
   error: string | null;
+  attachment: { name: string; size: number } | null;
   updated_at: number;
 };
 type Outbox = { items: Draft[]; send_enabled: boolean; daily_cap: number; used_today: number; approval_minutes: number };
@@ -128,6 +130,19 @@ function Editor({ d, box, onChanged }: { d: Draft; box: Outbox; onChanged: () =>
   const [cooldown, setCooldown] = useState(false);
   const [override, setOverride] = useState(false);
   const [sendErr, setSendErr] = useState<string | null>(null);
+  const [linkKind, setLinkKind] = useState("LinkedIn");
+  const [linkUrl, setLinkUrl] = useState("");
+  const linkOk = /^(https?:\/\/)?[\w-]+(\.[\w-]+)+(\/\S*)?$/i.test(linkUrl.trim());
+
+  // Put "LinkedIn: https://…" on its own line just above the sign-off (or at the end). Then Save changes.
+  function addLink() {
+    if (!linkOk) return;
+    const url = /^https?:\/\//i.test(linkUrl.trim()) ? linkUrl.trim() : `https://${linkUrl.trim()}`;
+    const line = `${linkKind}: ${url}`;
+    const at = body.search(/\n\n(Best regards|Regards|Thanks|Thank you|Sincerely),?\n/i);
+    setBody(at >= 0 ? `${body.slice(0, at)}\n\n${line}${body.slice(at)}` : `${body.trimEnd()}\n\n${line}`);
+    setLinkUrl("");
+  }
 
   const [seen, setSeen] = useState(d.updated_at);
   if (d.updated_at !== seen) {
@@ -140,13 +155,29 @@ function Editor({ d, box, onChanged }: { d: Draft; box: Outbox; onChanged: () =>
   const editable = d.status === "draft" || d.status === "approved" || d.status === "failed";
   const dirty = to !== d.to_addr || subject !== d.subject || body !== d.body;
 
-  async function run(path: string, payload?: unknown, ok?: string) {
+  async function run(path: string, payload?: unknown, ok?: string, method?: string) {
     setBusy(true);
-    const r = await call<Draft>(`/me/outreach/drafts/${d.id}${path}`, { method: path ? "POST" : "PATCH", body: payload });
+    const r = await call<Draft>(`/me/outreach/drafts/${d.id}${path}`, { method: method ?? (path ? "POST" : "PATCH"), body: payload });
     setBusy(false);
     setNote(r.ok ? (ok ?? null) : r.detail);
     if (r.ok) onChanged();
     return r;
+  }
+
+  // One PDF or Word file, sent with the email. Changing it cancels an approval (the server checks too).
+  async function attachFile(f: File) {
+    setBusy(true);
+    const fd = new FormData();
+    fd.append("file", f);
+    try {
+      const r = await fetch(`${API_BASE}/me/outreach/drafts/${d.id}/attachment`, { method: "POST", body: fd, credentials: "include" });
+      const j = await r.json().catch(() => ({}));
+      setNote(r.ok ? `Attached ${f.name}.` : typeof j.detail === "string" ? j.detail : "The file couldn't be attached.");
+      if (r.ok) onChanged();
+    } catch {
+      setNote("The file couldn't be uploaded. Check your connection and try again.");
+    }
+    setBusy(false);
   }
 
   async function send() {
@@ -166,6 +197,28 @@ function Editor({ d, box, onChanged }: { d: Draft; box: Outbox; onChanged: () =>
     if (r.code === "cooldown") setCooldown(true);
     setSendErr(r.detail);
     if (r.code !== "cooldown" && r.code !== "confirm_to") onChanged();
+  }
+
+  // Sending on: approving IS the decision to send. One press approves this exact email and sends it from Gmail.
+  // The server still checks the daily limit, the repeat-contact wait and the approval fingerprint.
+  async function approveAndSend() {
+    setBusy(true);
+    setSendErr(null);
+    const a = await call<Draft>(`/me/outreach/drafts/${d.id}/approve`, { method: "POST" });
+    if (!a.ok || !a.data.approved_hash) {
+      setBusy(false);
+      setNote(a.ok ? "Approved, but it couldn't be sent yet." : a.detail);
+      onChanged();
+      return;
+    }
+    const r = await call<Draft>(`/me/outreach/drafts/${d.id}/send`, {
+      method: "POST",
+      body: { approved_hash: a.data.approved_hash, confirm_to: a.data.to_addr, override_cooldown: false },
+    });
+    setBusy(false);
+    if (r.ok) setNote(r.data.status === "sent" ? "Sent from your Gmail." : r.data.status === "failed" ? r.data.error : "Gmail didn't confirm. Check your Sent folder.");
+    else setNote(`Approved but not sent: ${r.detail}${r.code === "cooldown" ? " Use Send… to send anyway." : ""}`);
+    onChanged();
   }
 
   if (d.status === "sent") {
@@ -216,6 +269,69 @@ function Editor({ d, box, onChanged }: { d: Draft; box: Outbox; onChanged: () =>
         <textarea id={`ob-body-${d.id}`} rows={9} value={body} onChange={(e) => setBody(e.target.value)} disabled={!editable} maxLength={20000} />
       </div>
       {d.kind === "followup" && <p className="rs-small">Sent as a reply in the same Gmail conversation.</p>}
+      <div className="ob-field">
+        <span className="ob-label">Attachment</span>
+        {d.attachment ? (
+          <p className="rs-small">
+            <strong>{d.attachment.name}</strong> ({Math.max(1, Math.round(d.attachment.size / 1024))} KB){" "}
+            {editable && (
+              <button type="button" className="rt-btn ob-quiet" disabled={busy} onClick={() => void run("/attachment", undefined, "Attachment removed.", "DELETE")}>
+                Remove
+              </button>
+            )}
+          </p>
+        ) : (
+          editable && (
+            <label className="rt-btn ob-attach">
+              Attach résumé or document
+              <input
+                type="file"
+                accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                className="ob-file"
+                disabled={busy}
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  e.target.value = "";
+                  if (f) void attachFile(f);
+                }}
+              />
+            </label>
+          )
+        )}
+        <p className="rs-small">PDF or Word, up to 4 MB.</p>
+      </div>
+      {editable && (
+        <div className="ob-field">
+          <span className="ob-label">Add a link</span>
+          <div className="ob-linkrow">
+            <label className="ob-sr" htmlFor={`ob-lk-${d.id}`}>Link type</label>
+            <select id={`ob-lk-${d.id}`} value={linkKind} onChange={(e) => setLinkKind(e.target.value)}>
+              {["LinkedIn", "GitHub", "Portfolio", "Resume (Drive)", "Project", "Other"].map((k) => (
+                <option key={k}>{k}</option>
+              ))}
+            </select>
+            <label className="ob-sr" htmlFor={`ob-lu-${d.id}`}>Link address</label>
+            <input
+              id={`ob-lu-${d.id}`}
+              type="url"
+              inputMode="url"
+              placeholder="linkedin.com/in/your-name"
+              value={linkUrl}
+              onChange={(e) => setLinkUrl(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  addLink();
+                }
+              }}
+            />
+            <button type="button" className="rt-btn" disabled={!linkOk || busy} onClick={addLink}>
+              Add to message
+            </button>
+          </div>
+          <p className="rs-small">It goes on its own line above “Best regards”. Then press Save changes.</p>
+        </div>
+      )}
 
       {!dirty && d.problems.length > 0 && (
         <ul className="ob-problems" role="alert" aria-label="Fix before approving">
@@ -242,8 +358,8 @@ function Editor({ d, box, onChanged }: { d: Draft; box: Outbox; onChanged: () =>
           </button>
         )}
         {!dirty && d.status !== "approved" && (
-          <button type="button" className="rt-btn" disabled={busy || d.problems.length > 0} onClick={() => void run("/approve", undefined, "Approved.")}>
-            Approve this email
+          <button type="button" className="rt-btn" disabled={busy || d.problems.length > 0} onClick={() => void (box.send_enabled ? approveAndSend() : run("/approve", undefined, "Approved."))}>
+            {box.send_enabled ? `Approve & send to ${d.to_addr}` : "Approve this email"}
           </button>
         )}
         {!dirty && d.status === "approved" && (

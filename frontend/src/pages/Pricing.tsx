@@ -1,13 +1,14 @@
 // /pricing: the Free allowance next to each paid plan, and buying one through Razorpay Checkout.
 // Prices and allowances come from GET /billing/plans; the browser never sends or works out a price.
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { PageHeader } from "../components/common";
 import { useAuth } from "../auth/AuthContext";
 import GoogleButton from "../auth/GoogleButton";
 import { call } from "../auth/http";
 import { allowanceText, date, money, type Period } from "../auth/format";
 import { loadRazorpay, type RazorpaySuccess } from "../auth/razorpay";
+import { openCashfree } from "../auth/cashfree";
 import { IconCheck } from "../components/icons";
 import "./pricing.css";
 
@@ -31,10 +32,19 @@ interface Plan {
 }
 interface PlansResponse {
   enabled: boolean;
+  gateway?: "razorpay" | "cashfree";
+  mode?: "test" | "live";
   plans: Plan[];
   free: Record<string, Allowance>;
   features: Record<string, string>;
 }
+interface CashfreeCheckout {
+  gateway: "cashfree";
+  mode: "test" | "live";
+  order_id: string;
+  payment_session_id: string;
+}
+
 interface Checkout {
   key_id: string;
   order_id: string;
@@ -75,6 +85,33 @@ export default function Pricing() {
   // GST place of supply: only asked for when the seller issues GST invoices (GET /config/states says so).
   const [gst, setGst] = useState<{ on: boolean; states: { code: string; name: string }[] }>({ on: false, states: [] });
   const [billingState, setBillingState] = useState("");
+  const [phone, setPhone] = useState("");
+  const [params, setParams] = useSearchParams();
+  const cfOrder = params.get("cf_order");
+
+  // Back from Cashfree's page: ask our server (which asks Cashfree) how the payment ended.
+  useEffect(() => {
+    if (!cfOrder || !user) return;
+    let live = true;
+    setStatus({ kind: "verifying", plan: "" });
+    call<{ status: "paid" | "pending" | "failed"; detail?: string }>("/billing/cashfree/confirm", { method: "POST", body: { order_id: cfOrder } }).then(
+      async (v) => {
+        if (!live) return;
+        setParams({}, { replace: true });
+        if (v.ok && v.data.status === "paid") {
+          setStatus({ kind: "paid", plan: "" });
+          await refreshUsage();
+        } else if (v.ok && v.data.status === "pending") {
+          setStatus({ kind: "pending", plan: "", detail: v.data.detail || "We're still waiting for Cashfree to confirm this payment." });
+        } else {
+          setStatus({ kind: "failed", plan: "", detail: v.ok ? v.data.detail || "The payment didn't go through. Nothing was charged." : v.detail });
+        }
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [cfOrder, user, refreshUsage, setParams]);
 
   useEffect(() => {
     const ctl = new AbortController();
@@ -96,6 +133,7 @@ export default function Pricing() {
   }, [attempt]);
 
   const current = usage?.plan ?? null;
+  const cashfree = data?.gateway === "cashfree";
   const busy = status.kind === "starting" || status.kind === "open" || status.kind === "verifying";
 
   async function buy(plan: Plan) {
@@ -104,11 +142,21 @@ export default function Pricing() {
       return;
     }
     setStatus({ kind: "starting", plan: plan.code });
-    const body: { plan: string; billing_state?: string } = { plan: plan.code };
+    const body: { plan: string; billing_state?: string; phone?: string } = { plan: plan.code };
     if (gst.on && billingState) body.billing_state = billingState;
-    const r = await call<Checkout>("/billing/checkout", { method: "POST", body });
+    if (cashfree) body.phone = phone;
+    const r = await call<Checkout | CashfreeCheckout>("/billing/checkout", { method: "POST", body });
     if (!r.ok) {
       setStatus({ kind: "failed", plan: plan.code, detail: r.detail });
+      return;
+    }
+    if ("payment_session_id" in r.data) {
+      try {
+        setStatus({ kind: "open", plan: plan.code });
+        await openCashfree(r.data.payment_session_id, r.data.mode);
+      } catch {
+        setStatus({ kind: "failed", plan: plan.code, detail: "The payment page couldn't load. Check your connection (or an ad blocker) and try again." });
+      }
       return;
     }
     try {
@@ -121,7 +169,7 @@ export default function Pricing() {
       });
       return;
     }
-    const o = r.data;
+    const o = r.data as Checkout;
     let settled = false;
     const rzp = new window.Razorpay!({
       key: o.key_id,
@@ -332,6 +380,23 @@ export default function Pricing() {
 
       {plans.length > 0 && (
         <div className="pr-checkout">
+          {cashfree && user && (
+            <div className="pr-state">
+              <label htmlFor="pr-phone">Mobile number</label>
+              <input
+                id="pr-phone"
+                type="tel"
+                inputMode="numeric"
+                autoComplete="tel-national"
+                maxLength={10}
+                value={phone}
+                onChange={(e) => setPhone(e.target.value.replace(/\D/g, ""))}
+                disabled={busy}
+                aria-describedby="pr-phone-help"
+              />
+              <p id="pr-phone-help">The payment provider needs a 10-digit Indian mobile number for the receipt. It isn't used for anything else.</p>
+            </div>
+          )}
           {gst.on && user && (
             <div className="pr-state">
               <label htmlFor="pr-state">

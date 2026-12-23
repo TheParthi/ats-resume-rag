@@ -136,7 +136,7 @@ def test_lookup_stores_real_returned_contacts_with_sources(owner, hunter):
     assert d["found"] == 1 and d["cached"] is False and d["credits_charged"] == 1
     k = d["contacts"][0]
     assert k["email"] == "asha.rao@kovaan.com" and k["title"] == "Talent Acquisition Lead" and k["email_status"] == "verified"
-    assert k["source_urls"] == ["https://kovaan.com/team"] and k["source"] == "hunter" and k["category"] == "recruiting"
+    assert k["source_urls"] == ["https://kovaan.com/team"] and k["source"] == "contact_search" and k["category"] == "recruiting"
     row = db.one("SELECT * FROM contacts WHERE user_id = ?", (u["id"],))
     assert row["discovery_method"] == "hunter_domain_search" and row["company_id"]
     assert db.one("SELECT * FROM contact_companies WHERE user_id = ?", (u["id"],))["domain"] == "kovaan.com"
