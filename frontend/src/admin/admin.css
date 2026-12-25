@@ -432,20 +432,22 @@
 }
 
 /* ---- Status -------------------------------------------------------------- */
+/* 25 Dec 2026: plain inline, not inline-flex. A flex box's baseline comes from its FIRST item, and that is
+   the empty dot, so the whole pill sat ~5px below the text next to it in table rows and sentences. */
 .ad-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+  display: inline;
   font-size: 13px;
   font-weight: 600;
   white-space: nowrap;
 }
 .ad-status::before {
   content: "";
+  display: inline-block;
+  vertical-align: middle;
+  margin-right: 6px;
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  flex: none;
 }
 .ad-st-ok::before {
   background: var(--green);
@@ -712,8 +714,11 @@
   width: 40px;
   height: 24px;
   border-radius: 999px;
-  background: #b9b5a5;
-  transition: background var(--dur-1) var(--ease-out);
+  /* 25 Dec 2026: OFF is an outlined white pill with an ink knob (ring 5.8:1 on the page); the old flat
+     #b9b5a5 track was 1.8:1 against the page and the owner could not find the switch. */
+  background: var(--card);
+  box-shadow: inset 0 0 0 1.5px var(--muted);
+  transition: background var(--dur-1) var(--ease-out), box-shadow var(--dur-1) var(--ease-out);
 }
 .ad-switch-track span {
   position: absolute;
@@ -722,12 +727,12 @@
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
-  transition: transform var(--dur-2) var(--ease-out);
+  background: var(--muted);
+  transition: transform var(--dur-2) var(--ease-out), background var(--dur-1) var(--ease-out);
 }
 .ad-switch input:checked + .ad-switch-track {
   background: var(--text);
+  box-shadow: none;
 }
 .ad-switch input:checked + .ad-switch-track span {
   transform: translateX(16px);
