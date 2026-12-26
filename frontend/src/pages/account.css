@@ -1,435 +1,412 @@
-/* /account — editorial sections divided by rules, no card kit. Every selector is .ac-* scoped. */
-.ac-page {
-  max-width: 1080px;
-}
-.ac-sr {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-.ac-banner {
+/* /account: one ink panel (plan + allowance) between the name and three plain sections on paper.
+   Signed out: the sign-in statement beside the same panel. Every selector is .ac-* scoped. */
+
+/* ---- Notice (what just happened at Google) ------------------------------- */
+.ac-notice {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
+  gap: 12px 24px;
+  margin-bottom: 32px;
+  padding: 12px 12px 12px 20px;
+  border-radius: 12px;
+  background: var(--card);
 }
-.ac-banner-x {
-  flex: none;
-  min-height: 36px;
-  padding: 0 12px;
-  border: 1px solid currentColor;
-  border-radius: 8px;
-  background: none;
-  color: inherit;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
+.ac-notice p {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 500;
 }
-.ac-page .banner.error {
+.ac-notice.is-bad p {
   color: #9e2f2f;
 }
-
-/* ---- Profile strip ------------------------------------------------------- */
-.ac-profile {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+.ac-page .btn {
+  flex: none;
+  display: inline-flex;
   align-items: center;
-  gap: 18px 22px;
-  padding: 4px 0 28px;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  border-color: #8a887b;
 }
-.ac-profile .avatar {
-  width: 64px;
-  height: 64px;
-}
-.ac-who {
+
+/* ---- Name ---------------------------------------------------------------- */
+.ac-head {
   display: flex;
-  flex-direction: column;
-  gap: 3px;
+  align-items: center;
+  gap: 24px;
+  margin: 12px 0 36px;
+}
+.ac-head > div {
   min-width: 0;
 }
-.ac-who strong {
+.ac-head h1 {
+  margin: 0;
   font-family: var(--font-display);
-  font-size: 26px;
-  letter-spacing: -0.03em;
-  line-height: 1.1;
+  font-size: clamp(34px, 5vw, 68px);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.05em;
+  overflow-wrap: anywhere;
 }
-.ac-who span {
+.ac-head p {
+  margin: 8px 0 0;
+  font-size: 15.5px;
   color: var(--muted);
   overflow-wrap: anywhere;
 }
-.ac-plan {
-  display: grid;
-  grid-template-columns: auto auto;
-  align-items: baseline;
-  gap: 2px 14px;
-  padding-left: 22px;
-  border-left: 1px solid var(--border);
+
+/* ---- The panel ----------------------------------------------------------- */
+.ac-panel {
+  padding: clamp(24px, 3.4vw, 48px);
+  border-radius: var(--radius);
+  background: var(--ink);
+  color: var(--ink-text);
 }
-.ac-plan-label {
-  grid-column: 1 / -1;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--muted);
+.ac-panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px 40px;
+  margin-bottom: 40px;
 }
-.ac-plan strong {
+.ac-panel-head h2 {
+  margin: 0;
   font-family: var(--font-display);
-  font-size: 22px;
-  letter-spacing: -0.02em;
+  font-size: clamp(32px, 3.6vw, 48px);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  color: #fff;
 }
-.ac-plan-meta {
-  font-size: 13.5px;
-  color: var(--muted);
+.ac-panel-head p {
+  margin: 12px 0 0;
+  max-width: 52ch;
+  font-size: 15.5px;
+  line-height: 1.5;
+  color: var(--ink-muted);
 }
-.ac-plan-link {
-  grid-column: 1 / -1;
-  margin-top: 4px;
-  font-size: 14px;
+.ac-panel-head .ac-until {
+  color: var(--ink-text);
   font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  min-height: 24px;
+}
+.ac-cta {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 0 22px;
+  border-radius: 11px;
+  background: #fff;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background var(--dur-1) var(--ease-out), transform var(--dur-1) var(--ease-out);
+}
+.ac-cta:hover {
+  background: var(--volt);
+}
+.ac-cta:active {
+  transform: scale(0.97);
+}
+.ac-panel :focus-visible {
+  outline-color: var(--volt);
 }
 
-/* ---- Sections ------------------------------------------------------------ */
+/* ---- Sections: name on the left, content on the right -------------------- */
 .ac-section {
-  margin-top: 44px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2.4fr);
+  gap: 16px 40px;
+  margin-top: 64px;
+  padding-top: 24px;
+  border-top: 1px solid var(--text);
 }
-.ac-section-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 6px 24px;
-  margin-bottom: 14px;
-}
-.ac-section-head h2 {
+.ac-section > h2 {
   margin: 0;
   font-family: var(--font-display);
   font-size: clamp(22px, 2.4vw, 28px);
   font-weight: 700;
+  line-height: 1.1;
   letter-spacing: -0.03em;
 }
-.ac-section-head p {
+.ac-section > div {
+  min-width: 0;
+}
+.ac-quiet {
   margin: 0;
-  max-width: 58ch;
-  font-size: 14px;
   color: var(--muted);
+}
+p.ac-quiet {
+  max-width: 60ch;
+  font-size: 15px;
+  line-height: 1.55;
 }
 .ac-h3 {
-  margin: 26px 0 8px;
-  font-size: 14px;
-  font-weight: 700;
-}
-.ac-muted {
-  color: var(--muted);
-}
-.ac-empty {
-  margin: 0;
-  padding: 18px 0;
-  border-top: 1px solid var(--text);
-  color: var(--muted);
-}
-.ac-empty a {
-  color: var(--text);
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.ac-inline-error {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 10px 16px;
-  margin: 0;
-  padding: 14px 0;
-  border-top: 1px solid #b23a3a;
-  color: #9e2f2f;
-  font-size: 14px;
+  margin: 32px 0 12px;
+  font-size: 15.5px;
 }
 
-/* ---- Tables -------------------------------------------------------------- */
-.ac-table-wrap {
-  overflow-x: auto;
-  border-top: 1px solid var(--text);
-}
-.ac-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 14.5px;
-}
-.ac-table th {
-  padding: 10px 14px 10px 0;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--muted);
-  text-align: left;
-  border-bottom: 1px solid var(--border);
-  white-space: nowrap;
-}
-.ac-table td {
-  padding: 13px 14px 13px 0;
-  border-bottom: 1px solid var(--border);
-  white-space: nowrap;
-}
-.ac-table .num {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-.ac-sub {
-  color: var(--muted);
-  font-size: 13px;
-}
-.ac-subs {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  border-top: 1px solid var(--border);
-}
-.ac-subs li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  gap: 4px 18px;
-  padding: 11px 0;
-  border-bottom: 1px solid var(--border);
-  font-size: 14px;
-}
-.ac-subs li > span:last-child {
-  text-align: right;
-}
-
-/* ---- Actions (sign out everywhere, delete) ------------------------------- */
+/* ---- Rows ---------------------------------------------------------------- */
 .ac-action {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
-  gap: 14px 28px;
-  padding: 18px 0;
-  border-top: 1px solid var(--border);
+  gap: 16px 32px;
 }
-.ac-section-head + .ac-action {
-  border-top-color: var(--text);
+.ac-action + .ac-action {
+  margin-top: 32px;
+}
+.ac-action > div {
+  min-width: 0;
 }
 .ac-action h3 {
   margin: 0 0 4px;
-  font-size: 15.5px;
+  font-size: 16px;
+  font-weight: 600;
 }
 .ac-action p {
   margin: 0;
-  max-width: 60ch;
-  font-size: 14px;
+  max-width: 56ch;
+  font-size: 15px;
+  line-height: 1.55;
   color: var(--muted);
 }
-.ac-action .btn {
-  flex: none;
-  min-height: 44px;
-}
-/* Data export: one option under the description; the whole row is the tap target (>= 44px). */
-.ac-action .ac-check {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 44px;
-  margin-top: 6px;
-  font-size: 14px;
-  cursor: pointer;
-}
-.ac-action .ac-check input {
-  width: 18px;
-  height: 18px;
-  margin: 0;
-  accent-color: var(--text);
-}
-.ac-action .ac-sub {
-  margin-top: 6px;
-}
-/* .btn-primary is full width app-wide; in an action row it sizes to its label (phones stack and stretch it). */
-.ac-action .btn-primary {
-  width: auto;
-}
-.ac-danger {
-  border-bottom: 1px solid var(--border);
-}
-.ac-danger-btn {
-  color: #9e2f2f;
-  border-color: #e2b4ae;
-}
-.ac-danger-btn:hover:not(:disabled) {
-  color: #fff;
-  background: #b83434;
-  border-color: #b83434;
-}
-.ac-list {
-  margin: 0 0 12px;
-  padding-left: 20px;
-}
-.ac-list li {
-  margin-bottom: 4px;
-}
-.dlg-body label[for="ac-confirm"] {
-  margin-top: 16px;
-  font-weight: 500;
-}
+.ac-action p.ac-field-error,
 .ac-field-error {
   margin: 8px 0 0;
   font-size: 14px;
   font-weight: 600;
   color: #9e2f2f;
 }
-
-/* ---- Guest view ---------------------------------------------------------- */
-.ac-guest {
-  display: grid;
-  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.4fr);
-  gap: 48px;
-  align-items: start;
+.ac-danger {
+  padding-top: 32px;
+  border-top: 1px solid #cfcbbb;
 }
-.ac-guest .ac-section {
-  margin-top: 0;
+.ac-page .ac-danger-btn {
+  color: #9e2f2f;
+  border-color: #b23a3a;
 }
-.ac-signin {
-  padding: 26px;
-  background: var(--text);
-  color: var(--ink-text);
-  border-radius: var(--radius);
-}
-.ac-signin h2 {
-  margin: 0 0 10px;
-  font-family: var(--font-display);
-  font-size: clamp(26px, 2.8vw, 34px);
-  line-height: 1.05;
-  letter-spacing: -0.04em;
+.ac-page .ac-danger-btn:hover {
   color: #fff;
+  background: #b83434;
+  border-color: #b83434;
 }
-.ac-signin p {
-  margin: 0 0 20px;
-  color: var(--ink-text);
+.ac-more summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.ac-more summary::-webkit-details-marker {
+  display: none;
+}
+.ac-more p {
+  margin-bottom: 8px;
+}
+.ac-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-size: 15px;
+  cursor: pointer;
+}
+.ac-check input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--text);
+}
+.ac-list-rows {
+  display: grid;
+  gap: 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ac-pay {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 24px;
+  font-size: 15px;
+}
+.ac-sub {
+  display: grid;
+  gap: 4px;
+  font-size: 15px;
+}
+.ac-sub strong,
+.ac-pay strong {
+  font-size: 16px;
+  font-weight: 600;
+}
+.ac-amount {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.ac-amount,
+.ac-pay-status {
+  text-align: right;
+}
+.ac-pay-status.is-bad {
+  color: #9e2f2f;
+  font-weight: 600;
+}
+.ac-receipt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 24px;
+  margin-top: 8px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.ac-load-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  font-size: 15px;
+  font-weight: 500;
+  color: #9e2f2f;
+}
+.ac-panel .ac-load-error {
+  color: #ff9d8f;
+}
+
+/* ---- Delete dialog ------------------------------------------------------- */
+.ac-bullets {
+  margin: 0 0 12px;
+  padding-left: 20px;
+}
+.ac-bullets li {
+  margin-bottom: 4px;
+}
+.ac-muted {
+  color: var(--muted);
+}
+.dlg-body label[for="ac-confirm"] {
+  margin-top: 16px;
+  font-weight: 500;
+}
+
+/* ---- Signed out ---------------------------------------------------------- */
+.ac-door {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 24px clamp(40px, 6vw, 96px);
+  align-items: start;
+  margin: 24px 0 56px;
+}
+.ac-door h1 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(44px, 7.6vw, 124px);
+  font-weight: 700;
+  line-height: 0.95;
+  letter-spacing: -0.05em;
+}
+.ac-lead {
+  margin: 4px 0 28px;
+  max-width: 46ch;
+  font-size: 16.5px;
+  line-height: 1.55;
+}
+.ac-beta {
+  margin: 28px 0 0;
+  max-width: 50ch;
   font-size: 15px;
   line-height: 1.55;
 }
-.ac-signin .ac-muted {
-  color: var(--ink-muted);
-}
-.ac-signin .gbtn {
-  border-color: #fff;
-}
-.ac-signin .gbtn:focus-visible {
-  outline-color: var(--volt);
-}
-.ac-signin .ac-fine {
+.ac-fine {
   margin: 16px 0 0;
-  font-size: 13px;
-  color: var(--ink-muted);
+  max-width: 50ch;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--muted);
 }
-
-/* ---- Loading ------------------------------------------------------------- */
+.ac-beta a,
+.ac-fine a {
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+/* ---- Loading: the shape of the page that is coming ----------------------- */
 .ac-skel {
-  display: flex;
-  flex-direction: column;
+  display: grid;
   gap: 12px;
 }
-.ac-skel span {
+.ac-skel span,
+.ac-loading span {
   display: block;
-  height: 56px;
+  height: 44px;
   border-radius: 8px;
   background: linear-gradient(90deg, #e7e4da 0 40%, #efece3 50%, #e7e4da 60% 100%) 0 0 / 300% 100%;
   animation: pl-shimmer 1.4s linear infinite;
 }
+.ac-loading .ac-bone-name {
+  width: min(420px, 70%);
+  height: 72px;
+  margin: 12px 0 36px;
+}
+.ac-loading .ac-bone-panel {
+  height: 520px;
+  border-radius: var(--radius);
+}
 
 @media (max-width: 860px) {
-  .ac-guest {
+  .ac-section,
+  .ac-door {
     grid-template-columns: minmax(0, 1fr);
-    gap: 36px;
   }
-  .ac-profile {
-    grid-template-columns: auto minmax(0, 1fr);
-  }
-  .ac-plan {
-    grid-column: 1 / -1;
-    padding: 14px 0 0;
-    border-left: 0;
-    border-top: 1px solid var(--border);
+  .ac-section {
+    margin-top: 48px;
   }
 }
 @media (max-width: 560px) {
-  .ac-action {
+  .ac-head {
+    gap: 16px;
+    margin: 0 0 24px;
+  }
+  .ac-head .avatar {
+    width: 56px !important;
+    height: 56px !important;
+  }
+  /* The panel runs edge to edge, so the ticks get the whole width of the phone. */
+  .ac-panel {
+    margin-inline: calc(-1 * clamp(20px, 5vw, 72px));
+    padding: 32px clamp(20px, 5vw, 72px);
+    border-radius: 0;
+  }
+  .ac-panel-head,
+  .ac-action,
+  .ac-load-error,
+  .ac-receipt {
     flex-direction: column;
     align-items: stretch;
   }
-  .ac-subs li {
-    grid-template-columns: minmax(0, 1fr);
+  .ac-door {
+    margin: 8px 0 40px;
   }
-  .ac-subs li > span:last-child {
-    text-align: left;
-  }
-  .ac-signin {
-    padding: 22px 18px;
-  }
-  .ac-signin .gbtn {
+  .ac-door .gbtn {
     width: 100%;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ac-skel span {
+  .ac-skel span,
+  .ac-loading span {
     animation: none;
   }
-}
-.ac-table th {
-  text-transform: none;
-  letter-spacing: 0;
-}
-.ac-table-wrap {
-  position: relative;
-}
-
-/* ---- Receipts & invoices -------------------------------------------------- */
-.ac-receipts {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  border-top: 1px solid var(--text);
-}
-.ac-receipts li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  align-items: center;
-  gap: 8px 24px;
-  padding: 12px 0;
-  border-bottom: 1px solid var(--border);
-  font-size: 14.5px;
-}
-.ac-receipt-main {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-.ac-receipt-main .ac-sub {
-  overflow-wrap: anywhere;
-}
-.ac-receipt-amt {
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
-}
-.ac-dl {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-}
-.ac-dl-error {
-  margin: 0 0 10px;
-}
-@media (max-width: 560px) {
-  .ac-receipts li {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-  .ac-dl {
-    grid-column: 1 / -1;
-    justify-content: center;
+  .ac-cta {
+    transition: none;
   }
 }

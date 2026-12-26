@@ -1,7 +1,7 @@
 // The header's account control: "Sign in with Google" for visitors, or the signed-in person's
 // avatar + first name opening a small menu (Account, Plans, Admin for the owner, Sign out).
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "./AuthContext";
 import GoogleButton from "./GoogleButton";
 import { IconShield } from "../components/icons";
@@ -55,6 +55,7 @@ export default function AccountMenu() {
   const wrap = useRef<HTMLDivElement>(null);
   const btn = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLUListElement>(null);
+  const { pathname } = useLocation();
 
   useEffect(() => {
     if (!open) return;
@@ -89,6 +90,8 @@ export default function AccountMenu() {
   if (!user) {
     // No Google sign-in on this server: nothing to offer, so nothing is shown.
     if (!config?.google_sign_in) return null;
+    // /account is the sign-in page: it has the one button.
+    if (pathname === "/account") return null;
     return (
       <div className="acct-slot">
         <GoogleButton onClick={() => signIn()} compact />

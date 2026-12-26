@@ -110,6 +110,13 @@ def test_suspended_account_cannot_sign_in(monkeypatch):
     assert "signin_error=suspended" in r.headers["location"]
 
 
+def test_public_config_says_whether_signups_are_open():
+    auth = settings.get("auth")
+    for is_open in (False, True):
+        settings.put("auth", {**auth, "allow_signups": is_open}, None)
+        assert TestClient(app).get("/config/public").json()["signups_open"] is is_open
+
+
 def test_closed_signups_block_new_accounts_but_not_the_owner(monkeypatch):
     settings.put("auth", {**settings.get("auth"), "allow_signups": False}, None)
     monkeypatch.setenv("OWNER_GOOGLE_SUB", "owner-sub-closed")

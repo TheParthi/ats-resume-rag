@@ -16,6 +16,8 @@ export interface Me {
 export interface PublicConfig {
   maintenance: { enabled: boolean; message: string };
   google_sign_in: boolean;
+  /** False while new accounts are closed (admin → System → Sign-in). */
+  signups_open?: boolean;
   billing: boolean;
   features: Record<string, { enabled: boolean; message: string }>;
   /** What the owner entered in /admin → System → Business ("" = not set). */

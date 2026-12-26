@@ -40,7 +40,8 @@ def public_config():
     return {"maintenance": m if m["enabled"] else {"enabled": False, "message": ""},
             # what the owner chose to print on receipts; shown on the policy and contact pages (empty = not set)
             "business": {k: biz.get(k) or "" for k in ("legal_name", "trade_name", "address", "support_email", "support_phone")},
-            "google_sign_in": google.configured(), "billing": billing.available(),
+            "google_sign_in": google.configured(), "signups_open": settings.get("auth")["allow_signups"],
+            "billing": billing.available(),
             "features": {k: {"enabled": v["enabled"], "message": v["message"]} for k, v in feats.items()}}
 
 

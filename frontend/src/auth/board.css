@@ -1,0 +1,122 @@
+/* Allowance board: ticks on ink. Sits inside a dark panel (.ac-panel). Every selector is .ab-* scoped. */
+.ab {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 40px clamp(32px, 5vw, 80px);
+  align-items: start;
+}
+.ab-col {
+  display: grid;
+  gap: 32px;
+  min-width: 0;
+}
+.ab-group h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #fff;
+}
+.ab-reset {
+  margin: 4px 0 0;
+  font-size: 14px;
+  color: var(--ink-muted);
+}
+.ab-group ul {
+  display: grid;
+  gap: 20px;
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.ab-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 8px 16px;
+}
+.ab-label {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--ink-text);
+}
+.ab-count {
+  font-size: 14px;
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+.ab-count strong {
+  font-size: 15px;
+  font-weight: 700;
+  color: #fff;
+}
+.ab-row.is-out .ab-count strong {
+  color: #ff9d8f;
+}
+
+/* n equal ticks, cut out of a bar by a repeating mask; the inner span is the lit part. */
+.ab-ticks {
+  --gap: clamp(1px, calc(24px / var(--n)), 4px);
+  grid-column: 1 / -1;
+  display: block;
+  height: 12px;
+  background: #56554c;
+  /* One gap wider than the bar, so the last tick ends exactly on the right edge. */
+  --step: calc((100% + var(--gap)) / var(--n));
+  -webkit-mask: linear-gradient(90deg, #000 calc(100% - var(--gap)), transparent 0) 0 0 / var(--step) 100%;
+  mask: linear-gradient(90deg, #000 calc(100% - var(--gap)), transparent 0) 0 0 / var(--step) 100%;
+}
+.ab-ticks.is-solid {
+  -webkit-mask: none;
+  mask: none;
+}
+.ab-ticks > span {
+  display: block;
+  max-width: 100%;
+  width: calc((100% + var(--gap)) * var(--share));
+  height: 100%;
+  background: var(--volt);
+  animation: ab-light var(--dur-3) var(--ease-out) 160ms both;
+}
+@keyframes ab-light {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0); }
+}
+
+.ab-words {
+  display: grid;
+  gap: 16px;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.ab-words:empty {
+  display: none;
+}
+.ab-words dt {
+  font-weight: 600;
+  color: #fff;
+}
+.ab-words dd {
+  margin: 0;
+  color: var(--ink-muted);
+}
+
+@media (max-width: 860px) {
+  .ab {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 36px;
+  }
+  .ab-col {
+    display: contents;
+  }
+  .ab-words {
+    order: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ab-ticks > span {
+    animation: none;
+  }
+}

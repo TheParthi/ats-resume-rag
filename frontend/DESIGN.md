@@ -64,3 +64,14 @@ Only transform and opacity move. With reduced motion, everything is placed in it
 
 ## The one thing
 The oversized three-line headline. Everything else stays quiet.
+
+## Account page (Dec 2026)
+**Question it answers:** what do I still have, and am I all right?
+
+**The one bold thing:** the allowance board, a single ink panel where every use is a tick, lit in volt while it is still yours (`src/auth/AllowanceBoard.tsx`, `board.css`). Nothing used therefore looks full, not empty. Rows are grouped by when they start again, so the reset is said once per group. Above 100 uses the bar is solid. Features with no limit, not included or paused are listed in words.
+
+**Signed in:** the person's name is the title; then the board with the plan as its heading and at most one action (paid plans, only while billing is on); then three quiet sections on paper with the name on the left and the content on the right: Payments (payments, receipts and plan history together), Gmail, Security and data (mildest first, delete last and set apart).
+
+**Signed out:** one sign-in button on the page (the header hides its own here), beside the same board showing what a free account holds. The tools need an account, so the page never suggests otherwise. While sign-ups are closed (`signups_open` in `/config/public`) the private beta is stated as a plain sentence, not an error. The error colour is only for things that failed.
+
+**Phone:** the panel runs edge to edge so the ticks get the full width; buttons are full width.

@@ -1,12 +1,12 @@
-// /account: who you are, which plan you're on, what's left of each allowance, what you've paid,
-// and the two account-wide actions (sign out everywhere, delete the account).
-// Guests see the sign-in offer and the allowances they have without an account.
+// /account: who you are, which plan you're on and what's left of it (one ink panel), then payments, Gmail and
+// the account-wide actions (sign out everywhere, download the data, delete the account).
+// Signed out: one sign-in control beside what a free account holds. The tools need an account, so nothing here
+// may suggest they work without one.
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { PageHeader } from "../components/common";
 import Dialog from "../components/Dialog";
-import { useAuth } from "../auth/AuthContext";
-import AllowanceLedger from "../auth/AllowanceLedger";
+import { useAuth, type FeatureUsage } from "../auth/AuthContext";
+import AllowanceBoard, { allowanceSummary } from "../auth/AllowanceBoard";
 import { Avatar } from "../auth/AccountMenu";
 import GoogleButton from "../auth/GoogleButton";
 import { call } from "../auth/http";
@@ -45,18 +45,58 @@ const SUB_STATUS: Record<string, string> = {
 
 const CONFIRM = "DELETE MY ACCOUNT";
 
-function SigninError() {
-  const [params, setParams] = useSearchParams();
-  const msg = signinErrorMessage(params.get("signin_error"));
-  if (!msg) return null;
+const IconDownload = () => (
+  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M12 4v11M7 10l5 5 5-5M5 20h14" />
+  </svg>
+);
+
+function LoadError({ text, onRetry }: { text: string; onRetry: () => void }) {
   return (
-    <div className="banner error ac-banner" role="alert">
-      <span>{msg}</span>
+    <div className="ac-load-error" role="alert">
+      <span>{text}</span>
+      <button type="button" className="btn" onClick={onRetry}>
+        Try again
+      </button>
+    </div>
+  );
+}
+
+function Skeleton({ label, rows }: { label: string; rows: number }) {
+  return (
+    <div className="ac-skel" role="status" aria-label={label}>
+      {Array.from({ length: rows }, (_, i) => (
+        <span key={i} />
+      ))}
+    </div>
+  );
+}
+
+/** What just happened: a sign-in or a Gmail connection that came back from Google. Shown at the top, where the
+    page opens. Only real failures use the error colour; a closed beta or a cancelled sign-in is information. */
+const CALM = new Set(["signups_closed", "cancelled", "access_denied"]);
+
+function Notice() {
+  const [params, setParams] = useSearchParams();
+  const signin = params.get("signin_error");
+  const gmailError = params.get("gmail_error");
+  let text = signinErrorMessage(signin);
+  let bad = !!text && !CALM.has(signin!);
+  if (signin === "signups_closed") text = "That Google account doesn't have a Landed account yet.";
+  if (!text && params.get("gmail") === "connected") text = "Gmail connected. Landed can now send emails you approve, one at a time.";
+  if (!text && gmailError) {
+    text = GMAIL_ERRORS[gmailError] ?? "Gmail wasn't connected. Please try again.";
+    bad = gmailError !== "cancelled";
+  }
+  if (!text) return null;
+  return (
+    <div className={"ac-notice" + (bad ? " is-bad" : "")} role={bad ? "alert" : "status"}>
+      <p>{text}</p>
       <button
         type="button"
-        className="ac-banner-x"
+        className="btn"
         onClick={() => {
-          params.delete("signin_error");
+          for (const k of ["signin_error", "gmail", "gmail_error"]) params.delete(k);
           setParams(params, { replace: true });
         }}
       >
@@ -66,92 +106,104 @@ function SigninError() {
   );
 }
 
-function BillingHistory() {
-  const { config } = useAuth();
-  const [state, setState] = useState<{ loading: boolean; error: string | null; data: Billing | null }>({
-    loading: true,
-    error: null,
-    data: null,
-  });
+/** Payments, their receipts and the plan history: one section, one empty state. A receipt belongs to a payment,
+    so its download sits in that payment's row. */
+function Payments() {
+  const [bill, setBill] = useState<{ data: Billing | null; error: string | null }>({ data: null, error: null });
+  const [inv, setInv] = useState<{ list: Invoice[] | null; error: string | null }>({ list: null, error: null });
   const [attempt, setAttempt] = useState(0);
+  const [busy, setBusy] = useState<number | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
   useEffect(() => {
     const ctl = new AbortController();
     call<Billing>("/me/billing", { signal: ctl.signal }).then((r) => {
-      if (r.ok) setState({ loading: false, error: null, data: r.data });
-      else if (r.status !== -1) setState({ loading: false, error: r.detail, data: null });
+      if (r.ok) setBill({ data: r.data, error: null });
+      else if (r.status !== -1) setBill({ data: null, error: r.detail });
+    });
+    call<{ invoices: Invoice[] }>("/me/invoices", { signal: ctl.signal }).then((r) => {
+      if (r.ok) setInv({ list: r.data.invoices, error: null });
+      else if (r.status !== -1) setInv({ list: null, error: r.detail });
     });
     return () => ctl.abort();
   }, [attempt]);
 
-  if (state.loading) {
-    return (
-      <div className="ac-skel" role="status" aria-label="Loading billing history">
-        <span />
-        <span />
-      </div>
-    );
+  function retry() {
+    setBill({ data: null, error: null });
+    setInv({ list: null, error: null });
+    setAttempt((a) => a + 1);
   }
-  if (state.error) {
-    return (
-      <div className="ac-inline-error" role="alert">
-        <span>Billing history didn't load. {state.error}</span>
-        <button type="button" className="btn" onClick={() => { setState({ loading: true, error: null, data: null }); setAttempt((a) => a + 1); }}>
-          Try again
-        </button>
-      </div>
-    );
+  async function get(i: Invoice) {
+    setBusy(i.id);
+    setFailed(null);
+    const err = await downloadPdf(`/me/invoices/${i.id}/pdf`, i.number);
+    setBusy(null);
+    if (err) setFailed(`${i.number} didn't download. ${err}`);
   }
-  const d = state.data!;
-  if (d.payments.length === 0 && d.subscriptions.length === 0) {
-    return (
-      <p className="ac-empty">
-        No payments yet. You're on the Free allowance.{config?.billing && <> <Link to="/pricing">Compare plans</Link></>}
-      </p>
-    );
+
+  if (bill.error) return <LoadError text={`Your payments didn't load. ${bill.error}`} onRetry={retry} />;
+  if (!bill.data || (!inv.list && !inv.error)) return <Skeleton label="Loading your payments" rows={1} />;
+
+  const { payments, subscriptions } = bill.data;
+  const receipts = inv.list ?? [];
+  const receiptRow = (i: Invoice) => (
+    <div className="ac-receipt" key={i.id}>
+      <span>
+        {INVOICE_KIND[i.kind] ?? "Receipt"} {i.number}, {date(i.issued_at)}
+      </span>
+      <button type="button" className="btn" onClick={() => get(i)} disabled={busy === i.id} aria-label={`Download ${i.number} as PDF`}>
+        <IconDownload />
+        {busy === i.id ? "Preparing…" : "Download PDF"}
+      </button>
+    </div>
+  );
+  // Receipts outlive the payment row they came from; anything unmatched is still listed.
+  const loose = receipts.filter((i) => !payments.some((p) => p.id === i.payment_id));
+
+  if (payments.length === 0 && subscriptions.length === 0 && receipts.length === 0 && !inv.error) {
+    return <p className="ac-quiet">You haven't paid for anything. If you buy a plan, the payment and its receipt appear here.</p>;
   }
   return (
     <>
-      {d.payments.length > 0 && (
-        <div className="ac-table-wrap">
-          <table className="ac-table">
-            <caption className="ac-sr">Payments</caption>
-            <thead>
-              <tr>
-                <th scope="col">Date</th>
-                <th scope="col">Plan</th>
-                <th scope="col" className="num">Amount</th>
-                <th scope="col">Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {d.payments.map((p) => (
-                <tr key={p.id}>
-                  <td>{date(p.paid_at ?? p.created_at)}</td>
-                  <td>{p.plan}</td>
-                  <td className="num">{money(p.amount_minor, p.currency)}</td>
-                  <td>
-                    {PAY_STATUS[p.status] ?? p.status}
-                    {p.refunded_minor > 0 && p.status !== "refunded" && (
-                      <span className="ac-sub"> {money(p.refunded_minor, p.currency)} back</span>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+      {inv.error && <LoadError text={`Your receipts didn't load. ${inv.error}`} onRetry={retry} />}
+      <div aria-live="polite">{failed && <p className="ac-field-error">{failed}</p>}</div>
+      {(payments.length > 0 || loose.length > 0) && (
+        <ul className="ac-list-rows">
+          {payments.map((p) => (
+            <li key={p.id}>
+              <div className="ac-pay">
+                <strong>{p.plan}</strong>
+                <span className="ac-amount">{money(p.amount_minor, p.currency)}</span>
+                <span className="ac-quiet">{date(p.paid_at ?? p.created_at)}</span>
+                <span className={"ac-quiet ac-pay-status" + (p.status === "failed" ? " is-bad" : "")}>
+                  {PAY_STATUS[p.status] ?? p.status}
+                  {p.refunded_minor > 0 && p.status !== "refunded" && `, ${money(p.refunded_minor, p.currency)} back`}
+                </span>
+              </div>
+              {receipts.filter((i) => i.payment_id === p.id).map(receiptRow)}
+            </li>
+          ))}
+          {loose.map((i) => (
+            <li key={"r" + i.id}>
+              <div className="ac-pay">
+                <strong>{INVOICE_KIND[i.kind] ?? "Receipt"}</strong>
+                <span className="ac-amount">{money(i.total_minor, i.currency)}</span>
+              </div>
+              {receiptRow(i)}
+            </li>
+          ))}
+        </ul>
       )}
-      {d.subscriptions.length > 0 && (
+      {subscriptions.length > 0 && (
         <>
           <h3 className="ac-h3">Plan history</h3>
-          <ul className="ac-subs">
-            {d.subscriptions.map((s) => (
-              <li key={s.id}>
+          <ul className="ac-list-rows">
+            {subscriptions.map((s) => (
+              <li key={s.id} className="ac-sub">
                 <strong>{s.plan_name}</strong>
-                <span>
+                <span className="ac-quiet">
                   {date(s.starts_at)} to {date(s.ends_at)}
                 </span>
-                <span className="ac-sub">
+                <span>
                   {SUB_STATUS[s.status] ?? s.status}
                   {s.payment_id === null && ", given by Landed"}
                 </span>
@@ -160,80 +212,6 @@ function BillingHistory() {
           </ul>
         </>
       )}
-    </>
-  );
-}
-
-function Receipts() {
-  const [state, setState] = useState<{ loading: boolean; error: string | null; list: Invoice[] }>({ loading: true, error: null, list: [] });
-  const [attempt, setAttempt] = useState(0);
-  const [busy, setBusy] = useState<number | null>(null);
-  const [failed, setFailed] = useState<string | null>(null);
-  useEffect(() => {
-    const ctl = new AbortController();
-    call<{ invoices: Invoice[] }>("/me/invoices", { signal: ctl.signal }).then((r) => {
-      if (r.ok) setState({ loading: false, error: null, list: r.data.invoices });
-      else if (r.status !== -1) setState({ loading: false, error: r.detail, list: [] });
-    });
-    return () => ctl.abort();
-  }, [attempt]);
-
-  async function get(inv: Invoice) {
-    setBusy(inv.id);
-    setFailed(null);
-    const err = await downloadPdf(`/me/invoices/${inv.id}/pdf`, inv.number);
-    setBusy(null);
-    if (err) setFailed(`${inv.number} didn't download. ${err}`);
-  }
-
-  if (state.loading) {
-    return (
-      <div className="ac-skel" role="status" aria-label="Loading receipts and invoices">
-        <span />
-      </div>
-    );
-  }
-  if (state.error) {
-    return (
-      <div className="ac-inline-error" role="alert">
-        <span>Receipts didn't load. {state.error}</span>
-        <button type="button" className="btn" onClick={() => { setState({ loading: true, error: null, list: [] }); setAttempt((a) => a + 1); }}>
-          Try again
-        </button>
-      </div>
-    );
-  }
-  if (state.list.length === 0) {
-    return <p className="ac-empty">No receipts yet. When you buy a plan, its receipt appears here as soon as the payment is confirmed.</p>;
-  }
-  return (
-    <>
-      <div aria-live="polite">
-        {failed && (
-          <p className="ac-field-error ac-dl-error" role="alert">
-            {failed}
-          </p>
-        )}
-      </div>
-      <ul className="ac-receipts">
-        {state.list.map((inv) => (
-          <li key={inv.id}>
-            <div className="ac-receipt-main">
-              <strong>{INVOICE_KIND[inv.kind] ?? "Receipt"}</strong>
-              <span className="ac-sub">
-                {inv.number}, {date(inv.issued_at)}
-              </span>
-            </div>
-            <span className="ac-receipt-amt">{money(inv.total_minor, inv.currency)}</span>
-            <button type="button" className="btn ac-dl" onClick={() => get(inv)} disabled={busy === inv.id} aria-label={`Download ${inv.number} as PDF`}>
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M12 4v11M7 10l5 5 5-5M5 20h14" />
-              </svg>
-              {busy === inv.id ? "Preparing…" : "Download PDF"}
-            </button>
-          </li>
-        ))}
-      </ul>
     </>
   );
 }
@@ -270,12 +248,14 @@ function DeleteAccount({ isOwner }: { isOwner: boolean }) {
         <p>
           {isOwner
             ? "The owner account can't be deleted from the website."
-            : "Removes your name, email, picture and Google link, and signs you out everywhere."}
+            : "Removes your name, email, picture and Google link, and signs you out everywhere. This can't be undone."}
         </p>
       </div>
-      <button type="button" className="btn ac-danger-btn" disabled={isOwner} onClick={() => setOpen(true)}>
-        Delete account…
-      </button>
+      {!isOwner && (
+        <button type="button" className="btn ac-danger-btn" onClick={() => setOpen(true)}>
+          Delete account…
+        </button>
+      )}
       <Dialog
         open={open}
         onClose={close}
@@ -294,7 +274,7 @@ function DeleteAccount({ isOwner }: { isOwner: boolean }) {
         }
       >
         <p>This can't be undone. Deleting your account:</p>
-        <ul className="ac-list">
+        <ul className="ac-bullets">
           <li>removes your name, email address, profile picture and the link to your Google account,</li>
           <li>signs you out on every device, and ends any plan you have now, without a refund.</li>
         </ul>
@@ -351,15 +331,12 @@ const GMAIL_ERRORS: Record<string, string> = {
 };
 
 function GmailConnection() {
-  const [params, setParams] = useSearchParams();
   const [st, setSt] = useState<GmailStatus | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [confirm, setConfirm] = useState(false);
-  const result = params.get("gmail");
-  const failure = params.get("gmail_error");
 
   async function load() {
     const r = await call<GmailStatus>("/me/gmail");
@@ -377,12 +354,6 @@ function GmailConnection() {
     });
     return () => ctl.abort();
   }, []);
-
-  function clearResult() {
-    params.delete("gmail");
-    params.delete("gmail_error");
-    setParams(params, { replace: true });
-  }
 
   async function connect() {
     setBusy(true);
@@ -408,26 +379,16 @@ function GmailConnection() {
     } else setError(r.detail);
   }
 
-  const banner = result === "connected"
-    ? { cls: "banner info ac-banner", text: "Gmail connected. Landed can now send emails you approve, one at a time." }
-    : failure
-      ? { cls: "banner error ac-banner", text: GMAIL_ERRORS[failure] ?? "Gmail wasn't connected. Please try again." }
-      : null;
-
-  let body: React.ReactNode;
-  if (loadError) {
-    body = <p className="ac-inline-error" role="alert">Your Gmail connection status didn't load. Refresh the page to try again.</p>;
-  } else if (!st) {
-    body = <div className="ac-skel" role="status" aria-label="Loading Gmail connection" />;
-  } else {
-    const reconnect = st.status === "reconnect_needed";
-    body = (
+  if (loadError) return <LoadError text="Your Gmail connection status didn't load." onRetry={() => { setLoadError(false); void load(); }} />;
+  if (!st) return <Skeleton label="Loading Gmail connection" rows={1} />;
+  const reconnect = st.status === "reconnect_needed";
+  return (
       <div className="ac-action">
         <div>
-          <h3>Gmail</h3>
+          <h3>{st.connected ? "Connected" : reconnect ? "Needs connecting again" : "Not connected"}</h3>
           <p>
             {st.connected
-              ? `Connected${st.connected_at ? ` since ${date(new Date(st.connected_at * 1000).toISOString())}` : ""}. Landed may send an email only after you approve that exact email. It can't read your inbox.`
+              ? `${st.connected_at ? `Since ${date(new Date(st.connected_at * 1000).toISOString())}. ` : ""}Landed may send an email only after you approve that exact email. It can't read your inbox.`
               : reconnect
                 ? "Gmail access expired or was withdrawn. Connect again to send approved emails."
                 : st.available
@@ -435,14 +396,14 @@ function GmailConnection() {
                   : "Gmail connection isn't available on this server yet."}
           </p>
           {error && <p className="ac-field-error" role="alert">{error}</p>}
-          {note && <p className="ac-muted" role="status">{note}</p>}
+          {note && <p role="status">{note}</p>}
         </div>
         {st.connected ? (
           <button type="button" className="btn" onClick={() => setConfirm(true)} disabled={busy}>
             Disconnect Gmail
           </button>
         ) : st.available ? (
-          <button type="button" className="btn btn-primary" onClick={connect} disabled={busy}>
+          <button type="button" className="btn" onClick={connect} disabled={busy}>
             {busy ? "Opening Google…" : reconnect ? "Connect Gmail again" : "Connect Gmail"}
           </button>
         ) : null}
@@ -465,20 +426,6 @@ function GmailConnection() {
           <p>Landed will ask Google to withdraw its permission and delete the access it stored. You can connect again later.</p>
         </Dialog>
       </div>
-    );
-  }
-  return (
-    <>
-      {banner && (
-        <div className={banner.cls} role={failure ? "alert" : "status"}>
-          <span>{banner.text}</span>
-          <button type="button" className="ac-banner-x" onClick={clearResult}>
-            Dismiss
-          </button>
-        </div>
-      )}
-      {body}
-    </>
   );
 }
 
@@ -501,11 +448,15 @@ function DataExport() {
     <div className="ac-action">
       <div>
         <h3>Download your data</h3>
-        <p>
-          One JSON file with everything Landed's server keeps for your account: tracker records, saved contacts, drafted emails,
-          emails read from Gmail and how they were sorted, payments and sign-in history. Never passwords, tokens or keys. Resumes
-          and the resume builder live in this browser, so export them from the builder.
-        </p>
+        <p>Everything Landed's server keeps for your account, in one JSON file.</p>
+        <details className="ac-more">
+          <summary>What's in the file</summary>
+          <p>
+            Tracker records, saved contacts, drafted emails, emails read from Gmail and how they were sorted, payments and
+            sign-in history. Never passwords, tokens or keys. Resumes and the resume builder live in this browser, so export
+            them from the builder.
+          </p>
+        </details>
         <label className="ac-check">
           <input type="checkbox" checked={bodies} onChange={(e) => setBodies(e.target.checked)} disabled={busy} />
           Include the text of emails read from Gmail
@@ -516,7 +467,7 @@ function DataExport() {
               {error}
             </p>
           )}
-          {done && <p className="ac-sub">Downloaded. Keep the file somewhere private: it contains your emails and contacts.</p>}
+          {done && <p>Downloaded. Keep the file somewhere private: it contains your emails and contacts.</p>}
         </div>
       </div>
       <button type="button" className="btn" onClick={go} disabled={busy}>
@@ -577,133 +528,145 @@ function SignOutEverywhere() {
   );
 }
 
+interface FreeTier {
+  free: Record<string, { enabled: boolean; limit: number | null; period: FeatureUsage["period"]; custom_days: number | null }>;
+  features: Record<string, string>;
+}
+
+/** What a free account holds, read from the same public endpoint as the pricing page. Contact search is left out:
+    only some accounts can open it (contacts/access.ts). */
+function useFreeTier(): FeatureUsage[] | null {
+  const [list, setList] = useState<FeatureUsage[] | null>(null);
+  useEffect(() => {
+    const ctl = new AbortController();
+    call<FreeTier>("/billing/plans", { signal: ctl.signal }).then((r) => {
+      if (!r.ok) return;
+      setList(
+        Object.entries(r.data.features).flatMap(([feature, label]) => {
+          const a = r.data.free[feature];
+          return a?.enabled && feature !== "contact_search"
+            ? [{ feature, label, metered: a.limit !== null, enabled: true, limit: a.limit, used: null, remaining: a.limit, period: a.period, custom_days: a.custom_days, resets_at: null, source: "Free" }]
+            : [];
+        }),
+      );
+    });
+    return () => ctl.abort();
+  }, []);
+  return list;
+}
+
+function SignedOut() {
+  const { config, signIn } = useAuth();
+  const free = useFreeTier();
+  const [params] = useSearchParams();
+  const closed = config?.signups_open === false || params.get("signin_error") === "signups_closed";
+  return (
+    <div className="ac-page">
+      <Notice />
+      <section className="ac-door" aria-labelledby="ac-signin-h">
+        <h1 id="ac-signin-h">Sign in to&nbsp;Landed</h1>
+        <div>
+          <p className="ac-lead">
+            Your job tracker, saved contacts and allowance stay with your account, so they are the same on your phone and your
+            laptop. Resumes stay in the browser you uploaded them in.
+          </p>
+          {config?.google_sign_in ? (
+            <GoogleButton size="lg" onClick={() => signIn("/account")} />
+          ) : (
+            <p className="ac-lead">Sign-in isn't available right now. Please try again later.</p>
+          )}
+          {closed && (
+            <p className="ac-beta">
+              <strong>Landed is in private beta.</strong> If you already have an account, sign in as usual. New accounts aren't
+              open yet. <Link to="/contact">Contact us</Link>
+            </p>
+          )}
+          <p className="ac-fine">
+            Landed receives only your name, email address and profile picture from Google. <Link to="/privacy">Privacy</Link>
+          </p>
+        </div>
+      </section>
+      {free && free.length > 0 && (
+        <section className="ac-panel" aria-labelledby="ac-free-h">
+          <div className="ac-panel-head">
+            <div>
+              <h2 id="ac-free-h">What a free account holds</h2>
+              <p>Every tick is one use. No card needed.</p>
+            </div>
+          </div>
+          <AllowanceBoard features={free} preview />
+        </section>
+      )}
+    </div>
+  );
+}
+
 export default function Account() {
-  const { loading, user, usage, config, signIn } = useAuth();
+  const { loading, user, usage, config, refreshUsage } = useAuth();
 
   if (loading) {
     return (
-      <div className="ac-page">
-        <PageHeader title="Account" />
-        <div className="ac-skel" role="status" aria-label="Loading your account">
-          <span />
-          <span />
-          <span />
-        </div>
+      <div className="ac-page ac-loading" role="status" aria-label="Loading your account">
+        <span className="ac-bone-name" />
+        <span className="ac-bone-panel" />
       </div>
     );
   }
-
-  if (!user) {
-    return (
-      <div className="ac-page">
-        <PageHeader title="Account" subtitle="Landed works without an account. Signing in keeps your allowance with you on any device." />
-        <SigninError />
-        <div className="ac-guest">
-          <section className="ac-signin" aria-labelledby="ac-signin-h">
-            <h2 id="ac-signin-h">Sign in with your Google account</h2>
-            <p>
-              Free, and it takes one tap. Your allowance is counted on your account instead of this network, so it follows you
-              between phone and laptop, and paid plans become available.
-            </p>
-            {config?.google_sign_in ? (
-              <GoogleButton size="lg" onClick={() => signIn("/account")} />
-            ) : (
-              <p className="ac-muted">Sign-in isn't available on this site right now.</p>
-            )}
-            <p className="ac-fine">Landed receives only your name, email address and profile picture from Google.</p>
-          </section>
-          <section className="ac-section" aria-labelledby="ac-guest-h">
-            <div className="ac-section-head">
-              <h2 id="ac-guest-h">What you can use now</h2>
-              <p>Without signing in, these are counted for this browser, with a shared ceiling for your network.</p>
-            </div>
-            {usage ? (
-              <AllowanceLedger features={usage.features} />
-            ) : (
-              <p className="ac-inline-error" role="alert">
-                Your allowances didn't load. Refresh the page to try again.
-              </p>
-            )}
-          </section>
-        </div>
-      </div>
-    );
-  }
+  if (!user) return <SignedOut />;
 
   const plan = usage?.plan ?? null;
   return (
     <div className="ac-page">
-      <PageHeader title="Account" />
-      <SigninError />
-
-      <section className="ac-profile" aria-label="Profile">
-        <Avatar name={user.name} email={user.email} picture={user.picture} size={64} />
-        <div className="ac-who">
-          <strong>{user.name || "Your account"}</strong>
-          {user.email && <span>{user.email}</span>}
+      <Notice />
+      <header className="ac-head">
+        <Avatar name={user.name} email={user.email} picture={user.picture} size={72} />
+        <div>
+          <h1>{user.name || "Your account"}</h1>
+          {user.email && <p>{user.email}</p>}
         </div>
-        <div className="ac-plan">
-          <span className="ac-plan-label">Plan</span>
-          <strong>{plan ? plan.name : "Free"}</strong>
-          <span className="ac-plan-meta">
-            {plan ? <>Ends {date(plan.ends_at)}</> : "No paid plan"}
-          </span>
+      </header>
+
+      <section className="ac-panel" aria-labelledby="ac-plan-h">
+        <div className="ac-panel-head">
+          <div>
+            <h2 id="ac-plan-h">{plan ? plan.name : "Free plan"}</h2>
+            {plan && <p className="ac-until">Until {date(plan.ends_at)}</p>}
+            {usage && <p>{allowanceSummary(usage.features)}</p>}
+          </div>
           {config?.billing && (
-            <Link className="ac-plan-link" to="/pricing">
-              {plan ? "Extend or change plan" : "See plans"}
+            <Link className="ac-cta" to="/pricing">
+              {plan ? "Extend or change plan" : "See paid plans"}
             </Link>
           )}
         </div>
-      </section>
-
-      <section className="ac-section" aria-labelledby="ac-allow-h">
-        <div className="ac-section-head">
-          <h2 id="ac-allow-h">Allowances</h2>
-          <p>
-            {plan
-              ? `Features in ${plan.name} use the plan's allowance; everything else uses the Free allowance.`
-              : "What's left on the Free allowance. Times are shown in your local time."}
-          </p>
-        </div>
         {usage ? (
-          <AllowanceLedger features={usage.features} />
+          <AllowanceBoard features={usage.features} />
         ) : (
-          <p className="ac-inline-error" role="alert">
-            Your allowances didn't load. Refresh the page to try again.
-          </p>
+          <LoadError text="Your allowances didn't load." onRetry={() => void refreshUsage()} />
         )}
       </section>
 
       <section className="ac-section" aria-labelledby="ac-bill-h">
-        <div className="ac-section-head">
-          <h2 id="ac-bill-h">Billing history</h2>
+        <h2 id="ac-bill-h">Payments</h2>
+        <div>
+          <Payments />
         </div>
-        <BillingHistory />
-      </section>
-
-      <section className="ac-section" aria-labelledby="ac-rcpt-h">
-        <div className="ac-section-head">
-          <h2 id="ac-rcpt-h">Receipts &amp; invoices</h2>
-          <p>One for every confirmed payment, as a PDF.</p>
-        </div>
-        <Receipts />
       </section>
 
       <section className="ac-section" aria-labelledby="ac-conn-h">
-        <div className="ac-section-head">
-          <h2 id="ac-conn-h">Connected services</h2>
-          <p>Optional. Each one can be disconnected at any time.</p>
+        <h2 id="ac-conn-h">Gmail</h2>
+        <div>
+          <GmailConnection />
         </div>
-        <GmailConnection />
       </section>
 
       <section className="ac-section" aria-labelledby="ac-sec-h">
-        <div className="ac-section-head">
-          <h2 id="ac-sec-h">Security and data</h2>
+        <h2 id="ac-sec-h">Security and data</h2>
+        <div>
+          <SignOutEverywhere />
+          <DataExport />
+          <DeleteAccount isOwner={user.is_owner} />
         </div>
-        <SignOutEverywhere />
-        <DataExport />
-        <DeleteAccount isOwner={user.is_owner} />
       </section>
     </div>
   );
